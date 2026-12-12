@@ -8,7 +8,6 @@ var failures := 0
 
 
 func _ready() -> void:
-	GameState.dive_seed = 12345
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	_run()
@@ -25,9 +24,18 @@ func wait(t: float) -> void:
 
 
 func _run() -> void:
+	await wait(0.5)
+	check(main.menu != null and main.menu.visible, "main menu is shown at start")
+	main._start_solo()
 	await wait(1.0)
-	var d: Diver = main.diver
-	var z: Zone = main.zone
+	var dv: Dive = main.dive
+	var d: Diver = dv.local_diver
+	var z: Zone = dv.zone
+	check(d != null and d.is_local, "solo dive spawns the local diver")
+	d.set_fps_view(true)
+	await wait(0.2)
+	check(d.arms.visible and not d.rig.visible, "first-person view shows the arms, hides the body")
+	d.set_fps_view(false)
 	check(d.mode == Diver.Mode.SURFACE and not d.underwater, "starts floating at the surface")
 	check(z.pockets.size() == 2, "zone has an air pocket and a safe room")
 
@@ -79,6 +87,7 @@ func _run() -> void:
 	# Pickup interaction.
 	var pu := Pickup.new()
 	pu.kind = "battery"
+	pu.name = "TestPickup"
 	z.add_child(pu)
 	pu.global_position = d.global_position + Vector3(0, 0, -1.0)
 	await wait(0.2)
@@ -100,8 +109,10 @@ func _run() -> void:
 	# Exit hatch -> zone complete.
 	z.exit_reached.emit(d)
 	await wait(0.2)
-	check(main.finished, "exit hatch completes the zone")
+	check(dv.finished, "exit hatch completes the zone (whole team in the safe room)")
 	get_tree().paused = false
+	dv.finished = false
+	dv.hud._close_pause()
 
 	# Drowning.
 	var died := [false]
@@ -111,6 +122,11 @@ func _run() -> void:
 	d.health = 10.0
 	await wait(2.0)
 	check(died[0] and d.dead, "running out of oxygen drowns the diver")
+	await wait(0.3)
+	check(dv.wiped, "solo death counts as a team wipe")
+	main.leave_to_menu()
+	await wait(0.5)
+	check(main.dive == null and main.menu.visible, "leaving returns to the main menu")
 
 	print("\n%d failure(s)" % failures)
 	get_tree().quit(1 if failures > 0 else 0)

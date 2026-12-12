@@ -1,23 +1,22 @@
 class_name Hud
 extends CanvasLayer
-## Compact HUD (GDD 13), message feed, help, pause, death and zone-complete
-## screens. All text comes from Loc so the language can change at any time.
+## Compact HUD (GDD 13), team list, message feed, help, pause, death,
+## team-lost and zone-complete screens. All text comes from Loc so the
+## language can change at any time.
 
-signal retry_requested
-signal new_dive_requested
-
+var dive: Dive
 var diver: Diver
 var atmosphere: Atmosphere
-var elapsed_func: Callable
 
-var _fx: ColorRect
 var _fx_mat: ShaderMaterial
 var _info: Label
+var _team: Label
 var _bars := {}
 var _bar_labels := {}
 var _inventory: Label
 var _prompt: Label
 var _status: Label
+var _banner: Label
 var _feed: VBoxContainer
 var _help: PanelContainer
 var _help_label: Label
@@ -25,6 +24,7 @@ var _overlay: PanelContainer
 var _overlay_box: VBoxContainer
 var _overlay_kind := ""
 var _death_cause := ""
+var _dead_banner := false
 var _damage_flash := 0.0
 var _help_timer := 25.0
 
@@ -40,31 +40,37 @@ const BARS := [
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	_fx = ColorRect.new()
-	_fx.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_fx.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var fx := ColorRect.new()
+	fx.set_anchors_preset(Control.PRESET_FULL_RECT)
+	fx.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_fx_mat = ShaderMaterial.new()
 	_fx_mat.shader = load("res://scripts/ui/screen_fx.gdshader")
-	_fx.material = _fx_mat
-	add_child(_fx)
+	fx.material = _fx_mat
+	add_child(fx)
 
 	var root := Control.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.theme = UiStyle.theme()
 	add_child(root)
 
-	_info = _label(root, 20)
-	_info.position = Vector2(24, 18)
+	var top_left := VBoxContainer.new()
+	top_left.position = Vector2(24, 18)
+	top_left.add_theme_constant_override("separation", 12)
+	top_left.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(top_left)
+	_info = _label(top_left, 20)
+	_team = _label(top_left, 17)
 
 	var bars := VBoxContainer.new()
-	bars.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	bars.add_theme_constant_override("separation", 6)
+	bars.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	root.add_child(bars)
 	for b in BARS:
 		var row := HBoxContainer.new()
 		bars.add_child(row)
 		var l := _label(row, 16)
-		l.custom_minimum_size = Vector2(110, 0)
+		l.custom_minimum_size = Vector2(120, 0)
 		var pb := ProgressBar.new()
 		pb.show_percentage = false
 		pb.custom_minimum_size = Vector2(230, 16)
@@ -102,6 +108,13 @@ func _ready() -> void:
 	_status.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE, 190)
 	_status.modulate = Color(1.0, 0.4, 0.35)
 
+	_banner = _label(root, 24)
+	_banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_banner.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_banner.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_banner.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 120)
+	_banner.modulate = Color(1.0, 0.75, 0.6)
+
 	_feed = VBoxContainer.new()
 	_feed.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_feed.custom_minimum_size = Vector2(700, 0)
@@ -109,15 +122,17 @@ func _ready() -> void:
 	_feed.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(_feed)
 
-	_help = _panel(root)
+	_help = PanelContainer.new()
+	root.add_child(_help)
 	_help.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	_help_label = _label(_help, 16)
 	_help.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, 18)
 
-	_overlay = _panel(root)
+	_overlay = PanelContainer.new()
+	root.add_child(_overlay)
 	_overlay.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_overlay.grow_vertical = Control.GROW_DIRECTION_BOTH
-	_overlay.custom_minimum_size = Vector2(520, 0)
+	_overlay.custom_minimum_size = Vector2(540, 0)
 	_overlay.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	_overlay.visible = false
 	_overlay_box = VBoxContainer.new()
@@ -126,7 +141,6 @@ func _ready() -> void:
 
 	diver.message.connect(show_message)
 	diver.damaged.connect(func(_a: float) -> void: _damage_flash = 0.6)
-	diver.died.connect(show_death)
 	Loc.language_changed.connect(_rebuild_overlay)
 	show_message(Loc.t("zone_name"))
 	show_message(Loc.t("goal"))
@@ -140,19 +154,6 @@ func _label(parent: Node, font_size: int) -> Label:
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	parent.add_child(l)
 	return l
-
-
-func _panel(parent: Node) -> PanelContainer:
-	var p := PanelContainer.new()
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.02, 0.06, 0.1, 0.82)
-	sb.set_corner_radius_all(10)
-	sb.set_content_margin_all(18)
-	sb.border_color = Color(0.3, 0.8, 0.9, 0.6)
-	sb.set_border_width_all(2)
-	p.add_theme_stylebox_override("panel", sb)
-	parent.add_child(p)
-	return p
 
 
 func show_message(text: String) -> void:
@@ -182,12 +183,22 @@ func _process(delta: float) -> void:
 	lines.append(Loc.t("hud_seed", [GameState.dive_seed]) + "  ·  " + Loc.t("diff_" + GameState.difficulty()))
 	_info.text = "\n".join(lines)
 
+	var team: Array[String] = []
+	for d in dive.divers():
+		if d == diver:
+			continue
+		if d.dead:
+			team.append(Loc.t("team_dead", [d.display_name]))
+		else:
+			team.append(Loc.t("team_line", [d.display_name, int(d.oxygen), int(d.health), d.depth()]))
+	_team.text = (Loc.t("team_title") + "\n" + "\n".join(team)) if not team.is_empty() else ""
+
 	var values := {"oxygen": diver.oxygen, "stamina": diver.stamina, "health": diver.health,
 			"warmth": diver.warmth, "strain": diver.strain, "battery": diver.battery}
 	for k in _bars:
 		_bars[k].value = values[k]
 		_bar_labels[k][0].text = Loc.t(_bar_labels[k][1])
-	var low_o2: bool = diver.oxygen < 25.0 and diver.underwater
+	var low_o2: bool = diver.oxygen < 25.0 and diver.underwater and not diver.dead
 	_bars["oxygen"].modulate.a = (0.4 + 0.6 * absf(sin(Time.get_ticks_msec() * 0.006))) if low_o2 else 1.0
 
 	var inv := diver.inventory
@@ -200,6 +211,11 @@ func _process(delta: float) -> void:
 
 	_prompt.text = diver.focus.get_prompt() if diver.focus and is_instance_valid(diver.focus) else ""
 	_status.text = Loc.t("status_drowning") if diver.drowning else ""
+	_banner.text = ""
+	if _dead_banner and diver.dead and _overlay_kind != "lost":
+		var v := dive.view_diver()
+		_banner.text = Loc.t("death_banner", [Loc.t(_death_cause)]) + "\n" + \
+				(Loc.t("spectating", [v.display_name]) if v != diver else Loc.t("death_hint"))
 
 	if _help_timer > 0.0:
 		_help_timer -= delta
@@ -214,13 +230,14 @@ func _process(delta: float) -> void:
 		tint = Color(0.8, 0.05, 0.05, _damage_flash)
 	elif low_o2:
 		tint = Color(0.0, 0.05, 0.25, 0.35 + 0.25 * sin(Time.get_ticks_msec() * 0.005))
-	elif diver.warmth < 25.0:
+	elif diver.warmth < 25.0 and not diver.dead:
 		tint = Color(0.75, 0.9, 1.0, 0.35 * (1.0 - diver.warmth / 25.0))
 	_fx_mat.set_shader_parameter("tint", tint)
-	var s := maxf(0.0, diver.strain - 40.0) / 60.0
+	var s := maxf(0.0, diver.strain - 40.0) / 60.0 if not diver.dead else 0.0
 	_fx_mat.set_shader_parameter("blur", s * 1.5)
 	_fx_mat.set_shader_parameter("wobble", s)
-	_fx_mat.set_shader_parameter("vignette", 0.35 + (0.4 if diver.underwater else 0.0))
+	var vd := dive.view_diver()
+	_fx_mat.set_shader_parameter("vignette", 0.35 + (0.4 if vd and vd.underwater else 0.0))
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -234,7 +251,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			_close_pause()
 		elif _overlay_kind == "":
 			_open_overlay("pause")
-			get_tree().paused = true
+			if not Net.is_online():
+				get_tree().paused = true
 	elif event is InputEventMouseButton and event.pressed and _overlay_kind == "":
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
@@ -243,12 +261,21 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func show_death(cause_key: String) -> void:
 	_death_cause = cause_key
-	_open_overlay("death")
+	_dead_banner = true
+
+
+func hide_death() -> void:
+	_dead_banner = false
+
+
+func show_team_lost() -> void:
+	_open_overlay("lost")
 
 
 func show_zone_complete() -> void:
 	_open_overlay("complete")
-	get_tree().paused = true
+	if not Net.is_online():
+		get_tree().paused = true
 
 
 func _close_pause() -> void:
@@ -265,41 +292,63 @@ func _open_overlay(kind: String) -> void:
 	_rebuild_overlay()
 
 
+func _app() -> Node:
+	return dive.get_parent()
+
+
 func _rebuild_overlay() -> void:
 	if _overlay_kind == "":
 		return
 	for c in _overlay_box.get_children():
 		c.queue_free()
+	var host := multiplayer.is_server()
 	match _overlay_kind:
 		"pause":
 			_title(Loc.t("pause_title"))
 			_button(Loc.t("btn_resume"), _close_pause)
 			_button(Loc.t("btn_language", [Loc.t("lang_name")]), Loc.cycle_language)
-			_button(Loc.t("btn_difficulty", [Loc.t("diff_" + GameState.difficulty())]), func() -> void:
-				GameState.cycle_difficulty()
-				_rebuild_overlay())
+			if not Net.is_online():
+				_button(Loc.t("btn_difficulty", [Loc.t("diff_" + GameState.difficulty())]), func() -> void:
+					GameState.cycle_difficulty()
+					GameState.session_difficulty = GameState.settings.difficulty
+					_rebuild_overlay())
 			_button(Loc.t("btn_view", [Loc.t("view_fps" if diver.fps_view else "view_tps")]), func() -> void:
 				diver.set_fps_view(not diver.fps_view)
 				GameState.settings["fps_view"] = diver.fps_view
 				GameState.save_settings()
 				_rebuild_overlay())
-			_button(Loc.t("btn_retry"), func() -> void: retry_requested.emit())
-			_button(Loc.t("btn_new_dive"), func() -> void: new_dive_requested.emit())
+			_button(Loc.t("btn_graphics", [Loc.t("gfx_" + str(GameState.settings.get("graphics", "high")))]), func() -> void:
+				GameState.settings["graphics"] = "low" if GameState.settings.get("graphics", "high") == "high" else "high"
+				GameState.save_settings()
+				atmosphere.apply_quality()
+				_rebuild_overlay())
+			if host:
+				_button(Loc.t("btn_retry"), func() -> void: _app().host_restart(false))
+				_button(Loc.t("btn_new_dive"), func() -> void: _app().host_restart(true))
+			_button(Loc.t("btn_leave"), func() -> void: _app().leave_to_menu())
 			_button(Loc.t("btn_quit"), func() -> void: get_tree().quit())
-		"death":
-			_title(Loc.t("death_title"))
-			_text(Loc.t(_death_cause))
+		"lost":
+			_title(Loc.t("lost_title"))
+			_text(Loc.t(_death_cause) if _death_cause != "" else "")
 			_text(Loc.t("hud_max_depth", [diver.max_depth]))
-			_text(Loc.t("death_hint"))
-			_button(Loc.t("btn_retry"), func() -> void: retry_requested.emit())
-			_button(Loc.t("btn_new_dive"), func() -> void: new_dive_requested.emit())
+			_host_or_wait(host, true)
 		"complete":
 			_title(Loc.t("complete_title"))
-			var secs := int(elapsed_func.call()) if elapsed_func.is_valid() else 0
+			var secs := int(dive.elapsed)
 			_text(Loc.t("complete_body", [diver.max_depth, "%d:%02d" % [secs / 60, secs % 60], diver.money]))
+			_text(Loc.t("complete_banked", [int(GameState.profile.coins)]))
 			_text(Loc.t("complete_next"))
-			_button(Loc.t("btn_new_dive"), func() -> void: new_dive_requested.emit())
-			_button(Loc.t("btn_quit"), func() -> void: get_tree().quit())
+			_host_or_wait(host, false)
+
+
+func _host_or_wait(host: bool, allow_retry: bool) -> void:
+	if host:
+		if allow_retry:
+			_button(Loc.t("btn_retry"), func() -> void: _app().host_restart(false))
+		_button(Loc.t("btn_new_dive"), func() -> void: _app().host_restart(true))
+	else:
+		_text(Loc.t("wait_host"))
+	_button(Loc.t("btn_leave"), func() -> void: _app().leave_to_menu())
 
 
 func _title(text: String) -> void:
@@ -310,6 +359,8 @@ func _title(text: String) -> void:
 
 
 func _text(text: String) -> void:
+	if text == "":
+		return
 	var l := _label(_overlay_box, 19)
 	l.text = text
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -319,7 +370,6 @@ func _text(text: String) -> void:
 func _button(text: String, cb: Callable) -> void:
 	var b := Button.new()
 	b.text = text
-	b.add_theme_font_size_override("font_size", 20)
-	b.custom_minimum_size = Vector2(0, 42)
+	b.custom_minimum_size = Vector2(0, 44)
 	b.pressed.connect(cb)
 	_overlay_box.add_child(b)

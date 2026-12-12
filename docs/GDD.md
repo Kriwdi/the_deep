@@ -198,7 +198,7 @@ Adaptive difficulty [Decided]: before a dive the player picks a difficulty. In a
 - No classes [Decided]: everybody has the same role; the difference comes only from equipment and choices.
 - Proximity voice chat: optional.
 
-[Proposed] network model: one player hosts (peer-hosted), others join through a friend invite or lobby code. Up to six players per session. Single player is the same game without the lobby wait.
+[Proposed, implemented in v0.2 with direct IP] network model: one player hosts (peer-hosted), others join through a friend invite or lobby code (Steam later; for now the host's IP address). Up to six players per session. Single player is the same game without the lobby wait.
 
 ## 12. Story, Lobby and Endings
 

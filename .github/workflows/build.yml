@@ -33,6 +33,14 @@ jobs:
       - name: Smoke test
         run: $GODOT --headless --path . res://tests/smoke_test.tscn
 
+      - name: Network test (host + client on localhost)
+        run: |
+          $GODOT --headless --path . res://tests/net_test.tscn -- host &
+          host=$!
+          sleep 3
+          $GODOT --headless --path . res://tests/net_test.tscn -- client
+          wait $host
+
       - name: Export Windows build
         run: |
           mkdir -p build/windows

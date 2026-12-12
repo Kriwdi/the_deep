@@ -2,25 +2,43 @@ class_name BuildKit
 ## Small helpers to assemble greybox / low-poly geometry from code.
 
 static var _mat_cache: Dictionary = {}
+static var _world_shader: Shader = preload("res://shaders/world.gdshader")
 
 
-static func mat(color: Color, emission: float = 0.0, alpha: float = 1.0) -> StandardMaterial3D:
-	var key := "%s|%s|%s" % [color.to_html(), emission, alpha]
+## Opaque surfaces use the shared world shader (surface detail, bump,
+## caustics); glowing or see-through ones use a StandardMaterial3D.
+static func mat(color: Color, emission: float = 0.0, alpha: float = 1.0, detail: float = 0.6) -> Material:
+	var key := "%s|%s|%s|%s" % [color.to_html(), emission, alpha, detail]
 	if _mat_cache.has(key):
 		return _mat_cache[key]
-	var m := StandardMaterial3D.new()
-	m.albedo_color = color
-	m.roughness = 0.85
-	if emission > 0.0:
-		m.emission_enabled = true
-		m.emission = color
-		m.emission_energy_multiplier = emission
-	if alpha < 1.0:
-		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		m.albedo_color.a = alpha
-		m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	_mat_cache[key] = m
-	return m
+	var out: Material
+	if emission <= 0.0 and alpha >= 1.0:
+		var sm := ShaderMaterial.new()
+		sm.shader = _world_shader
+		sm.set_shader_parameter("albedo", color)
+		sm.set_shader_parameter("detail", detail)
+		sm.set_shader_parameter("bump", detail)
+		out = sm
+	else:
+		var m := StandardMaterial3D.new()
+		m.albedo_color = color
+		m.roughness = 0.6
+		if emission > 0.0:
+			m.emission_enabled = true
+			m.emission = color
+			m.emission_energy_multiplier = emission
+		if alpha < 1.0:
+			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			m.albedo_color.a = alpha
+			m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		out = m
+	_mat_cache[key] = out
+	return out
+
+
+## Low-detail variant for suits, gear and other smooth objects.
+static func smooth(color: Color, emission: float = 0.0, alpha: float = 1.0) -> Material:
+	return mat(color, emission, alpha, 0.12)
 
 
 static func mesh(parent: Node, m: Mesh, pos: Vector3, material: Material,

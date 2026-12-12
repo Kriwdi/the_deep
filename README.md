@@ -15,6 +15,7 @@ Every push to `main` is tested and built by GitHub Actions:
 
 - **Játék kipróbálása:** a GitHubon az *Actions* fülön nyisd meg a legutóbbi zöld „Test and build Windows” futást, töltsd le alul a **DEEP-windows** csomagot, csomagold ki, és indítsd el a `DEEP.exe`-t. Ha a Windows figyelmeztet („ismeretlen kiadó”), válaszd: *További információ → Futtatás mindenképp*.
 - **Irányítás:** a játékban a **H** gomb mutatja; **F1** váltja a nyelvet (magyar/angol); **Esc** a menü.
+- **Közös játék:** az egyik játékos a főmenüben a *Közös merülés hostolása* gombot nyomja meg, a többiek beírják az ő IP-címét, és a *Csatlakozás* gombra kattintanak. Azonos hálózaton (pl. otthon) a host helyi IP-címe kell (Windows: `ipconfig` → IPv4-cím, pl. 192.168.1.23). Interneten keresztül a hostnak a routerén továbbítania kell az UDP 24680-as portot, vagy mindenki egy virtuális LAN programot használ. A Windows tűzfal az első hostolásnál engedélyt kér: engedélyezd.
 - **Szerkesztés (nem kötelező):** töltsd le a Godot 4.3-at (godotengine.org), és nyisd meg vele a `project.godot` fájlt.
 
 ## Controls
@@ -27,10 +28,11 @@ Every push to `main` is tested and built by GitHub Actions:
 | C or Ctrl | swim down |
 | Shift | sprint (uses stamina and more oxygen) |
 | F | flashlight |
-| E | interact / pick up |
+| E | interact / pick up; on a teammate: share oxygen, or revive with a medkit |
 | 1–4 | use oxygen canister / battery / warming pack / medkit |
 | V | first / third person |
 | F1 | language |
+| Left click | when down: switch the teammate you watch |
 | H | show / hide controls |
 | Esc | menu |
 
@@ -38,18 +40,23 @@ Every push to `main` is tested and built by GitHub Actions:
 
 - Engine: Godot **4.3** (standard build, GDScript). Open `project.godot`.
 - Run the automated test: `godot --headless --path . res://tests/smoke_test.tscn` (exit code 0 = all checks pass).
+- Network test: start `godot --headless --path . res://tests/net_test.tscn -- host` and then `... -- client` in a second terminal.
+- Regenerate sounds: `python3 tools/gen_audio.py` (needs numpy).
 - Render review screenshots (needs a display): `godot --path . res://tests/screenshots.tscn -- /some/output/dir`.
 - Export: preset "Windows Desktop" in `export_presets.cfg`; CI does this in `.github/workflows/build.yml`.
 
 ### Layout
 
 ```
-scenes/main.tscn          entry scene (one dive)
-scripts/main.gd           builds zone, diver, atmosphere, HUD
-scripts/core/             autoloads: GameState (seed, difficulty, settings), Loc (languages), GameInput (key bindings)
-scripts/player/diver.gd   movement, camera, flashlight, survival stats, items
+scenes/main.tscn          entry scene
+scripts/main.gd           app: main menu <-> dive, host starts/restarts dives for everyone
+scripts/dive.gd           one dive: zone, divers, host rules (items, exit, team wipe), spectating
+scripts/core/             autoloads: GameState (settings, profile), Loc (languages), GameInput (keys), Net (solo/host/join), Sfx (sound)
+scripts/player/           diver (movement, stats, network sync, co-op), diver_rig (3rd-person body), fp_arms (1st-person arms)
+shaders/                  world surfaces, sea surface, sun shafts, marine snow
+assets/audio/             generated sounds (tools/gen_audio.py)
 scripts/world/            zone generator, air pockets, hazards, creatures, pickups, sky/underwater look
-scripts/ui/               HUD and menus
+scripts/ui/               HUD, main menu, UI theme
 locale/*.json             every player-facing string, one file per language
 tests/                    smoke test and screenshot scenes
 docs/                     GDD, status, asset licenses

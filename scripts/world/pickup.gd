@@ -63,6 +63,8 @@ func get_prompt() -> String:
 	return Loc.t("prompt_pickup", [Loc.t(DEFS[kind].key)])
 
 
-func interact(diver: Node) -> void:
-	diver.receive_item(kind, DEFS[kind])
-	queue_free()
+## The host decides who gets an item, so two divers cannot both take it.
+func interact(_diver: Node) -> void:
+	var dive := get_tree().get_first_node_in_group("dive")
+	if dive:
+		dive.request_pickup(name)

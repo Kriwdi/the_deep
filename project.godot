@@ -5,6 +5,7 @@ config_version=5
 
 config/name="DEEP"
 config/description="Co-op survival dive prototype"
+config/version="0.2.0"
 run/main_scene="res://scenes/main.tscn"
 config/features=PackedStringArray("4.3", "Forward Plus")
 
@@ -13,6 +14,8 @@ config/features=PackedStringArray("4.3", "Forward Plus")
 GameState="*res://scripts/core/game_state.gd"
 Loc="*res://scripts/core/loc.gd"
 GameInput="*res://scripts/core/game_input.gd"
+Net="*res://scripts/core/net.gd"
+Sfx="*res://scripts/core/sfx.gd"
 
 [display]
 
@@ -28,3 +31,14 @@ common/physics_ticks_per_second=60
 
 renderer/rendering_method="forward_plus"
 anti_aliasing/quality/msaa_3d=1
+
+[shader_globals]
+
+caustic_strength={
+"type": "float",
+"value": 1.0
+}
+day_light={
+"type": "float",
+"value": 1.0
+}

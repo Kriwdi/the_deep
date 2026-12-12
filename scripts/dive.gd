@@ -1,0 +1,249 @@
+class_name Dive
+extends Node3D
+## One running dive: the zone, every diver (1–6), sky/water look, HUD and
+## the host-authoritative rules (who gets which item, when the zone is
+## complete, team wipe). Lives at /root/Main/Dive on every peer so that RPCs
+## find it.
+
+var data := {}  # seed, difficulty, time_of_day, elapsed, taken
+var zone: Zone
+var atmosphere: Atmosphere
+var hud: Hud
+var divers_root: Node3D
+var local_diver: Diver
+var elapsed := 0.0
+var finished := false
+var wiped := false
+var taken: Array = []
+var _spectate: Diver = null
+var _banked := false
+
+
+func _ready() -> void:
+	add_to_group("dive")
+	GameState.dive_seed = int(data.get("seed", 1))
+	GameState.session_difficulty = str(data.get("difficulty", "normal"))
+	elapsed = float(data.get("elapsed", 0.0))
+	taken = data.get("taken", []).duplicate()
+
+	zone = Zone.new()
+	zone.name = "Zone"
+	zone.seed_value = GameState.dive_seed
+	add_child(zone)
+	for pname in taken:
+		var p := zone.get_node_or_null(NodePath(pname))
+		if p:
+			p.free()
+	zone.exit_reached.connect(_on_exit_reached)
+
+	atmosphere = Atmosphere.new()
+	atmosphere.use_day_cycle = zone.use_day_cycle
+	atmosphere.time_of_day = float(data.get("time_of_day", 0.3))
+	add_child(atmosphere)
+
+	divers_root = Node3D.new()
+	divers_root.name = "Divers"
+	add_child(divers_root)
+	_sync_divers()
+	Net.players_changed.connect(_sync_divers)
+
+	hud = Hud.new()
+	hud.dive = self
+	hud.diver = local_diver
+	hud.atmosphere = atmosphere
+	add_child(hud)
+
+	GameState.profile.dives += 1
+	GameState.save_profile()
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+func snapshot() -> Dictionary:
+	return {"seed": GameState.dive_seed, "difficulty": GameState.difficulty(),
+			"time_of_day": atmosphere.time_of_day, "elapsed": elapsed, "taken": taken}
+
+
+# ---------------------------------------------------------------- divers
+
+func _sync_divers() -> void:
+	var ids := Net.players.keys()
+	for d in divers_root.get_children():
+		if not d.peer_id in ids:
+			if hud:
+				hud.show_message(Loc.t("msg_player_left", [d.display_name]))
+			if d == _spectate:
+				_spectate = null
+			d.queue_free()
+	for id in ids:
+		if divers_root.has_node("D%d" % id):
+			continue
+		var d := Diver.new()
+		d.name = "D%d" % id
+		d.peer_id = id
+		d.display_name = Net.name_of(id)
+		d.suit_color = Net.color_of(id)
+		d.zone = zone
+		d.set_multiplayer_authority(id)
+		divers_root.add_child(d)
+		var slot: int = Net.players[id].get("color", 0)
+		d.global_position = zone.spawn_point + Vector3(slot % 3 * 1.6, 0, slot / 3 * 1.6)
+		d.cam_yaw.rotation.y = 0.0
+		if d.is_local:
+			local_diver = d
+			d.died.connect(_on_local_died)
+			d.revived.connect(_on_local_revived)
+		elif hud:
+			hud.show_message(Loc.t("msg_player_joined", [d.display_name]))
+
+
+func divers() -> Array:
+	return divers_root.get_children().filter(func(d: Node) -> bool: return not d.is_queued_for_deletion())
+
+
+func view_diver() -> Diver:
+	return _spectate if _spectate and is_instance_valid(_spectate) else local_diver
+
+
+# ---------------------------------------------------------------- per frame
+
+func _process(delta: float) -> void:
+	if not finished:
+		elapsed += delta
+	var cam := get_viewport().get_camera_3d()
+	if cam:
+		atmosphere.update_for(cam.global_position, zone, delta)
+	Sfx.update(view_diver(), delta)
+	if local_diver and local_diver.dead and not wiped:
+		if _spectate == null or not is_instance_valid(_spectate) or _spectate.dead:
+			_next_spectate()
+	_check_wipe()
+
+
+func _check_wipe() -> void:
+	if wiped or finished:
+		return
+	var all := divers()
+	if all.is_empty():
+		return
+	for d in all:
+		if not d.dead:
+			return
+	wiped = true
+	_bank(false)
+	hud.show_team_lost()
+
+
+func _on_local_died(cause_key: String) -> void:
+	_bank(false)
+	hud.show_death(cause_key)
+
+
+func _on_local_revived() -> void:
+	_spectate = null
+	local_diver.camera.current = true
+	hud.hide_death()
+
+
+func _next_spectate() -> void:
+	var alive := divers().filter(func(d: Diver) -> bool: return not d.dead and d != local_diver)
+	if alive.is_empty():
+		_spectate = null
+		local_diver.camera.current = true
+		return
+	var i := alive.find(_spectate)
+	_spectate = alive[(i + 1) % alive.size()]
+	_spectate.camera.current = true
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if local_diver and local_diver.dead and not wiped and event is InputEventMouseButton \
+			and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		_next_spectate()
+
+
+## Coins are banked when the zone is completed; the deepest point always.
+func _bank(completed: bool) -> void:
+	var p := GameState.profile
+	p.best_depth = maxf(float(p.best_depth), local_diver.max_depth)
+	if completed and not _banked:
+		_banked = true
+		p.coins += local_diver.money
+		p.zones_completed += 1
+	GameState.save_profile()
+
+
+# ---------------------------------------------------------------- host rules
+
+func request_pickup(pname: String) -> void:
+	_rpc_request_pickup.rpc_id(1, pname)
+
+
+func _sender() -> int:
+	var s := multiplayer.get_remote_sender_id()
+	return s if s != 0 else multiplayer.get_unique_id()
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _rpc_request_pickup(pname: String) -> void:
+	if not multiplayer.is_server():
+		return
+	var p := zone.get_node_or_null(NodePath(pname)) as Pickup
+	if p == null or p.is_queued_for_deletion():
+		return
+	var kind := p.kind
+	taken.append(pname)
+	_rpc_remove_pickup.rpc(pname)
+	_rpc_grant.rpc_id(_sender(), kind)
+
+
+@rpc("authority", "call_local", "reliable")
+func _rpc_remove_pickup(pname: String) -> void:
+	var p := zone.get_node_or_null(NodePath(pname))
+	if p:
+		p.queue_free()
+	if not pname in taken:
+		taken.append(pname)
+
+
+@rpc("authority", "call_local", "reliable")
+func _rpc_grant(kind: String) -> void:
+	if local_diver:
+		local_diver.receive_item(kind)
+
+
+func _on_exit_reached(d: Node) -> void:
+	if d == local_diver and not finished:
+		_rpc_request_exit.rpc_id(1)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _rpc_request_exit() -> void:
+	if not multiplayer.is_server() or finished:
+		return
+	var alive := 0
+	var inside := 0
+	for d in divers():
+		if d.dead:
+			continue
+		alive += 1
+		if zone.safe_room.contains(d.global_position):
+			inside += 1
+	if inside >= alive:
+		_rpc_zone_complete.rpc()
+	else:
+		_rpc_exit_denied.rpc_id(_sender(), inside, alive)
+
+
+@rpc("authority", "call_local", "reliable")
+func _rpc_exit_denied(inside: int, alive: int) -> void:
+	hud.show_message(Loc.t("msg_wait_team", [inside, alive]))
+
+
+@rpc("authority", "call_local", "reliable")
+func _rpc_zone_complete() -> void:
+	if finished:
+		return
+	finished = true
+	Sfx.play("hatch")
+	_bank(true)
+	hud.show_zone_complete()

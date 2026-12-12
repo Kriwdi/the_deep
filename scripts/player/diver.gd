@@ -1,11 +1,12 @@
 class_name Diver
 extends CharacterBody3D
-## The player's diver: swimming, surface and walking movement, third/first
-## person camera, flashlight, and survival stats (GDD section 5).
-## Everything that is multiplayer-relevant goes through the "divers" group so
-## that up to six divers can share one zone later.
+## A diver: swimming, surface and walking movement, third/first person
+## camera, flashlight and survival stats (GDD 5), co-op interactions (GDD 11).
+## Every diver is controlled by the peer that owns it (multiplayer
+## authority); the other peers see a smoothed copy driven by _net_state.
 
 signal died(cause_key: String)
+signal revived
 signal message(text: String)
 signal damaged(amount: float)
 
@@ -20,8 +21,15 @@ const HEAD_OFFSET := 0.7
 const SURFACE_HOLD := 0.4  # body centre this far below the water line when floating
 const TANK_SECONDS := 200.0  # a full tank at rest, Normal difficulty
 const BATTERY_SECONDS := 300.0
+const SHARE_AMOUNT := 20.0
+const NET_RATE := 20.0
 
 var zone: Zone
+var peer_id := 1
+var display_name := "Diver"
+var suit_color := Color(0.2, 0.55, 1.0)
+var is_local := true
+
 var mode := Mode.SURFACE
 var underwater := false
 var dead := false
@@ -47,18 +55,27 @@ var cam_pitch: Node3D
 var spring: SpringArm3D
 var camera: Camera3D
 var flashlight: SpotLight3D
-var model: Node3D
-var mask: MeshInstance3D
+var rig: DiverRig
+var arms: FPArms
 var bubbles: GPUParticles3D
+var name_tag: Label3D
 
 var _jump_lock := 0.0
 var _dive_lock := 0.0
 var _t := 0.0
 var _warned := {}
+var _net_timer := 0.0
+var _net_pos := Vector3.ZERO
+var _net_vel := Vector3.ZERO
+var _net_body_yaw := 0.0
+var _net_has := false
 
 
 func _ready() -> void:
+	is_local = is_multiplayer_authority()
 	add_to_group("divers")
+	if not is_local:
+		add_to_group("interactable")
 	var cs := CollisionShape3D.new()
 	var cap := CapsuleShape3D.new()
 	cap.radius = 0.35
@@ -66,7 +83,10 @@ func _ready() -> void:
 	cs.shape = cap
 	add_child(cs)
 	floor_snap_length = 0.3
-	_build_model()
+
+	rig = DiverRig.new()
+	rig.suit_color = suit_color
+	add_child(rig)
 
 	cam_yaw = Node3D.new()
 	cam_yaw.position = Vector3(0, 0.6, 0)
@@ -82,23 +102,41 @@ func _ready() -> void:
 	camera = Camera3D.new()
 	camera.fov = 75.0
 	camera.far = 600.0
-	camera.near = 0.05
+	camera.near = 0.03
 	spring.add_child(camera)
-	camera.current = true
+	camera.current = is_local
 
 	flashlight = SpotLight3D.new()
 	flashlight.spot_range = 40.0
 	flashlight.spot_angle = 26.0
 	flashlight.spot_attenuation = 0.8
 	flashlight.light_energy = 7.0
+	flashlight.light_volumetric_fog_energy = 2.5
 	flashlight.light_color = Color(1.0, 0.96, 0.85)
-	flashlight.shadow_enabled = true
-	flashlight.position = Vector3(0.2, 0.05, -0.35)
+	flashlight.shadow_enabled = is_local
+	flashlight.position = Vector3(-0.35, -0.1, -0.4)
 	flashlight.visible = false
 	cam_pitch.add_child(flashlight)
 
+	if is_local:
+		arms = FPArms.new()
+		arms.suit_color = suit_color
+		arms.visible = false
+		camera.add_child(arms)
+	else:
+		name_tag = Label3D.new()
+		name_tag.text = display_name
+		name_tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		name_tag.position = Vector3(0, 1.35, 0)
+		name_tag.font_size = 48
+		name_tag.pixel_size = 0.004
+		name_tag.modulate = suit_color.lightened(0.4)
+		name_tag.no_depth_test = true
+		name_tag.fixed_size = false
+		add_child(name_tag)
+
 	bubbles = GPUParticles3D.new()
-	bubbles.amount = 10
+	bubbles.amount = 12
 	bubbles.lifetime = 2.5
 	bubbles.emitting = false
 	var pm := ParticleProcessMaterial.new()
@@ -120,46 +158,15 @@ func _ready() -> void:
 	bubbles.position = Vector3(0, HEAD_OFFSET, -0.2)
 	add_child(bubbles)
 
-	set_fps_view(bool(GameState.settings.get("fps_view", false)))
-	mask.visible = false
-
-
-func _build_model() -> void:
-	model = Node3D.new()
-	model.name = "Model"
-	add_child(model)
-	var suit := Color.from_hsv(randf(), 0.75, 0.95)
-	var dark := Color(0.12, 0.13, 0.16)
-	var torso := CapsuleMesh.new()
-	torso.radius = 0.32
-	torso.height = 1.1
-	BuildKit.mesh(model, torso, Vector3(0, 0.05, 0), BuildKit.mat(suit))
-	var head := SphereMesh.new()
-	head.radius = 0.24
-	head.height = 0.48
-	BuildKit.mesh(model, head, Vector3(0, 0.68, 0), BuildKit.mat(Color(0.95, 0.78, 0.62)))
-	var visor := BoxMesh.new()
-	visor.size = Vector3(0.36, 0.2, 0.12)
-	mask = BuildKit.mesh(model, visor, Vector3(0, 0.72, -0.2), BuildKit.mat(Color(0.25, 0.85, 1.0), 0.6, 0.8))
-	BuildKit.mesh(model, BuildKit.cylinder(0.15, 0.15, 0.7, 10), Vector3(0, 0.15, 0.33), BuildKit.mat(Color(1.0, 0.82, 0.15)))
-	for sx in [-0.14, 0.14]:
-		var leg := CapsuleMesh.new()
-		leg.radius = 0.11
-		leg.height = 0.7
-		BuildKit.mesh(model, leg, Vector3(sx, -0.7, 0), BuildKit.mat(dark))
-		var fin := BoxMesh.new()
-		fin.size = Vector3(0.22, 0.04, 0.5)
-		BuildKit.mesh(model, fin, Vector3(sx, -1.02, -0.18), BuildKit.mat(suit.darkened(0.3)))
-	for sx in [-0.4, 0.4]:
-		var arm := CapsuleMesh.new()
-		arm.radius = 0.09
-		arm.height = 0.65
-		BuildKit.mesh(model, arm, Vector3(sx, 0.1, 0), BuildKit.mat(suit.darkened(0.15)))
+	set_fps_view(is_local and bool(GameState.settings.get("fps_view", false)))
+	_net_pos = global_position
 
 
 # ---------------------------------------------------------------- input
 
 func _unhandled_input(event: InputEvent) -> void:
+	if not is_local:
+		return
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		var sens: float = GameState.settings.get("mouse_sensitivity", 0.0025)
 		cam_yaw.rotation.y -= event.relative.x * sens
@@ -174,6 +181,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		GameState.save_settings()
 	elif event.is_action_pressed("interact"):
 		if focus and is_instance_valid(focus):
+			if arms:
+				arms.poke()
 			focus.interact(self)
 	elif event.is_action_pressed("use_oxygen"):
 		use_item("oxygen")
@@ -189,17 +198,21 @@ func set_fps_view(on: bool) -> void:
 	fps_view = on
 	if on:
 		spring.spring_length = 0.0
-		spring.position = Vector3(0, 0.12, -0.15)
+		spring.position = Vector3(0, 0.1, -0.12)
 	else:
 		spring.spring_length = 4.0
 		spring.position = Vector3(0.55, 0.25, 0)
-	model.visible = not on
+	rig.visible = not on
+	if arms:
+		arms.visible = on
 
 
 func set_flashlight(on: bool) -> void:
 	if on and battery <= 0.0:
 		message.emit(Loc.t("msg_battery_dead"))
 		on = false
+	if on != flashlight_on and is_local:
+		Sfx.play("click")
 	flashlight_on = on
 	flashlight.visible = on
 
@@ -207,12 +220,17 @@ func set_flashlight(on: bool) -> void:
 # ---------------------------------------------------------------- movement
 
 func _physics_process(delta: float) -> void:
+	if not is_local:
+		_remote_physics(delta)
+		return
 	_jump_lock = maxf(0.0, _jump_lock - delta)
 	_dive_lock = maxf(0.0, _dive_lock - delta)
 	if dead:
 		motion_mode = CharacterBody3D.MOTION_MODE_FLOATING
-		velocity = velocity.lerp(Vector3(0, -0.4, 0), 1.0 - exp(-1.5 * delta))
+		var sink := -0.4 if global_position.y < zone.water_level_at(global_position) else -3.0
+		velocity = velocity.lerp(Vector3(0, sink, 0), 1.0 - exp(-1.5 * delta))
 		move_and_slide()
+		_send_state(delta)
 		return
 
 	current_pocket = zone.pocket_at(global_position)
@@ -262,6 +280,7 @@ func _physics_process(delta: float) -> void:
 			if Input.is_action_just_pressed("swim_up") and _jump_lock <= 0.0:
 				velocity.y = 8.0  # climb out onto a ledge
 				_jump_lock = 0.5
+				Sfx.play("splash")
 			elif Input.is_action_pressed("swim_down"):
 				velocity.y = -3.0
 				_dive_lock = 0.6
@@ -276,6 +295,7 @@ func _physics_process(delta: float) -> void:
 				velocity.y = 6.0
 	move_and_slide()
 	_update_stats(delta)
+	_send_state(delta)
 
 
 func _speed_mult() -> float:
@@ -290,14 +310,112 @@ func _speed_mult() -> float:
 
 
 func _on_breathing_changed() -> void:
-	mask.visible = underwater or fps_view
 	bubbles.emitting = underwater
 	if underwater:
 		message.emit(Loc.t("msg_mask_on"))
+		Sfx.play("splash")
 	else:
 		message.emit(Loc.t("msg_mask_off"))
+		Sfx.play("gasp")
 		if current_pocket:
 			message.emit(Loc.t("msg_safe_room" if current_pocket.safe else "msg_air_pocket"))
+
+
+# ---------------------------------------------------------------- networking
+
+func _send_state(delta: float) -> void:
+	if not Net.is_online():
+		return
+	_net_timer -= delta
+	if _net_timer > 0.0:
+		return
+	_net_timer = 1.0 / NET_RATE
+	var flags := (1 if flashlight_on else 0) | (2 if dead else 0) | (4 if underwater else 0) | (8 if sprinting else 0)
+	_net_state.rpc(global_position, velocity, cam_yaw.rotation.y, cam_pitch.rotation.x,
+			rig.rotation.y, mode, flags, int(oxygen), int(health))
+
+
+@rpc("authority", "call_remote", "unreliable_ordered")
+func _net_state(pos: Vector3, vel: Vector3, yaw: float, pitch: float, body_yaw: float,
+		m: int, flags: int, o2: int, hp: int) -> void:
+	_net_pos = pos
+	_net_vel = vel
+	_net_body_yaw = body_yaw
+	if not _net_has:
+		global_position = pos
+		_net_has = true
+	cam_yaw.rotation.y = yaw
+	cam_pitch.rotation.x = pitch
+	mode = m as Mode
+	var was_dead := dead
+	set_flashlight(flags & 1 != 0)
+	dead = flags & 2 != 0
+	underwater = flags & 4 != 0
+	sprinting = flags & 8 != 0
+	oxygen = o2
+	health = hp
+	bubbles.emitting = underwater and not dead
+	if dead != was_dead:
+		if dead:
+			died.emit("death_generic")
+		else:
+			revived.emit()
+
+
+func _remote_physics(delta: float) -> void:
+	var target := _net_pos + _net_vel * 0.05
+	global_position = global_position.lerp(target, 1.0 - exp(-12.0 * delta))
+	velocity = _net_vel
+	rig.rotation.y = lerp_angle(rig.rotation.y, _net_body_yaw, 1.0 - exp(-10.0 * delta))
+
+
+## Teammate interaction (GDD 11): share oxygen with a living diver, revive a
+## dead one with a medkit.
+func get_prompt() -> String:
+	if dead:
+		return Loc.t("prompt_revive", [display_name])
+	return Loc.t("prompt_share", [display_name])
+
+
+func interact(by: Diver) -> void:
+	if dead:
+		if int(by.inventory.get("medkit", 0)) <= 0:
+			by.message.emit(Loc.t("msg_need_medkit"))
+			return
+		by.inventory.medkit -= 1
+		net_revive.rpc_id(peer_id, by.display_name)
+		by.message.emit(Loc.t("msg_revived_other", [display_name]))
+	else:
+		if by.oxygen < SHARE_AMOUNT + 10.0:
+			by.message.emit(Loc.t("msg_share_low"))
+			return
+		by.oxygen -= SHARE_AMOUNT
+		net_give_oxygen.rpc_id(peer_id, SHARE_AMOUNT, by.display_name)
+		by.message.emit(Loc.t("msg_shared", [display_name]))
+		Sfx.play("hiss")
+
+
+@rpc("any_peer", "call_local", "reliable")
+func net_give_oxygen(amount: float, from_name: String) -> void:
+	if not is_local or dead:
+		return
+	oxygen = minf(100.0, oxygen + amount)
+	message.emit(Loc.t("msg_got_oxygen", [from_name]))
+	Sfx.play("hiss")
+
+
+@rpc("any_peer", "call_local", "reliable")
+func net_revive(from_name: String) -> void:
+	if not is_local or not dead:
+		return
+	dead = false
+	health = 40.0
+	oxygen = maxf(oxygen, 40.0)
+	warmth = maxf(warmth, 40.0)
+	camera.current = true
+	rig.dead = false
+	message.emit(Loc.t("msg_revived", [from_name]))
+	revived.emit()
 
 
 # ---------------------------------------------------------------- survival stats
@@ -395,13 +513,14 @@ func _hurt(amount: float, cause_key: String, flash: bool) -> void:
 		_die(cause_key)
 
 
-## Called by hazards and creatures.
+## Called by hazards and creatures. Only the owning peer applies damage.
 func take_damage(amount: float, push: Vector3 = Vector3.ZERO, msg_key: String = "") -> void:
-	if dead:
+	if dead or not is_local:
 		return
 	velocity += push
 	if msg_key != "":
 		message.emit(Loc.t(msg_key))
+	Sfx.play("hurt")
 	_hurt(amount * float(GameState.diff().damage), "death_generic", true)
 
 
@@ -409,19 +528,24 @@ func _die(cause_key: String) -> void:
 	dead = true
 	set_flashlight(false)
 	bubbles.emitting = false
-	model.rotation = Vector3(0, model.rotation.y, PI * 0.5)
+	rig.dead = true
+	if fps_view:
+		set_fps_view(false)
 	died.emit(cause_key)
 
 
 # ---------------------------------------------------------------- items
 
-func receive_item(kind: String, def: Dictionary) -> void:
+func receive_item(kind: String) -> void:
+	var def: Dictionary = Pickup.DEFS[kind]
 	if def.has("money"):
 		money += int(def.money)
 		message.emit(Loc.t("msg_money", [int(def.money)]))
+		Sfx.play("coin")
 	else:
 		inventory[kind] = int(inventory.get(kind, 0)) + 1
 		message.emit(Loc.t("msg_picked", [Loc.t(def.key)]))
+		Sfx.play("pickup")
 
 
 func use_item(kind: String) -> void:
@@ -435,15 +559,19 @@ func use_item(kind: String) -> void:
 				message.emit(Loc.t("msg_full"))
 				return
 			oxygen = minf(100.0, oxygen + 45.0)
+			Sfx.play("hiss")
 		"battery":
 			battery = 100.0
+			Sfx.play("click")
 		"warmth":
 			warmth = minf(100.0, warmth + 60.0)
+			Sfx.play("pickup")
 		"medkit":
 			if health >= 99.0:
 				message.emit(Loc.t("msg_full"))
 				return
 			health = minf(100.0, health + 50.0)
+			Sfx.play("pickup")
 	inventory[kind] -= 1
 	message.emit(Loc.t("msg_used", [name_text]))
 
@@ -454,6 +582,8 @@ func _find_focus() -> Node:
 	var fwd := -camera.global_transform.basis.z
 	var origin := global_position + Vector3.UP * 0.4
 	for n in get_tree().get_nodes_in_group("interactable"):
+		if n == self:
+			continue
 		var to: Vector3 = n.global_position - origin
 		var dist := to.length()
 		if dist > 3.0:
@@ -472,15 +602,41 @@ func _find_focus() -> Node:
 
 func _process(delta: float) -> void:
 	_t += delta
-	focus = null if dead else _find_focus()
+	if is_local:
+		focus = null if dead else _find_focus()
 	var hv := Vector3(velocity.x, 0, velocity.z)
-	if hv.length() > 0.4 and not dead:
-		model.rotation.y = lerp_angle(model.rotation.y, atan2(-hv.x, -hv.z), 1.0 - exp(-8.0 * delta))
+	var spd := velocity.length()
+	if is_local and hv.length() > 0.4 and not dead:
+		rig.rotation.y = lerp_angle(rig.rotation.y, atan2(-hv.x, -hv.z), 1.0 - exp(-8.0 * delta))
+	# Body pose: lie horizontal along the swim direction.
 	var target_pitch := 0.0
 	if mode == Mode.SWIM and not dead:
-		target_pitch = -1.25 * clampf(velocity.length() / SWIM_SPEED, 0.0, 1.0)
-	if not dead:
-		model.rotation.x = lerpf(model.rotation.x, target_pitch, 1.0 - exp(-5.0 * delta))
+		var vert := clampf(velocity.y / maxf(spd, 0.01), -1.0, 1.0)
+		var horiz_pose := -1.35 * clampf(spd / 1.5, 0.35, 1.0)
+		target_pitch = lerpf(horiz_pose, horiz_pose * 0.25, absf(vert)) if spd > 0.5 else -0.45
+	rig.rotation.x = lerpf(rig.rotation.x, target_pitch, 1.0 - exp(-5.0 * delta))
+	var k := 1.0 - exp(-6.0 * delta)
+	rig.swim = lerpf(rig.swim, 1.0 if mode == Mode.SWIM else 0.0, k)
+	rig.surface = lerpf(rig.surface, 1.0 if mode == Mode.SURFACE else 0.0, k)
+	rig.walk = lerpf(rig.walk, 1.0 if mode == Mode.LAND else 0.0, k)
+	var max_spd := SPRINT_SPEED if sprinting else (WALK_SPEED if mode == Mode.LAND else SWIM_SPEED)
+	rig.move = lerpf(rig.move, clampf(spd / max_spd, 0.0, 1.0) * (1.0 if spd > 0.4 else 0.0), k)
+	rig.flashlight_on = flashlight_on
+	rig.dead = dead
+	if name_tag:
+		name_tag.text = display_name + ("  ✝" if dead else "")
+	if arms:
+		arms.swim = rig.swim
+		arms.surface = rig.surface
+		arms.walk = rig.walk
+		arms.move = rig.move
+		arms.flashlight_on = flashlight_on
+		arms.depth = depth()
+		arms.oxygen = oxygen
+		if fps_view:
+			flashlight.global_position = arms.torch_tip.global_position
+		else:
+			flashlight.position = Vector3(-0.35, -0.1, -0.4)
 	# Pressure strain makes the view sway (5.5).
 	var sway := maxf(0.0, strain - 40.0) / 60.0
 	cam_pitch.rotation.z = sin(_t * 1.3) * 0.05 * sway

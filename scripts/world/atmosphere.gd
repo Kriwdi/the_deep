@@ -12,6 +12,7 @@ var day_factor := 1.0
 var env := Environment.new()
 var sun := DirectionalLight3D.new()
 var _sky_mat := ProceduralSkyMaterial.new()
+var _snow: GPUParticles3D
 
 
 func _ready() -> void:
@@ -31,6 +32,61 @@ func _ready() -> void:
 	sun.directional_shadow_max_distance = 80.0
 	sun.rotation = Vector3(deg_to_rad(-50), deg_to_rad(30), 0)
 	add_child(sun)
+	_build_snow()
+	apply_quality()
+
+
+func apply_quality() -> void:
+	var high: bool = GameState.settings.get("graphics", "high") == "high"
+	env.ssao_enabled = high
+	env.ssao_radius = 1.2
+	env.ssao_intensity = 1.6
+	env.volumetric_fog_enabled = false
+	env.set_meta("allow_volumetric", high)
+	sun.shadow_enabled = true
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if high \
+			else DirectionalLight3D.SHADOW_ORTHOGONAL
+	if _snow:
+		_snow.amount = 500 if high else 200
+
+
+## Floating particles around the camera (marine snow) – sells the depth.
+func _build_snow() -> void:
+	_snow = GPUParticles3D.new()
+	_snow.amount = 500
+	_snow.lifetime = 10.0
+	_snow.preprocess = 10.0
+	_snow.local_coords = false
+	_snow.visibility_aabb = AABB(Vector3(-40, -40, -40), Vector3(80, 80, 80))
+	var pm := ParticleProcessMaterial.new()
+	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	pm.emission_box_extents = Vector3(16, 10, 16)
+	pm.direction = Vector3(0.3, -1, 0.1)
+	pm.spread = 60.0
+	pm.initial_velocity_min = 0.03
+	pm.initial_velocity_max = 0.15
+	pm.gravity = Vector3(0, -0.02, 0)
+	pm.turbulence_enabled = true
+	pm.turbulence_noise_strength = 0.3
+	pm.turbulence_noise_scale = 4.0
+	pm.scale_min = 0.4
+	pm.scale_max = 1.4
+	var ramp := Gradient.new()
+	ramp.set_color(0, Color(1, 1, 1, 0))
+	ramp.add_point(0.15, Color(1, 1, 1, 1))
+	ramp.add_point(0.85, Color(1, 1, 1, 1))
+	ramp.set_color(ramp.get_point_count() - 1, Color(1, 1, 1, 0))
+	var gt := GradientTexture1D.new()
+	gt.gradient = ramp
+	pm.color_ramp = gt
+	_snow.process_material = pm
+	var q := QuadMesh.new()
+	q.size = Vector2(0.05, 0.05)
+	var sm := ShaderMaterial.new()
+	sm.shader = preload("res://shaders/marine_snow.gdshader")
+	q.material = sm
+	_snow.draw_pass_1 = q
+	add_child(_snow)
 
 
 func clock_text() -> String:
@@ -63,6 +119,11 @@ func update_for(cam_pos: Vector3, zone: Zone, delta: float) -> void:
 	var d01 := clampf(depth / 70.0, 0.0, 1.0)
 	var pocket := zone.pocket_at(cam_pos)
 	var under := cam_pos.y < zone.water_level_at(cam_pos)
+	RenderingServer.global_shader_parameter_set("day_light", light)
+	RenderingServer.global_shader_parameter_set("caustic_strength", day_factor * 1.3)
+	_snow.global_position = cam_pos
+	_snow.visible = under
+	env.volumetric_fog_enabled = under and bool(env.get_meta("allow_volumetric", true))
 
 	if under:
 		var shallow := Color(0.12, 0.62, 0.72)
@@ -78,6 +139,14 @@ func update_for(cam_pos: Vector3, zone: Zone, delta: float) -> void:
 		env.ambient_light_color = Color(0.5, 0.85, 0.95).lerp(Color(0.12, 0.2, 0.4), d01)
 		env.ambient_light_energy = light * (1.0 - d01 * 0.9) * 0.55 + 0.03
 		sun.light_energy = day_factor * pow(1.0 - d01, 2.5) * 0.85
+		env.volumetric_fog_density = 0.012 + d01 * 0.02
+		env.volumetric_fog_albedo = fc.lightened(0.3)
+		env.volumetric_fog_emission = Color(0, 0, 0)
+		env.volumetric_fog_anisotropy = 0.6
+		env.volumetric_fog_length = 40.0
+		env.volumetric_fog_detail_spread = 1.5
+		env.volumetric_fog_sky_affect = 0.0
+		sun.light_volumetric_fog_energy = 0.4
 	elif pocket:
 		env.background_mode = Environment.BG_COLOR
 		env.background_color = Color(0.02, 0.03, 0.05)

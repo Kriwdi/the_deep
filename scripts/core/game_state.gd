@@ -18,13 +18,29 @@ var settings := {
 	"difficulty": "normal",
 	"mouse_sensitivity": 0.0025,
 	"fps_view": false,
+	"volume": 0.8,
+	"graphics": "high",
+	"player_name": "",
+	"last_ip": "127.0.0.1",
 }
+var profile := {"coins": 0, "best_depth": 0.0, "dives": 0, "zones_completed": 0}
+## Difficulty of the running dive (set by the host for everyone).
+var session_difficulty := ""
+
+const PROFILE_PATH := "user://profile.cfg"
 
 
 func _ready() -> void:
+	# Shader globals are declared in project.godot; make sure they exist even
+	# where the project settings were not applied (headless export, tools).
+	var existing := RenderingServer.global_shader_parameter_get_list()
+	for g in ["caustic_strength", "day_light"]:
+		if not StringName(g) in existing:
+			RenderingServer.global_shader_parameter_add(g, RenderingServer.GLOBAL_VAR_TYPE_FLOAT, 1.0)
 	randomize()
 	new_seed()
 	_load_settings()
+	_load_profile()
 
 
 func new_seed() -> void:
@@ -32,7 +48,7 @@ func new_seed() -> void:
 
 
 func difficulty() -> String:
-	var d: String = settings.get("difficulty", "normal")
+	var d: String = session_difficulty if session_difficulty != "" else settings.get("difficulty", "normal")
 	return d if DIFFICULTY.has(d) else "normal"
 
 
@@ -59,3 +75,18 @@ func save_settings() -> void:
 	for k in settings.keys():
 		cfg.set_value("settings", k, settings[k])
 	cfg.save(SETTINGS_PATH)
+
+
+func _load_profile() -> void:
+	var cfg := ConfigFile.new()
+	if cfg.load(PROFILE_PATH) != OK:
+		return
+	for k in profile.keys():
+		profile[k] = cfg.get_value("profile", k, profile[k])
+
+
+func save_profile() -> void:
+	var cfg := ConfigFile.new()
+	for k in profile.keys():
+		cfg.set_value("profile", k, profile[k])
+	cfg.save(PROFILE_PATH)

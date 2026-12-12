@@ -30,6 +30,7 @@ var _noise := FastNoiseLite.new()
 var _noise_path := FastNoiseLite.new()
 var _phase := 0.0
 var _kelp_material: ShaderMaterial
+var _pickup_count := 0
 
 
 func _ready() -> void:
@@ -152,11 +153,13 @@ func _build_terrain() -> void:
 	arrays[Mesh.ARRAY_COLOR] = colors
 	var am := ArrayMesh.new()
 	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	var m := StandardMaterial3D.new()
-	m.vertex_color_use_as_albedo = true
-	m.vertex_color_is_srgb = true
-	m.roughness = 1.0
-	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://shaders/world.gdshader")
+	m.set_shader_parameter("use_vertex_color", true)
+	m.set_shader_parameter("detail", 1.0)
+	m.set_shader_parameter("bump", 1.2)
+	m.set_shader_parameter("ripples", 1.0)
+	m.set_shader_parameter("roughness", 0.95)
 
 	var body := StaticBody3D.new()
 	body.name = "Terrain"
@@ -205,13 +208,33 @@ func _terrain_color(c: Vector3, n: Vector3) -> Color:
 func _build_sea_surface() -> void:
 	var pm := PlaneMesh.new()
 	pm.size = Vector2(X_HALF * 2.0 + 200.0, Z_START - Z_END + 200.0)
-	var m := StandardMaterial3D.new()
-	m.albedo_color = Color(0.1, 0.48, 0.62, 0.82)
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	m.metallic = 0.2
-	m.roughness = 0.08
+	pm.subdivide_width = 120
+	pm.subdivide_depth = 200
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://shaders/sea_surface.gdshader")
 	BuildKit.mesh(self, pm, Vector3(0, SEA_LEVEL, (Z_START + Z_END) * 0.5), m).name = "SeaSurface"
+	# Sun shafts hanging from the surface in the shallow half of the map.
+	var shaft_mat := ShaderMaterial.new()
+	shaft_mat.shader = preload("res://shaders/light_shaft.gdshader")
+	for i in 46:
+		var z := _rng.randf_range(25.0, -230.0)
+		var x := canyon_center(z) + _rng.randf_range(-1.0, 1.0) * canyon_half_width(z)
+		var hgt := minf(SEA_LEVEL - floor_height(x, z), 34.0)
+		if hgt < 3.0:
+			continue
+		var cm := CylinderMesh.new()
+		cm.top_radius = _rng.randf_range(0.6, 1.6)
+		cm.bottom_radius = cm.top_radius * 2.2
+		cm.height = hgt
+		cm.radial_segments = 10
+		cm.rings = 1
+		cm.cap_top = false
+		cm.cap_bottom = false
+		var sm := shaft_mat.duplicate() as ShaderMaterial
+		sm.set_shader_parameter("phase", _rng.randf() * TAU)
+		sm.set_shader_parameter("strength", _rng.randf_range(0.1, 0.22))
+		var shaft := BuildKit.mesh(self, cm, Vector3(x, SEA_LEVEL - hgt * 0.5, z), sm, Vector3(0.18, 0, 0.12))
+		shaft.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 # ---------------------------------------------------------------- set pieces
@@ -529,6 +552,9 @@ func _scatter_hazards() -> void:
 	for i in 22:
 		var p := _random_floor_point(0.08, 0.9, 0.8)
 		var j := Jellyfish.new()
+		j.phase = _rng.randf() * 100.0
+		j.drift = _rng.randf_range(1.0, 3.0)
+		j.hue = _rng.randf_range(0.8, 0.95)
 		j.position = p + Vector3(0, _rng.randf_range(3.0, 9.0), 0)
 		hz.add_child(j)
 	for i in 30:
@@ -541,6 +567,8 @@ func _scatter_hazards() -> void:
 func _add_pickup(pos: Vector3, kind: String) -> Pickup:
 	var pu := Pickup.new()
 	pu.kind = kind
+	pu.name = "P%d" % _pickup_count
+	_pickup_count += 1
 	pu.position = pos
 	add_child(pu)
 	return pu

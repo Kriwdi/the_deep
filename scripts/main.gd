@@ -1,61 +1,113 @@
 extends Node3D
-## Entry point for a dive. Builds the zone, the diver, sky and HUD.
-## (Later: the submarine lobby will launch this, and Zones 2-5 will follow.)
+## App entry (/root/Main): shows the main menu, starts dives for everyone
+## (the host decides the seed) and returns to the menu when a session ends.
 
-var zone: Zone
-var diver: Diver
-var atmosphere: Atmosphere
-var hud: Hud
-var elapsed := 0.0
-var finished := false
+var menu: MainMenu
+var dive: Dive
 
 
 func _ready() -> void:
-	zone = Zone.new()
-	zone.name = "Zone"
-	zone.seed_value = GameState.dive_seed
-	add_child(zone)
-
-	atmosphere = Atmosphere.new()
-	atmosphere.use_day_cycle = zone.use_day_cycle
-	add_child(atmosphere)
-
-	diver = Diver.new()
-	diver.name = "Diver"
-	diver.zone = zone
-	add_child(diver)
-	diver.global_position = zone.spawn_point
-	diver.cam_yaw.rotation.y = 0.0  # look down the canyon (-Z)
-
-	hud = Hud.new()
-	hud.diver = diver
-	hud.atmosphere = atmosphere
-	hud.elapsed_func = func() -> float: return elapsed
-	add_child(hud)
-	hud.retry_requested.connect(_restart.bind(false))
-	hud.new_dive_requested.connect(_restart.bind(true))
-	zone.exit_reached.connect(_on_exit_reached)
-
-	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	Net.joined.connect(func() -> void:
+		if menu:
+			menu.set_status(Loc.t("status_joined")))
+	Net.join_failed.connect(_on_session_lost)
+	Net.session_ended.connect(_on_session_lost)
+	Net.player_joined.connect(_on_player_joined)
+	show_menu()
 
 
-func _process(delta: float) -> void:
-	if not finished:
-		elapsed += delta
-	var cam := get_viewport().get_camera_3d()
-	if cam:
-		atmosphere.update_for(cam.global_position, zone, delta)
+func show_menu(status_key: String = "") -> void:
+	_clear_dive()
+	Sfx.stop_all()
+	get_tree().paused = false
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	if menu == null:
+		menu = MainMenu.new()
+		menu.name = "Menu"
+		menu.solo_pressed.connect(_start_solo)
+		menu.host_pressed.connect(_start_host)
+		menu.join_pressed.connect(_join)
+		add_child(menu)
+	menu.visible = true
+	menu.refresh()
+	if status_key != "":
+		menu.set_status(Loc.t(status_key))
 
 
-func _on_exit_reached(_d: Node) -> void:
-	if finished:
+func _clear_dive() -> void:
+	if dive:
+		remove_child(dive)
+		dive.queue_free()
+		dive = null
+
+
+func _new_data(seed_value: int) -> Dictionary:
+	return {"seed": seed_value, "difficulty": GameState.settings.get("difficulty", "normal"),
+			"time_of_day": 0.3, "elapsed": 0.0, "taken": []}
+
+
+func _start_solo() -> void:
+	Net.my_name = menu.player_name()
+	Net.start_solo()
+	GameState.new_seed()
+	_begin(_new_data(GameState.dive_seed))
+
+
+func _start_host() -> void:
+	Net.my_name = menu.player_name()
+	var err := Net.host()
+	if err != OK:
+		menu.set_status(Loc.t("err_host", [Net.PORT]))
 		return
-	finished = true
-	hud.show_zone_complete()
+	GameState.new_seed()
+	_begin(_new_data(GameState.dive_seed))
 
 
-func _restart(new_layout: bool) -> void:
+func _join(address: String) -> void:
+	Net.my_name = menu.player_name()
+	if Net.join(address) != OK:
+		menu.set_status(Loc.t("err_connect"))
+		return
+	menu.set_status(Loc.t("status_connecting", [address]))
+
+
+func _on_session_lost(reason_key: String) -> void:
+	show_menu(reason_key)
+
+
+## Host: a new player joined mid-dive -> send them the running dive.
+func _on_player_joined(id: int) -> void:
+	if dive:
+		_rpc_start_dive.rpc_id(id, dive.snapshot())
+
+
+## Host: restart for everyone (same layout or a new seed).
+func host_restart(new_layout: bool) -> void:
+	if not multiplayer.is_server():
+		return
+	var s := GameState.dive_seed
 	if new_layout:
 		GameState.new_seed()
+		s = GameState.dive_seed
+	_rpc_start_dive.rpc(_new_data(s))
+
+
+@rpc("authority", "call_local", "reliable")
+func _rpc_start_dive(d: Dictionary) -> void:
+	_begin(d)
+
+
+func _begin(d: Dictionary) -> void:
+	_clear_dive()
 	get_tree().paused = false
-	get_tree().reload_current_scene()
+	if menu:
+		menu.visible = false
+	dive = Dive.new()
+	dive.name = "Dive"
+	dive.data = d
+	add_child(dive)
+
+
+func leave_to_menu() -> void:
+	Net.leave()
+	show_menu()
