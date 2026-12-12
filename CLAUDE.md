@@ -1,0 +1,12 @@
+# Notes for Claude
+
+- Project owner communicates in **Hungarian**; code, comments, docs and commit messages are in **English** (GDD 16).
+- `docs/GDD.md` is the design source of truth; keep `docs/STATUS.md` in sync with what is built.
+- Engine: Godot 4.3, GDScript, Forward+ renderer. Everything is built from code (no editor-authored scenes besides `scenes/main.tscn`), so changes stay reviewable as text.
+- Never hard-code player-facing text: add a key to **every** file in `locale/` and use `Loc.t("key", [args])`.
+- New input actions go in `scripts/core/game_input.gd` (physical keys).
+- Divers are found through the `"divers"` group and interactables through `"interactable"` (needs `get_prompt()` and `interact(diver)`), so features work for 1–6 players.
+- Level content must be reproducible from the dive seed: use the zone's `_rng`, never `randf()`, for anything that affects layout or loot.
+- Record every third-party asset in `docs/ASSET_LICENSES.md`; do not copy anything from PEAK or other games.
+- Before committing: run `godot --headless --path . res://tests/smoke_test.tscn` (must exit 0). In the cloud container, Godot is not preinstalled: download `Godot_v4.3-stable_linux.x86_64.zip` from the godotengine GitHub releases. Headless runs print harmless `Parameter "m" is null` renderer errors.
+- Screenshots for visual review: `xvfb-run -a -s "-screen 0 1600x900x24" godot --path . --resolution 1600x900 res://tests/screenshots.tscn -- <dir>` (needs `mesa-vulkan-drivers`).

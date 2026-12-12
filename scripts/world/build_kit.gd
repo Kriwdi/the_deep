@@ -1,0 +1,88 @@
+class_name BuildKit
+## Small helpers to assemble greybox / low-poly geometry from code.
+
+static var _mat_cache: Dictionary = {}
+
+
+static func mat(color: Color, emission: float = 0.0, alpha: float = 1.0) -> StandardMaterial3D:
+	var key := "%s|%s|%s" % [color.to_html(), emission, alpha]
+	if _mat_cache.has(key):
+		return _mat_cache[key]
+	var m := StandardMaterial3D.new()
+	m.albedo_color = color
+	m.roughness = 0.85
+	if emission > 0.0:
+		m.emission_enabled = true
+		m.emission = color
+		m.emission_energy_multiplier = emission
+	if alpha < 1.0:
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.albedo_color.a = alpha
+		m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_mat_cache[key] = m
+	return m
+
+
+static func mesh(parent: Node, m: Mesh, pos: Vector3, material: Material,
+		rot: Vector3 = Vector3.ZERO, scl: Vector3 = Vector3.ONE) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.mesh = m
+	mi.material_override = material
+	mi.position = pos
+	mi.rotation = rot
+	mi.scale = scl
+	parent.add_child(mi)
+	return mi
+
+
+## A solid box with collision. Returns the StaticBody3D.
+static func box(parent: Node, pos: Vector3, size: Vector3, color: Color,
+		rot: Vector3 = Vector3.ZERO, collide: bool = true) -> Node3D:
+	var root: Node3D
+	if collide:
+		var body := StaticBody3D.new()
+		var cs := CollisionShape3D.new()
+		var shape := BoxShape3D.new()
+		shape.size = size
+		cs.shape = shape
+		body.add_child(cs)
+		root = body
+	else:
+		root = Node3D.new()
+	root.position = pos
+	root.rotation = rot
+	parent.add_child(root)
+	var bm := BoxMesh.new()
+	bm.size = size
+	mesh(root, bm, Vector3.ZERO, mat(color))
+	return root
+
+
+static func low_poly_sphere(radius: float, segments: int = 7, rings: int = 4) -> SphereMesh:
+	var s := SphereMesh.new()
+	s.radius = radius
+	s.height = radius * 2.0
+	s.radial_segments = segments
+	s.rings = rings
+	return s
+
+
+static func cylinder(top: float, bottom: float, height: float, segments: int = 8) -> CylinderMesh:
+	var c := CylinderMesh.new()
+	c.top_radius = top
+	c.bottom_radius = bottom
+	c.height = height
+	c.radial_segments = segments
+	c.rings = 1
+	return c
+
+
+## Nodes in group "divers" (works for 1-6 players).
+static func divers_near(tree: SceneTree, pos: Vector3, radius: float) -> Array:
+	var out: Array = []
+	for d in tree.get_nodes_in_group("divers"):
+		if d.dead:
+			continue
+		if d.global_position.distance_to(pos) <= radius:
+			out.append(d)
+	return out
