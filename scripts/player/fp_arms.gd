@@ -29,38 +29,24 @@ var torch_tip: Node3D
 
 
 func _ready() -> void:
-	var suit := BuildKit.smooth(suit_color)
+	var m := DiverParts.material()
 	var black := BuildKit.smooth(Color(0.09, 0.1, 0.12))
-	var grey := BuildKit.smooth(Color(0.45, 0.47, 0.5))
+	var grey := BuildKit.smooth(Color(0.3, 0.32, 0.36))
 	for i in 2:
-		var upper := CapsuleMesh.new()
-		upper.radius = 0.047
-		upper.height = L_UPPER + 0.1
-		_upper.append(BuildKit.mesh(self, upper, Vector3.ZERO, suit))
-		var fore := CapsuleMesh.new()
-		fore.radius = 0.042
-		fore.height = L_FORE + 0.06
-		_fore.append(BuildKit.mesh(self, fore, Vector3.ZERO, BuildKit.smooth(suit_color.darkened(0.35))))
+		var side := float(i * 2 - 1)
+		_upper.append(BuildKit.mesh(self, DiverParts.fp_segment(suit_color, L_UPPER, 0.052, 0.045, false), Vector3.ZERO, m))
+		_fore.append(BuildKit.mesh(self, DiverParts.fp_segment(suit_color, L_FORE, 0.046, 0.036, true), Vector3.ZERO, m))
 		var hand := Node3D.new()
 		add_child(hand)
-		# Glove: palm, four-finger mitten, thumb.
-		var palm := BoxMesh.new()
-		palm.size = Vector3(0.085, 0.1, 0.035)
-		BuildKit.mesh(hand, palm, Vector3(0, -0.05, 0), black)
-		var fingers := CapsuleMesh.new()
-		fingers.radius = 0.02
-		fingers.height = 0.085
-		for f in 4:
-			BuildKit.mesh(hand, fingers, Vector3(-0.03 + f * 0.02, -0.12, 0.004), black)
-		var thumb := BuildKit.mesh(hand, fingers, Vector3((1 - i * 2) * -0.05, -0.06, -0.012), black)
-		thumb.rotation.z = (1 - i * 2) * -0.6
-		var cuff := BuildKit.cylinder(0.058, 0.058, 0.04, 10)
-		BuildKit.mesh(hand, cuff, Vector3(0, 0.01, 0), BuildKit.smooth(suit_color.darkened(0.5)))
+		BuildKit.mesh(hand, DiverParts.glove(suit_color, side), Vector3(0, 0.0, 0), m, Vector3.ZERO, Vector3.ONE * 1.45)
 		_hand.append(hand)
 	# Left wrist: torch (on the outside) and dive computer (on top).
 	var lh := _hand[0]
-	BuildKit.mesh(lh, BuildKit.cylinder(0.022, 0.026, 0.15, 10), Vector3(-0.055, 0.05, 0), grey)
-	_torch_glow = BuildKit.mesh(lh, BuildKit.cylinder(0.021, 0.021, 0.008, 10), Vector3(-0.055, -0.027, 0),
+	BuildKit.mesh(lh, BuildKit.cylinder(0.024, 0.026, 0.11, 12), Vector3(-0.055, 0.07, 0), grey)
+	BuildKit.mesh(lh, BuildKit.cylinder(0.03, 0.026, 0.04, 12), Vector3(-0.055, -0.005, 0), black)
+	for by in [0.04, 0.1]:
+		BuildKit.mesh(lh, BuildKit.cylinder(0.028, 0.028, 0.012, 12), Vector3(-0.055, by, 0), black)
+	_torch_glow = BuildKit.mesh(lh, BuildKit.cylinder(0.025, 0.025, 0.008, 12), Vector3(-0.055, -0.027, 0),
 			BuildKit.smooth(Color(1.0, 0.95, 0.75), 6.0))
 	torch_tip = Node3D.new()
 	torch_tip.position = Vector3(-0.055, -0.04, 0)

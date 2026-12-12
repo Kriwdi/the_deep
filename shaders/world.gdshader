@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode diffuse_burley;
+render_mode diffuse_burley, cull_disabled;
 // Shared opaque surface shader: procedural surface detail with bump mapping,
 // sand ripples, rock strata and animated caustics under the sea surface.
 

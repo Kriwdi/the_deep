@@ -29,7 +29,6 @@ var _rng := RandomNumberGenerator.new()
 var _noise := FastNoiseLite.new()
 var _noise_path := FastNoiseLite.new()
 var _phase := 0.0
-var _kelp_material: ShaderMaterial
 var _pickup_count := 0
 
 
@@ -40,9 +39,6 @@ func _ready() -> void:
 	_noise_path.seed = seed_value + 17
 	_noise_path.frequency = 0.012
 	_phase = _rng.randf() * TAU
-	var kelp_shader := load("res://scripts/world/kelp.gdshader") as Shader
-	_kelp_material = ShaderMaterial.new()
-	_kelp_material.shader = kelp_shader
 
 	_build_terrain()
 	_build_sea_surface()
@@ -244,14 +240,10 @@ func _build_spawn_area() -> void:
 	var cx := canyon_center(z)
 	spawn_point = Vector3(cx + 3.0, SEA_LEVEL - 0.4, z)
 	# Dive boat the team jumps from (placeholder for the submarine lobby).
-	var boat := Node3D.new()
-	boat.name = "DiveBoat"
-	boat.position = Vector3(cx - 2.5, SEA_LEVEL, z + 2.0)
+	var boat := Vessels.dive_boat()
+	boat.position = Vector3(cx - 3.5, SEA_LEVEL + 0.1, z + 2.0)
+	boat.rotation.y = 0.15
 	add_child(boat)
-	BuildKit.box(boat, Vector3(0, 0.15, 0), Vector3(3.2, 0.8, 7.0), Color(0.95, 0.95, 0.92))
-	BuildKit.box(boat, Vector3(0, 0.6, 0), Vector3(3.4, 0.2, 7.2), Color(0.95, 0.35, 0.2))
-	BuildKit.box(boat, Vector3(0, 1.4, -1.0), Vector3(2.2, 1.4, 2.4), Color(0.2, 0.6, 0.85))
-	BuildKit.box(boat, Vector3(0, 0.4, 3.9), Vector3(1.6, 0.6, 1.0), Color(0.95, 0.95, 0.92), Vector3(0, 0, 0))
 	# Buoy marking the dive start.
 	var buoy := Node3D.new()
 	buoy.position = Vector3(cx + 6.0, SEA_LEVEL, z - 4.0)
@@ -352,31 +344,30 @@ func _build_air_pocket(z: float) -> void:
 func _build_wreck(z: float) -> void:
 	var w := canyon_half_width(z)
 	var x := canyon_center(z) + _rng.randf_range(-0.4, 0.4) * w
-	var wreck := Node3D.new()
-	wreck.name = "HarborWreck"
-	wreck.position = Vector3(x, floor_height(x, z) + 0.8, z)
-	wreck.rotation = Vector3(0, _rng.randf() * TAU, deg_to_rad(14))
+	var wreck := Vessels.wreck(seed_value)
+	wreck.position = Vector3(x, floor_height(x, z) + 0.6, z)
+	wreck.rotation = Vector3(deg_to_rad(4), _rng.randf() * TAU, deg_to_rad(16))
 	add_child(wreck)
-	var hull := Color(0.55, 0.32, 0.22)
-	var paint := Color(0.25, 0.5, 0.6)
-	BuildKit.box(wreck, Vector3(0, 0, 0), Vector3(12, 0.4, 4.2), hull)
-	BuildKit.box(wreck, Vector3(0, 1.3, 2.0), Vector3(12, 2.6, 0.3), paint)
-	BuildKit.box(wreck, Vector3(0, 1.3, -2.0), Vector3(12, 2.6, 0.3), paint)
-	BuildKit.box(wreck, Vector3(-6.0, 1.3, 0), Vector3(0.3, 2.6, 4.2), hull)
-	BuildKit.box(wreck, Vector3(6.8, 1.3, 1.1), Vector3(2.0, 2.6, 0.3), paint, Vector3(0, deg_to_rad(40), 0))
-	BuildKit.box(wreck, Vector3(6.8, 1.3, -1.1), Vector3(2.0, 2.6, 0.3), paint, Vector3(0, deg_to_rad(-40), 0))
-	BuildKit.box(wreck, Vector3(-3.0, 2.7, 0), Vector3(5.0, 0.2, 4.2), hull)  # partial deck
-	BuildKit.box(wreck, Vector3(-3.5, 3.8, 0), Vector3(2.5, 2.0, 2.6), Color(0.85, 0.85, 0.8))  # cabin
-	BuildKit.mesh(wreck, BuildKit.cylinder(0.12, 0.15, 7.0, 6), Vector3(2.5, 1.0, 3.5),
-			BuildKit.mat(hull), Vector3(deg_to_rad(80), 0, 0))
-	_add_pickup(wreck.to_global(Vector3(1.5, 0.6, 0.5)), "relic")
-	_add_pickup(wreck.to_global(Vector3(3.5, 0.6, -0.8)), "medkit")
-	_add_pickup(wreck.to_global(Vector3(-1.0, 0.6, -1.0)), "battery")
-	var school := FishSchool.new()
-	school.position = wreck.position + Vector3(0, 4, 0)
-	school.radius = 7.0
-	school.color = Color(1.0, 0.85, 0.2)
-	add_child(school)
+	# Better loot inside the torn stern and on the deck (side route, GDD 4).
+	_add_pickup(wreck.to_global(Vector3(0.6, -0.6, 4.0)), "relic")
+	_add_pickup(wreck.to_global(Vector3(-0.8, -0.7, 5.5)), "medkit")
+	_add_pickup(wreck.to_global(Vector3(0.0, 1.7, -3.1)), "battery")
+	_add_pickup(wreck.to_global(Vector3(-1.2, -0.6, 2.8)), "pearl")
+	for i in 2:
+		var school := FishSchool.new()
+		school.kind = ["yellow", "sardine"][i]
+		school.count = [18, 60][i]
+		school.seed_value = seed_value + i
+		school.position = wreck.position + Vector3(0, 3.5 + i * 2.5, 0)
+		school.radius = 5.0 + i * 3.0
+		add_child(school)
+	var lurker := Wanderer.new()
+	lurker.kind = "grouper"
+	lurker.span = Vector3(5, 0.6, 3)
+	lurker.period = 45.0
+	lurker.phase = _rng.randf() * TAU
+	lurker.position = wreck.position + Vector3(0, 0.5, 0)
+	add_child(lurker)
 
 
 func _build_safe_room() -> void:
@@ -411,6 +402,7 @@ func _build_safe_room() -> void:
 	BuildKit.box(pk, Vector3(-2.5, fy + 0.25, -2.0), Vector3(3.0, 0.5, 0.8), Color(0.6, 0.42, 0.28))
 	BuildKit.box(pk, Vector3(2.5, fy + 0.25, -2.0), Vector3(3.0, 0.5, 0.8), Color(0.6, 0.42, 0.28))
 	BuildKit.box(pk, Vector3(-4.0, fy + 1.0, -7.4), Vector3(3.0, 2.0, 0.6), Color(0.45, 0.35, 0.3))
+	Station.dress_safe_room(pk, size, fy, -size.z * 0.5 + 11.0)
 	# Checkpoint pedestal (GDD 3: checkpoint item, not yet implemented).
 	BuildKit.box(pk, Vector3(3.5, fy + 0.5, -5.5), Vector3(0.8, 1.0, 0.8), Color(0.4, 0.4, 0.5))
 	BuildKit.mesh(pk, BuildKit.low_poly_sphere(0.25, 6, 3), Vector3(3.5, fy + 1.3, -5.5), BuildKit.mat(Color(0.6, 0.4, 1.0), 2.0))
@@ -476,73 +468,154 @@ func _scatter_decor() -> void:
 	var decor := Node3D.new()
 	decor.name = "Decor"
 	add_child(decor)
-	var coral_colors := [Color(1.0, 0.45, 0.55), Color(1.0, 0.6, 0.2), Color(0.7, 0.4, 1.0),
-			Color(1.0, 0.9, 0.3), Color(0.3, 0.85, 0.75)]
-	# Coral gardens in the shallow part.
-	for i in 140:
-		var p := _random_floor_point(-0.05, 0.5, 0.95)
-		if p.y < -32.0 or p.y > -1.5:
+	var reef := SeaLife.reef_mat(0.45)
+	var coral_colors := [Color(1.0, 0.42, 0.52), Color(1.0, 0.58, 0.2), Color(0.68, 0.4, 1.0),
+			Color(1.0, 0.85, 0.3), Color(0.3, 0.82, 0.72), Color(0.95, 0.3, 0.3)]
+	var place := func(mesh: Mesh, mat: Material, p: Vector3, scl: float, tilt: float = 0.15) -> MeshInstance3D:
+		var mi := MeshInstance3D.new()
+		mi.mesh = mesh
+		mi.material_override = mat
+		mi.position = p
+		mi.rotation = Vector3(_rng.randf_range(-tilt, tilt), _rng.randf() * TAU, _rng.randf_range(-tilt, tilt))
+		mi.scale = Vector3.ONE * scl
+		decor.add_child(mi)
+		return mi
+	# Coral gardens in the sunlit part: clusters of mixed growth.
+	for g in 34:
+		var c0 := _random_floor_point(-0.04, 0.52, 0.9)
+		if c0.y < -34.0 or c0.y > -1.2:
 			continue
-		var c: Color = coral_colors[_rng.randi() % coral_colors.size()]
-		var kind := _rng.randi() % 3
-		match kind:
-			0:  # branching coral
-				for j in _rng.randi_range(3, 6):
-					var hgt := _rng.randf_range(0.6, 1.6)
-					BuildKit.mesh(decor, BuildKit.cylinder(0.06, 0.12, hgt, 5),
-							p + Vector3(_rng.randf_range(-0.5, 0.5), hgt * 0.5, _rng.randf_range(-0.5, 0.5)),
-							BuildKit.mat(c, 0.15), Vector3(_rng.randf_range(-0.4, 0.4), 0, _rng.randf_range(-0.4, 0.4)))
-			1:  # brain coral
-				BuildKit.mesh(decor, BuildKit.low_poly_sphere(_rng.randf_range(0.5, 1.1), 8, 4), p, BuildKit.mat(c, 0.1),
-						Vector3.ZERO, Vector3(1, 0.6, 1))
-			_:  # table coral
-				var r := _rng.randf_range(0.7, 1.5)
-				BuildKit.mesh(decor, BuildKit.cylinder(0.1, 0.18, 0.8, 5), p + Vector3(0, 0.4, 0), BuildKit.mat(c.darkened(0.2)))
-				BuildKit.mesh(decor, BuildKit.cylinder(r, r * 0.8, 0.15, 9), p + Vector3(0, 0.85, 0), BuildKit.mat(c, 0.15))
+		for i in _rng.randi_range(4, 9):
+			var a := _rng.randf() * TAU
+			var r := _rng.randf_range(0.0, 3.5)
+			var x := c0.x + cos(a) * r
+			var z := c0.z + sin(a) * r
+			var p := Vector3(x, floor_height(x, z) - 0.05, z)
+			var col: Color = coral_colors[_rng.randi() % coral_colors.size()]
+			match _rng.randi() % 7:
+				0, 1:
+					place.call(SeaLife.staghorn_mesh(_rng.randi() % 5, col), reef, p, _rng.randf_range(0.8, 1.6))
+				2:
+					place.call(SeaLife.brain_coral_mesh(_rng.randi() % 3, col.lerp(Color(0.8, 0.7, 0.4), 0.4)), reef, p, _rng.randf_range(0.4, 0.9))
+				3:
+					place.call(SeaLife.table_coral_mesh(col), reef, p, _rng.randf_range(0.7, 1.3), 0.08)
+				4:
+					var fan: MeshInstance3D = place.call(SeaLife.sea_fan_mesh(_rng.randi() % 4, col.darkened(0.1)),
+							SeaLife.creature_mat(2, {"amp": 0.04, "speed": 1.2, "height": 1.2, "sheen": 0.1}), p, _rng.randf_range(0.9, 1.6), 0.05)
+					fan.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				5:
+					place.call(SeaLife.tube_sponge_mesh(_rng.randi() % 4, col.lerp(Color(0.9, 0.5, 0.2), 0.5)), reef, p, _rng.randf_range(0.8, 1.5), 0.1)
+				_:
+					var an: MeshInstance3D = place.call(SeaLife.anemone_mesh(_rng.randi() % 3),
+							SeaLife.creature_mat(2, {"amp": 0.18, "speed": 1.6, "height": 0.45, "sheen": 0.3, "glow": 0.25}), p, _rng.randf_range(0.8, 1.4), 0.05)
+					an.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# Seagrass meadows (multimesh, swaying).
+	for m in 10:
+		var c0 := _random_floor_point(-0.03, 0.4, 0.75)
+		if c0.y > -1.0:
+			continue
+		var mmi := MultiMeshInstance3D.new()
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = SeaLife.blade_mesh(0.7, 0.025, Color(0.35, 0.65, 0.3))
+		mm.instance_count = 260
+		for i in 260:
+			var a := _rng.randf() * TAU
+			var r := sqrt(_rng.randf()) * 5.0
+			var x := c0.x + cos(a) * r
+			var z := c0.z + sin(a) * r
+			var b := Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3.ONE * _rng.randf_range(0.6, 1.4))
+			mm.set_instance_transform(i, Transform3D(b, Vector3(x, floor_height(x, z) - 0.05, z)))
+		mmi.multimesh = mm
+		mmi.material_override = SeaLife.creature_mat(2, {"amp": 0.25, "speed": 1.4, "height": 0.7, "sheen": 0.15})
+		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		decor.add_child(mmi)
 	# Kelp forests.
-	var kelp_mesh := BoxMesh.new()
-	kelp_mesh.size = Vector3(0.35, 6.0, 0.05)
-	kelp_mesh.subdivide_height = 8
-	for i in 160:
-		var p := _random_floor_point(0.05, 0.55, 0.9)
-		if p.y < -30.0:
+	var kelp_mat := SeaLife.creature_mat(2, {"amp": 0.05, "speed": 0.7, "height": 9.0, "sheen": 0.2})
+	for f in 7:
+		var c0 := _random_floor_point(0.05, 0.55, 0.8)
+		if c0.y < -30.0:
 			continue
-		var s := _rng.randf_range(0.6, 1.5)
-		var k := BuildKit.mesh(decor, kelp_mesh, p + Vector3(0, 3.0 * s, 0), _kelp_material,
-				Vector3(0, _rng.randf() * TAU, 0), Vector3(1, s, 1))
-		k.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	# Rocks everywhere.
-	for i in 120:
+		for i in _rng.randi_range(8, 16):
+			var x := c0.x + _rng.randf_range(-5, 5)
+			var z := c0.z + _rng.randf_range(-5, 5)
+			var h := minf(_rng.randf_range(5.0, 11.0), -floor_height(x, z) - 1.0)
+			if h < 2.5:
+				continue
+			var k: MeshInstance3D = place.call(SeaLife.kelp_mesh(_rng.randi() % 4, snappedf(h, 1.0)), kelp_mat, Vector3(x, floor_height(x, z) - 0.1, z), 1.0, 0.05)
+			k.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# Rocks everywhere (faceted, mossy on top).
+	for i in 130:
 		var p := _random_floor_point(-0.05, 1.0, 1.0)
-		var r := _rng.randf_range(0.6, 2.6)
+		var r := _rng.randf_range(0.5, 2.2)
 		var depth := clampf(-p.y / MAX_DEPTH, 0.0, 1.0)
-		var col := Color(0.6, 0.55, 0.5).lerp(Color(0.25, 0.28, 0.35), depth)
+		var col := Color(0.58, 0.54, 0.5).lerp(Color(0.25, 0.28, 0.35), depth)
+		var moss := Color(0.35, 0.55, 0.3).lerp(Color(0.2, 0.35, 0.4), depth)
 		var rock := StaticBody3D.new()
-		rock.position = p
+		rock.position = p + Vector3(0, -r * 0.3, 0)
+		rock.rotation.y = _rng.randf() * TAU
 		decor.add_child(rock)
-		BuildKit.mesh(rock, BuildKit.low_poly_sphere(r, 6, 4), Vector3.ZERO, BuildKit.mat(col),
-				Vector3(_rng.randf(), _rng.randf(), _rng.randf()), Vector3(1, _rng.randf_range(0.5, 0.9), 1))
+		var mi := MeshInstance3D.new()
+		mi.mesh = MeshLib.rock(_rng.randi() % 8, col, moss)
+		mi.material_override = SeaLife.reef_mat(1.0)
+		mi.scale = Vector3.ONE * r * 0.5
+		rock.add_child(mi)
 		var cs := CollisionShape3D.new()
 		var sh := SphereShape3D.new()
-		sh.radius = r * 0.7
+		sh.radius = r * 0.75
 		cs.shape = sh
 		rock.add_child(cs)
+		# Starfish and anemones like rocks.
+		if _rng.randf() < 0.3 and p.y > -40.0:
+			var top := p + Vector3(_rng.randf_range(-0.3, 0.3) * r, r * 0.45, _rng.randf_range(-0.3, 0.3) * r)
+			place.call(SeaLife.starfish_mesh(_rng.randi() % 4), SeaLife.reef_mat(0.3), top, _rng.randf_range(0.8, 1.3), 0.3)
+	# Starfish on the sand.
+	for i in 40:
+		var p := _random_floor_point(0.0, 0.7, 0.9)
+		place.call(SeaLife.starfish_mesh(_rng.randi() % 4), SeaLife.reef_mat(0.3), p + Vector3(0, -0.01, 0), _rng.randf_range(0.8, 1.4), 0.05)
+	# Crabs scuttling on the sand.
+	for i in 18:
+		var p := _random_floor_point(0.0, 0.6, 0.8)
+		var crab := Crab.new()
+		crab.variant = _rng.randi() % 3
+		crab.zone = self
+		crab.position = p
+		crab.rotation.y = _rng.randf() * TAU
+		decor.add_child(crab)
 	# Bioluminescent plants deeper down (a hint of what is coming).
-	for i in 90:
+	for i in 110:
 		var p := _random_floor_point(0.55, 1.0, 0.95)
 		var c := Color(0.2, 0.9, 1.0) if _rng.randf() < 0.6 else Color(0.6, 0.4, 1.0)
 		var hgt := _rng.randf_range(0.4, 1.2)
 		BuildKit.mesh(decor, BuildKit.cylinder(0.02, 0.04, hgt, 4), p + Vector3(0, hgt * 0.5, 0), BuildKit.mat(c.darkened(0.5)))
 		BuildKit.mesh(decor, BuildKit.low_poly_sphere(0.12, 5, 3), p + Vector3(0, hgt, 0), BuildKit.mat(c, 3.0))
-	# Fish schools.
-	for i in 6:
-		var p := _random_floor_point(0.0, 0.6, 0.6)
+	# Fish schools of different species.
+	var kinds := ["reef", "tang", "yellow", "sardine", "angel", "sardine", "reef", "tang"]
+	for i in kinds.size():
+		var p := _random_floor_point(0.0, 0.62, 0.6)
 		var school := FishSchool.new()
-		school.position = p + Vector3(0, _rng.randf_range(3, 7), 0)
-		school.radius = _rng.randf_range(4, 9)
+		school.kind = kinds[i]
+		school.count = 70 if kinds[i] == "sardine" else _rng.randi_range(10, 24)
+		school.seed_value = seed_value * 7 + i
+		school.position = p + Vector3(0, _rng.randf_range(2.5, 6), 0)
+		school.radius = _rng.randf_range(3, 8)
 		school.speed = _rng.randf_range(0.25, 0.5)
-		school.color = Color.from_hsv(_rng.randf(), 0.7, 1.0)
 		decor.add_child(school)
+	# Big animals gliding through.
+	var big := [["parrot", 0.15, Vector3(8, 1, 6), 70.0], ["parrot", 0.35, Vector3(6, 1, 8), 60.0],
+			["turtle", 0.1, Vector3(14, 3, 10), 120.0], ["turtle", 0.4, Vector3(12, 2, 14), 140.0],
+			["manta", 0.5, Vector3(16, 3, 18), 110.0], ["grouper", 0.75, Vector3(6, 1, 5), 80.0]]
+	for b in big:
+		var p := _random_floor_point(b[1], b[1] + 0.05, 0.3)
+		var wd := Wanderer.new()
+		wd.kind = b[0]
+		wd.span = b[2]
+		wd.period = b[3]
+		wd.phase = _rng.randf() * TAU
+		wd.position = p + Vector3(0, 4.0 if b[0] != "manta" else 9.0, 0)
+		if b[0] == "manta":
+			wd.position.y = minf(wd.position.y, -6.0)
+		decor.add_child(wd)
 
 
 func _scatter_hazards() -> void:

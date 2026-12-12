@@ -6,14 +6,20 @@ var _cooldown := 0.0
 
 
 func _ready() -> void:
-	var dark := BuildKit.mat(Color(0.18, 0.08, 0.25))
-	BuildKit.mesh(self, BuildKit.low_poly_sphere(0.28, 6, 4), Vector3.ZERO, dark)
-	for i in 14:
-		var dir := Vector3(randf_range(-1, 1), randf_range(-0.2, 1), randf_range(-1, 1)).normalized()
-		var spike := BuildKit.mesh(self, BuildKit.cylinder(0.0, 0.03, 0.6, 3), dir * 0.4, dark)
-		var helper := Vector3.FORWARD if absf(dir.z) < 0.9 else Vector3.RIGHT
-		var x := dir.cross(helper).normalized()
-		spike.basis = Basis(x, dir, x.cross(dir))
+	var mi := MeshInstance3D.new()
+	mi.mesh = MeshLib.cached("urchin", func() -> ArrayMesh:
+		var st := MeshLib.begin()
+		var body := Color(0.16, 0.06, 0.22)
+		MeshLib.sphere_into(st, Vector3.ZERO, Vector3(0.24, 0.18, 0.24), body, 12, 7)
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 5
+		for i in 70:
+			var dir := Vector3(rng.randf_range(-1, 1), rng.randf_range(-0.1, 1), rng.randf_range(-1, 1)).normalized()
+			var l := rng.randf_range(0.35, 0.6)
+			MeshLib.tube_into(st, [dir * 0.2 * Vector3(1, 0.75, 1), dir * (0.2 + l)], [0.014, 0.002], 3, body, Color(0.5, 0.25, 0.6), false)
+		return MeshLib.finish(st, true))
+	mi.material_override = SeaLife.reef_mat(0.1)
+	add_child(mi)
 
 
 func _process(delta: float) -> void:

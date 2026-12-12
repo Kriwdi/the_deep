@@ -141,7 +141,7 @@ func _rejected(key: String) -> void:
 
 
 ## Suit colours by player slot.
-const COLORS := [Color(0.2, 0.55, 1.0), Color(1.0, 0.4, 0.2), Color(0.3, 0.85, 0.35),
+const COLORS := [Color(0.2, 0.55, 1.0), Color(0.95, 0.3, 0.08), Color(0.3, 0.85, 0.35),
 		Color(0.85, 0.3, 0.9), Color(1.0, 0.85, 0.15), Color(0.15, 0.85, 0.85)]
 
 

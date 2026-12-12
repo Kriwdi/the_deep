@@ -24,116 +24,63 @@ var visor: MeshInstance3D
 
 
 func _ready() -> void:
-	var suit := BuildKit.smooth(suit_color)
-	var suit_dark := BuildKit.smooth(suit_color.darkened(0.35))
-	var black := BuildKit.smooth(Color(0.09, 0.1, 0.12))
-	var grey := BuildKit.smooth(Color(0.45, 0.47, 0.5))
-	var skin := BuildKit.smooth(Color(0.93, 0.76, 0.6))
-	var yellow := BuildKit.smooth(Color(1.0, 0.8, 0.12))
-
+	var m := DiverParts.material()
+	var c := suit_color
 	_body = Node3D.new()
 	add_child(_body)
-	# Torso, vest (BCD) and weight belt.
-	var torso := CapsuleMesh.new()
-	torso.radius = 0.26
-	torso.height = 0.85
-	BuildKit.mesh(_body, torso, Vector3(0, 0.08, 0), suit, Vector3.ZERO, Vector3(1.15, 1, 0.85))
-	var vest := BoxMesh.new()
-	vest.size = Vector3(0.6, 0.42, 0.44)
-	BuildKit.mesh(_body, vest, Vector3(0, 0.2, 0), black)
-	for sx in [-0.16, 0.16]:
-		var strap := BoxMesh.new()
-		strap.size = Vector3(0.07, 0.44, 0.46)
-		BuildKit.mesh(_body, strap, Vector3(sx, 0.2, 0), suit_dark)
-	var belt := TorusMesh.new()
-	belt.inner_radius = 0.25
-	belt.outer_radius = 0.31
-	BuildKit.mesh(_body, belt, Vector3(0, -0.17, 0), black, Vector3.ZERO, Vector3(1.05, 1, 0.85))
-	var buckle := BoxMesh.new()
-	buckle.size = Vector3(0.1, 0.07, 0.03)
-	BuildKit.mesh(_body, buckle, Vector3(0, -0.17, -0.27), grey)
-	# Tank with valve and bands.
-	BuildKit.mesh(_body, BuildKit.cylinder(0.14, 0.14, 0.66, 12), Vector3(0, 0.18, 0.3), yellow)
-	BuildKit.mesh(_body, BuildKit.low_poly_sphere(0.14, 12, 4), Vector3(0, 0.51, 0.3), yellow, Vector3.ZERO, Vector3(1, 0.5, 1))
-	BuildKit.mesh(_body, BuildKit.cylinder(0.04, 0.05, 0.1, 6), Vector3(0, 0.6, 0.3), grey)
-	for by in [0.05, 0.32]:
-		BuildKit.mesh(_body, BuildKit.cylinder(0.148, 0.148, 0.04, 12), Vector3(0, by, 0.3), black)
-	# Head: hood, face, full-face mask with frame, regulator, hose.
+	BuildKit.mesh(_body, DiverParts.torso(c), Vector3.ZERO, m)
+	BuildKit.mesh(_body, DiverParts.vest(c), Vector3.ZERO, m)
+	BuildKit.mesh(_body, DiverParts.tank(c), Vector3.ZERO, m)
 	var head := Node3D.new()
 	head.position = Vector3(0, 0.66, 0)
 	_body.add_child(head)
-	BuildKit.mesh(head, BuildKit.low_poly_sphere(0.21, 14, 7), Vector3.ZERO, black)
-	BuildKit.mesh(head, BuildKit.low_poly_sphere(0.17, 12, 6), Vector3(0, -0.01, -0.07), skin, Vector3.ZERO, Vector3(1, 1, 0.9))
-	var frame := TorusMesh.new()
-	frame.inner_radius = 0.11
-	frame.outer_radius = 0.145
-	frame.rings = 12
-	BuildKit.mesh(head, frame, Vector3(0, 0.03, -0.18), suit_dark, Vector3(PI / 2, 0, 0), Vector3(1.15, 1, 0.8))
+	BuildKit.mesh(head, DiverParts.head(c), Vector3.ZERO, m)
 	var glass := SphereMesh.new()
 	glass.radius = 0.12
 	glass.height = 0.1
-	glass.radial_segments = 14
-	glass.rings = 4
-	visor = BuildKit.mesh(head, glass, Vector3(0, 0.03, -0.19), BuildKit.smooth(Color(0.35, 0.85, 1.0), 0.5, 0.7),
-			Vector3(PI / 2, 0, 0), Vector3(1.15, 1, 0.8))
-	BuildKit.mesh(head, BuildKit.cylinder(0.045, 0.05, 0.08, 8), Vector3(0, -0.12, -0.19), grey, Vector3(PI / 2, 0, 0))
-	var hose := BuildKit.mesh(head, BuildKit.cylinder(0.022, 0.022, 0.42, 6), Vector3(0.12, -0.12, 0.1), black)
-	hose.rotation = Vector3(deg_to_rad(-60), 0, deg_to_rad(20))
+	glass.radial_segments = 18
+	glass.rings = 8
+	visor = BuildKit.mesh(head, glass, Vector3(0, 0.03, -0.235), BuildKit.smooth(Color(0.6, 0.9, 1.0), 0.15, 0.25),
+			Vector3(PI / 2, 0, 0), Vector3(1.04, 1.0, 1.16))
 	# Legs: hip -> knee -> ankle -> fin.
 	for sx in [-0.12, 0.12]:
+		var side := signf(sx)
 		var hip := Node3D.new()
 		hip.position = Vector3(sx, -0.27, 0)
 		_body.add_child(hip)
-		var thigh := CapsuleMesh.new()
-		thigh.radius = 0.1
-		thigh.height = 0.46
-		BuildKit.mesh(hip, thigh, Vector3(0, -0.2, 0), suit)
+		BuildKit.mesh(hip, DiverParts.thigh(c, side), Vector3.ZERO, m)
 		var knee := Node3D.new()
 		knee.position = Vector3(0, -0.4, 0)
 		hip.add_child(knee)
-		var shin := CapsuleMesh.new()
-		shin.radius = 0.085
-		shin.height = 0.42
-		BuildKit.mesh(knee, shin, Vector3(0, -0.19, 0), suit_dark)
+		BuildKit.mesh(knee, DiverParts.shin(c), Vector3.ZERO, m)
 		var ankle := Node3D.new()
 		ankle.position = Vector3(0, -0.38, 0)
 		knee.add_child(ankle)
-		var boot := BoxMesh.new()
-		boot.size = Vector3(0.13, 0.1, 0.24)
-		BuildKit.mesh(ankle, boot, Vector3(0, -0.03, -0.06), black)
-		var fin := BoxMesh.new()
-		fin.size = Vector3(0.22, 0.025, 0.5)
-		BuildKit.mesh(ankle, fin, Vector3(0, -0.06, -0.38), suit_dark, Vector3.ZERO, Vector3(1, 1, 1))
-		var fin_tip := BoxMesh.new()
-		fin_tip.size = Vector3(0.28, 0.02, 0.14)
-		BuildKit.mesh(ankle, fin_tip, Vector3(0, -0.06, -0.66), BuildKit.smooth(Color(1.0, 0.85, 0.2)))
+		BuildKit.mesh(ankle, DiverParts.fin(c), Vector3.ZERO, m)
 		_hips.append(hip)
 		_knees.append(knee)
 		_ankles.append(ankle)
-	# Arms: shoulder -> elbow -> glove. Torch and dive computer on the left wrist.
-	for sx in [-0.33, 0.33]:
+	# Arms: shoulder -> elbow -> gloved hand. Torch and computer on the left.
+	for sx in [-0.31, 0.31]:
+		var side := signf(sx)
 		var sh := Node3D.new()
 		sh.position = Vector3(sx, 0.36, 0)
 		_body.add_child(sh)
-		var upper := CapsuleMesh.new()
-		upper.radius = 0.078
-		upper.height = 0.34
-		BuildKit.mesh(sh, upper, Vector3(0, -0.14, 0), suit)
+		BuildKit.mesh(sh, DiverParts.upper_arm(c, side), Vector3.ZERO, m)
 		var el := Node3D.new()
 		el.position = Vector3(0, -0.3, 0)
 		sh.add_child(el)
-		var fore := CapsuleMesh.new()
-		fore.radius = 0.068
-		fore.height = 0.32
-		BuildKit.mesh(el, fore, Vector3(0, -0.13, 0), suit_dark)
-		BuildKit.mesh(el, BuildKit.low_poly_sphere(0.075, 8, 4), Vector3(0, -0.31, 0), black, Vector3.ZERO, Vector3(0.8, 1.1, 0.55))
-		if sx < 0.0:
-			BuildKit.mesh(el, BuildKit.cylinder(0.04, 0.04, 0.2, 8), Vector3(-0.07, -0.17, 0), grey)
-			_torch_glow = BuildKit.mesh(el, BuildKit.cylinder(0.035, 0.035, 0.01, 8), Vector3(-0.07, -0.275, 0),
+		BuildKit.mesh(el, DiverParts.forearm(c, side, side < 0.0), Vector3.ZERO, m)
+		if side < 0.0:
+			BuildKit.mesh(el, DiverParts.torch(), Vector3(-0.075, -0.04, 0.0), m)
+			_torch_glow = BuildKit.mesh(el, BuildKit.cylinder(0.034, 0.034, 0.01, 12), Vector3(-0.075, -0.265, 0),
 					BuildKit.smooth(Color(1.0, 0.95, 0.75), 6.0))
 			var comp := BoxMesh.new()
-			comp.size = Vector3(0.09, 0.03, 0.09)
-			BuildKit.mesh(el, comp, Vector3(0, -0.2, -0.065), BuildKit.smooth(Color(0.2, 0.9, 0.7), 1.5))
+			comp.size = Vector3(0.075, 0.05, 0.02)
+			BuildKit.mesh(el, comp, Vector3(0, -0.225, -0.058), BuildKit.smooth(Color(0.15, 0.16, 0.18)))
+			var screen := BoxMesh.new()
+			screen.size = Vector3(0.058, 0.036, 0.004)
+			BuildKit.mesh(el, screen, Vector3(0, -0.225, -0.069), BuildKit.smooth(Color(0.25, 0.95, 0.75), 1.6))
 		_shoulders.append(sh)
 		_elbows.append(el)
 

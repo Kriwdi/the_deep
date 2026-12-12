@@ -31,12 +31,6 @@ const PROFILE_PATH := "user://profile.cfg"
 
 
 func _ready() -> void:
-	# Shader globals are declared in project.godot; make sure they exist even
-	# where the project settings were not applied (headless export, tools).
-	var existing := RenderingServer.global_shader_parameter_get_list()
-	for g in ["caustic_strength", "day_light"]:
-		if not StringName(g) in existing:
-			RenderingServer.global_shader_parameter_add(g, RenderingServer.GLOBAL_VAR_TYPE_FLOAT, 1.0)
 	randomize()
 	new_seed()
 	_load_settings()

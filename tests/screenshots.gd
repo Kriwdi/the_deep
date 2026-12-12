@@ -73,6 +73,22 @@ func _run() -> void:
 	mate.global_position = mate._net_pos
 	await hold(d, p, Vector3.ZERO, 40)
 	await shot("02_shallows_teammate")
+	# Close-ups of the diver model (front and side) with a free camera.
+	var cam := Camera3D.new()
+	cam.fov = 40.0
+	dv.add_child(cam)
+	mate._net_vel = Vector3.ZERO
+	mate._net_pos = mate.global_position
+	await hold(d, p, Vector3.ZERO, 10)
+	var mp := mate.global_position
+	for v in [["02b_diver_face", Vector3(0.25, 0.75, -1.1), 0.62], ["02c_diver_side", Vector3(2.4, 0.8, 0.4), 0.0]]:
+		cam.global_position = mp + mate.rig.global_basis * v[1]
+		cam.look_at(mp + mate.rig.global_basis * Vector3(0, v[2], 0))
+		cam.current = true
+		await hold(d, p, Vector3.ZERO, 6)
+		mate._net_pos = mp
+		await shot(v[0], 4)
+	cam.current = false
 	mate.queue_free()
 	place(d, Vector3(z.canyon_center(-120), -16.0, -120), -0.4, -0.25)
 	await shot("03_mid")
@@ -110,5 +126,18 @@ func _run() -> void:
 	await shot("11_evening_hu")
 	dv.hud._open_overlay("pause")
 	await shot("12_pause_hu")
+	dv.hud._close_pause()
+	var boat := z.get_node("DiveBoat") as Node3D
+	var bcam := Camera3D.new()
+	bcam.fov = 50.0
+	dv.add_child(bcam)
+	dv.atmosphere.time_of_day = 0.45
+	bcam.global_position = boat.global_position + Vector3(9, 3.5, 7)
+	bcam.look_at(boat.global_position + Vector3(0, 0.8, 0))
+	bcam.current = true
+	await shot("13_boat")
+	bcam.global_position = wreck.global_position + wreck.global_basis * Vector3(4, 2, 9)
+	bcam.look_at(wreck.global_position)
+	await shot("14_wreck_close")
 	Loc.set_language("en")
 	get_tree().quit()
