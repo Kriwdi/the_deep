@@ -183,5 +183,16 @@ func _run() -> void:
 	bcam.global_position = Vector3(lag.x + 40.0, 6.0, lag.y - 20.0)
 	bcam.look_at(Vector3(lag.x - 20.0, 2.0, lag.y - 80.0))
 	await shot("23_cliffs_surface")
+	bcam.current = false
+	# Sonar map after a trip down the main route.
+	var dm: DiveMap = dv.hud._map
+	for i in 60:
+		d.global_position = z.route_point(i / 60.0)
+		dm._timer = 0.0
+		dm.track(0.0)
+	place(d, z.route_point(0.45), 0.3, -0.2)
+	dm.visible = true
+	await shot("24_sonar_map", 6)
+	dm.visible = false
 	Loc.set_language("en")
 	get_tree().quit()

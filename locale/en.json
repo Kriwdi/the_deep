@@ -61,7 +61,7 @@
 	"complete_next": "Zone 2 – Twilight Wrecks – arrives in a later build.",
 	"sign_safe_room": "SAFE ROOM",
 	"help_title": "CONTROLS",
-	"help_body": "WASD – swim / walk\nMouse – look\nSpace – up / jump / climb out\nC or Ctrl – down\nShift – sprint (more oxygen)\nF – flashlight\nE – interact / pick up\nE on a teammate – share oxygen / revive\n1–5 – use the item in that slot\nMouse wheel – select a slot,  G – drop it\nTreasure counts once it reaches a safe room\nV – first / third person\nLeft click – switch view when down\nF1 – language\nH – show / hide controls\nEsc – menu",
+	"help_body": "WASD – swim / walk\nMouse – look\nSpace – up / jump / climb out\nC or Ctrl – down\nShift – sprint (more oxygen)\nF – flashlight\nE – interact / pick up\nE on a teammate – share oxygen / revive\n1–5 – use the item in that slot\nMouse wheel – select a slot,  G – drop it\nTreasure counts once it reaches a safe room\nM – sonar map\nV – first / third person\nLeft click – switch view when down\nF1 – language\nH – show / hide controls\nEsc – menu",
 	"prompt_revive": "[E] Revive %s (uses a medkit)",
 	"prompt_share": "[E] Share oxygen with %s",
 	"msg_need_medkit": "You need a medkit to revive",
@@ -127,5 +127,8 @@
 	"sign_ruins": "Old station ruins",
 	"sign_sinkhole": "Sinkhole ↓\nno way back up quickly",
 	"sign_tunnel_long": "Long tunnel\nair bell halfway",
-	"sign_tunnel_short": "Short tunnel\nSTRONG CURRENT"
+	"sign_tunnel_short": "Short tunnel\nSTRONG CURRENT",
+	"btn_unstuck": "I'm stuck – back to a safe spot",
+	"msg_unstuck": "You are back on a safe spot.",
+	"map_title": "SONAR MAP – explored areas only"
 }

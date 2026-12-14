@@ -117,12 +117,12 @@ func _define() -> void:
 	# Tunnels from the sinkhole floor to the deep cenote (world-space points).
 	var long_pts: Array[Vector3] = [
 		_p3(sc + _xz(-0.85, -0.5).normalized() * 8.0, -53.2),
-		_p3(_xz(-44, -352), -54.5), _p3(_xz(-68, -382), -55.0), _p3(_xz(-64, -420), -56.5),
-		_p3(_xz(-40, -452), -57.5), _p3(fc + _xz(-0.55, 0.84).normalized() * 30.0, -57.0)]
+		_p3(_jxz(-44, -352), -54.5), _p3(_jxz(-68, -382), -55.0), _p3(_jxz(-64, -420), -56.5),
+		_p3(_jxz(-40, -452), -57.5), _p3(fc + _xz(-0.55, 0.84).normalized() * 30.0, -57.0)]
 	tunnels.append({"id": "tunnel_long", "pts": long_pts, "r": 3.3, "prog": Vector2(0.66, 0.88)})
 	var short_pts: Array[Vector3] = [
 		_p3(sc + _xz(0.45, -0.9).normalized() * 8.0, -53.4),
-		_p3(_xz(6, -378), -55.0), _p3(_xz(13, -414), -56.0), _p3(fc + _xz(0.2, 1.0).normalized() * 30.0, -57.2)]
+		_p3(_jxz(6, -378), -55.0), _p3(_jxz(13, -414), -56.0), _p3(fc + _xz(0.2, 1.0).normalized() * 30.0, -57.2)]
 	tunnels.append({"id": "tunnel_short", "pts": short_pts, "r": 2.5, "prog": Vector2(0.66, 0.8)})
 	bell = {"c": long_pts[2] + Vector3(0, 4.5, 0), "r": Vector3(7.5, 6.5, 7.5)}
 	# Main route through open water.
@@ -160,6 +160,10 @@ func tunnel(id: String) -> Dictionary:
 		if t.id == id:
 			return t
 	return {}
+
+
+func _jxz(x: float, z: float) -> Vector2:
+	return Vector2(mirror * x + _rng.randf_range(-6.0, 6.0), z + _rng.randf_range(-5.0, 5.0))
 
 
 func _p3(v: Vector2, y: float) -> Vector3:

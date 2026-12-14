@@ -67,15 +67,10 @@ static func _catmull(p0: Vector3, p1: Vector3, p2: Vector3, p3: Vector3, t: floa
 
 # ---------------------------------------------------------------- queries
 
-const BLOB_CORE := (1.0 - NOISE_AMP) * 0.96
-# Tube cross-section (see tube_faces): 1.12 r wide, 0.95 r up, and the floor
-# pressed up to about 0.64 r; times the smallest noise scale.
-const CORE_SIDE := 1.12 * (1.0 - NOISE_AMP) * 0.95
-const CORE_UP := 0.95 * (1.0 - NOISE_AMP) * 0.95
-const CORE_DOWN := 0.6 * (1.0 - NOISE_AMP) * 0.95
 
 
-## True inside the open core of any cave (except the one being skipped).
+## True inside any cave (except the one being skipped), measured against
+## the real, noisy wall in that direction (with a small safety margin).
 func inside(p: Vector3, skip_tube: int = -1, skip_blob: int = -1) -> bool:
 	if p.y > max_y:
 		return false
@@ -83,7 +78,13 @@ func inside(p: Vector3, skip_tube: int = -1, skip_blob: int = -1) -> bool:
 		if bi == skip_blob:
 			continue
 		var b := blobs[bi]
-		if ((p - b.c) / b.r).length() < BLOB_CORE:
+		var c: Vector3 = b.c
+		var r: Vector3 = b.r
+		var o := p - c
+		if (o / r).length() > 1.0 + NOISE_AMP:
+			continue
+		var dir := (o / r).normalized()
+		if (o).length() < (dir * r * _blob_scale(c, r, dir)).length() * 0.97:
 			return true
 	for ti in tubes.size():
 		if ti == skip_tube:
@@ -99,11 +100,56 @@ func inside(p: Vector3, skip_tube: int = -1, skip_blob: int = -1) -> bool:
 			var k := clampf((p - a).dot(ab) / ab.length_squared(), 0.0, 1.0)
 			if (i == 0 and k <= 0.0) or (i == pts.size() - 2 and k >= 1.0):
 				continue  # beyond the open ends
-			var o := p - (a + ab * k)
+			var c := a + ab * k
+			var o := p - c
 			var r := lerpf(rs[i], rs[i + 1], k)
-			var v := o.y / (r * (CORE_UP if o.y > 0.0 else CORE_DOWN))
-			var h := sqrt(maxf(0.0, o.length_squared() - o.y * o.y)) / (r * CORE_SIDE)
-			if h * h + v * v < 1.0:
+			if o.length() > r * 1.12 * (1.0 + NOISE_AMP):
+				continue
+			var tan := ab.normalized()
+			var side := tan.cross(Vector3.UP).normalized()
+			var up := side.cross(tan).normalized()
+			var ang := atan2(o.dot(up) / 0.95, o.dot(side) / 1.12)
+			var dir := _tube_dir(side, up, ang)
+			if o.length() < (dir * r).length() * _radius_scale(c + dir * r) * 0.97:
+				return true
+	return false
+
+
+## Direction (not unit length) from the tube axis to its wall at angle a:
+## a 1.12 × 0.95 ellipse with the floor pressed flatter.
+static func _tube_dir(side: Vector3, up: Vector3, a: float) -> Vector3:
+	var cs := cos(a)
+	var sn := sin(a)
+	if sn < -0.45:
+		sn = lerpf(sn, -0.45, 0.6)
+	return side * cs * 1.12 + up * sn * 0.95
+
+
+func _blob_scale(c: Vector3, r: Vector3, dir: Vector3) -> float:
+	var sc := _radius_scale(c + dir * r)
+	if dir.y < -0.5:
+		sc = minf(sc, lerpf(1.0, FLATTEN, smoothstep(-0.5, -1.0, dir.y)))
+	return sc
+
+
+## True within `margin` metres of any cave wall (or inside a cave).
+func near(p: Vector3, margin: float) -> bool:
+	if p.y > max_y + margin:
+		return false
+	for b in blobs:
+		if ((p - b.c) / (b.r * (1.0 + NOISE_AMP) + Vector3.ONE * margin)).length() < 1.0:
+			return true
+	for t in tubes:
+		var box: AABB = t.aabb
+		if not box.grow(margin).has_point(p):
+			continue
+		var pts: PackedVector3Array = t.pts
+		var rs: PackedFloat32Array = t.r
+		for i in pts.size() - 1:
+			var a := pts[i]
+			var ab := pts[i + 1] - a
+			var k := clampf((p - a).dot(ab) / ab.length_squared(), 0.0, 1.0)
+			if p.distance_to(a + ab * k) < lerpf(rs[i], rs[i + 1], k) * 1.12 * (1.0 + NOISE_AMP) + margin:
 				return true
 	return false
 
@@ -162,14 +208,8 @@ func tube_faces(ti: int) -> PackedVector3Array:
 		var up := side.cross(tan).normalized()
 		var ring := PackedVector3Array()
 		for j in SEGS:
-			var a := TAU * j / SEGS
-			var cs := cos(a)
-			var sn := sin(a)
-			var dir := side * cs * 1.12 + up * sn * 0.95
-			if sn < -0.45:
-				dir = side * cs * 1.12 + up * lerpf(sn, -0.45, 0.6) * 0.95
-			var base := pts[i] + dir * rs[i]
-			ring.append(pts[i] + dir * rs[i] * _radius_scale(base))
+			var dir := _tube_dir(side, up, TAU * j / SEGS)
+			ring.append(pts[i] + dir * rs[i] * _radius_scale(pts[i] + dir * rs[i]))
 		rings.append(ring)
 	var faces := PackedVector3Array()
 	for i in rings.size() - 1:
@@ -187,8 +227,8 @@ func blob_faces(bi: int) -> PackedVector3Array:
 	var b := blobs[bi]
 	var c: Vector3 = b.c
 	var r: Vector3 = b.r
-	var lat := 16
-	var lon := 28
+	var lat := 40
+	var lon := 72
 	var grid: Array[PackedVector3Array] = []
 	for i in lat + 1:
 		var th := PI * i / lat
@@ -196,11 +236,7 @@ func blob_faces(bi: int) -> PackedVector3Array:
 		for j in lon:
 			var ph := TAU * j / lon
 			var dir := Vector3(sin(th) * cos(ph), cos(th), sin(th) * sin(ph))
-			var base := c + dir * r
-			var sc := _radius_scale(base)
-			if dir.y < -0.5:
-				sc = minf(sc, lerpf(1.0, FLATTEN, smoothstep(-0.5, -1.0, dir.y)))
-			row.append(c + dir * r * sc)
+			row.append(c + dir * r * _blob_scale(c, r, dir))
 		grid.append(row)
 	var faces := PackedVector3Array()
 	for i in lat:

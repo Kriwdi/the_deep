@@ -2,6 +2,24 @@
 
 What exists in the game today, mapped to the GDD. Update this file with every feature.
 
+## v0.5 – a real level, inventory, no getting stuck
+
+- **New Zone 1 map** (`ZoneLayout`, from the seed, mirrored at random): flooded gorges and basins cut into land that rises above the sea, so cliffs are the natural boundary everywhere.
+  - Lagoon start → two routes: the narrow, winding **Kelp Gorge** and the wide, stepped **Reef Terraces** (air pocket, cross-currents).
+  - Side dead ends: **Kelp Hollow**, **Coral Garden**, **Station Ruins**.
+  - **Wreck Basin** with the sunken ship and an old **diving bell** with trapped air.
+  - **Sinkhole** from 30 to 56 m with a spiral ledge.
+  - Two real 3D **cave tunnels** (`Caves`): a long dark one with an **air bell** halfway, and a short, tight one with a strong current against you. Cave lines with arrows point the way.
+  - The **Deep Cenote** (60 m) with the safe room.
+- **Objective:** the safe-room hatch needs **3 power cells**, hidden in 3 of 6 side locations (different every seed). The count is team-wide.
+- **Treasure** (relics, coins, pearls) is carried in the bag and only counts once it reaches a safe room.
+- **Inventory:** 5 slots, survival items stack to 3, hotbar with icons rendered from the item models; keys 1–5 use, mouse wheel selects, G drops. New items: flare (thrown light), coins, power cell.
+- **Moray eels** lunge from holes in the walls; **signposts** at the junctions.
+- **Swimming:** slow breaststroke (about 2.6 s per stroke when cruising) with a long glide, slower kicks; **breathing bubbles** in bursts timed to the regulator sound.
+- **Anti-stuck:** round convex colliders on rocks (small stones do not collide), automatic escape push and return to the last safe spot when wedged, a pause-menu "I'm stuck" button, and `tests/stuck_test.tscn` (a bot swims both routes and both tunnels, pushes into 30 walls and gets wedged on purpose). Terrain near the caves is refined so tunnel mouths have no lips, and overlapping current boxes no longer add up.
+- **Sonar map (M):** fog of war that clears around every diver, tunnels in orange, divers and the safe room marked.
+- Dev tool: `tests/cave_probe.tscn -- <seed>` casts a capsule along each tunnel and reports what blocks it.
+
 ## v0.4 – semi-realistic look (CC0 scanned assets)
 
 - **Scanned assets from Poly Haven (CC0)** in `assets/ph/`, fetched by `tools/fetch_assets.py` and listed in `docs/ASSET_LICENSES.md`: PBR textures, rocks and boulders, a sunken sailing ship, crates, barrels, cannons, a treasure chest, a buoy, conch shells, station props and a photographed sky.

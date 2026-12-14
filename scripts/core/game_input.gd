@@ -18,6 +18,7 @@ const BINDINGS := {
 	"slot_4": [KEY_4],
 	"slot_5": [KEY_5],
 	"drop_item": [KEY_G],
+	"map": [KEY_M],
 	"pause": [KEY_ESCAPE],
 	"language": [KEY_F1],
 	"help": [KEY_H],

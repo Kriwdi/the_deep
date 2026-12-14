@@ -141,6 +141,19 @@ func _run() -> void:
 	var tex: Texture2D = dv.hud._icons.icon("relic")
 	check(tex != null, "inventory icons are rendered")
 
+	# Sonar map: reveals only explored water.
+	var dm: DiveMap = dv.hud._map
+	check(dm != null, "the HUD has a sonar map")
+	if dm:
+		var before_px := dm._shown.get_pixelv(dm._to_px(z.route_point(0.5))).a
+		d.global_position = z.route_point(0.5)
+		dm._timer = 0.0
+		dm.track(0.0)
+		check(before_px < 0.5 and dm._shown.get_pixelv(dm._to_px(z.route_point(0.5))).a > 0.5,
+				"the sonar map charts where a diver has been")
+		d.global_position = z.safe_room.to_global(Vector3(0, 4.5, -4))
+		await wait(0.3)
+
 	# Localization.
 	Loc.set_language("hu")
 	check(Loc.t("bar_oxygen") == "Oxigén", "Hungarian text loads")

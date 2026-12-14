@@ -87,11 +87,13 @@ func pocket_at(p: Vector3) -> AirPocket:
 	return null
 
 
+## The strongest current at p (overlapping boxes, e.g. at the bends of a
+## tunnel, must not add up).
 func current_at(p: Vector3) -> Vector3:
 	var f := Vector3.ZERO
 	for c in currents:
-		if c.contains(p):
-			f += c.force
+		if c.contains(p) and c.force.length_squared() > f.length_squared():
+			f = c.force
 	return f
 
 
@@ -150,9 +152,11 @@ func _build_terrain() -> void:
 					colors.append(_terrain_tint(p))
 					low = minf(low, p.y)
 			var check_caves := low < caves.max_y
+			var near := PackedByteArray()
 			if check_caves:
 				for v in verts:
 					inside.append(1 if caves.inside(v) else 0)
+					near.append(1 if caves.near(v, 2.5) else 0)
 			var idx := PackedInt32Array()
 			var faces := PackedVector3Array()
 			for iz in ez - cz:
@@ -161,6 +165,12 @@ func _build_terrain() -> void:
 					var b := a + 1
 					var c := a + w
 					var d := c + 1
+					if check_caves and (near[a] or near[b] or near[c] or near[d]):
+						# Where a cave passes through the terrain, split the quad
+						# finely (bilinear, so its edges still match the
+						# neighbours) and drop the small pieces inside the cave.
+						_refined_quad([a, b, c, d], verts, normals, colors, idx, faces)
+						continue
 					for tri in [[a, d, b], [a, c, d]]:
 						if check_caves and inside[tri[0]] and inside[tri[1]] and inside[tri[2]]:
 							continue
@@ -188,6 +198,35 @@ func _build_terrain() -> void:
 			var cs := CollisionShape3D.new()
 			cs.shape = shape
 			body.add_child(cs)
+
+
+const REFINE := 5
+
+
+func _refined_quad(q: Array, verts: PackedVector3Array, normals: PackedVector3Array, colors: PackedColorArray,
+		idx: PackedInt32Array, faces: PackedVector3Array) -> void:
+	var base := verts.size()
+	var n1 := REFINE + 1
+	var keep := PackedByteArray()
+	for j in n1:
+		var v := float(j) / REFINE
+		for i in n1:
+			var u := float(i) / REFINE
+			var p: Vector3 = (verts[q[0]].lerp(verts[q[1]], u)).lerp(verts[q[2]].lerp(verts[q[3]], u), v)
+			verts.append(p)
+			normals.append(((normals[q[0]].lerp(normals[q[1]], u)).lerp(normals[q[2]].lerp(normals[q[3]], u), v)).normalized())
+			colors.append((colors[q[0]].lerp(colors[q[1]], u)).lerp(colors[q[2]].lerp(colors[q[3]], u), v))
+			keep.append(0 if caves.inside(p) else 1)
+	for j in REFINE:
+		for i in REFINE:
+			var a := j * n1 + i
+			var b := a + 1
+			var c := a + n1
+			var d := c + 1
+			for tri in [[a, d, b], [a, c, d]]:
+				if keep[tri[0]] or keep[tri[1]] or keep[tri[2]]:
+					idx.append_array([base + tri[0], base + tri[1], base + tri[2]])
+					faces.append_array([verts[base + tri[0]], verts[base + tri[1]], verts[base + tri[2]]])
 
 
 static var _terrain_mat: ShaderMaterial
@@ -293,36 +332,46 @@ func _rock_meshes() -> Array:
 	return out
 
 
-## A scanned rock, bottom-centre at p, sunk a quarter, with a box collider.
+static var _hulls := {}
+
+
+## A scanned rock, bottom-centre at p, sunk a quarter. Rocks big enough to
+## matter collide with a simplified convex hull of the scan: round enough
+## that a diver always slides off and never snags on a box corner. Small
+## stones do not collide at all.
 func _rock(meshes: Array, p: Vector3, size: float, collide: bool = true, tint: Color = Color.WHITE) -> Node3D:
 	var info: Dictionary = meshes[_rng.randi() % meshes.size()]
 	var aabb: AABB = info.aabb
+	var mesh: Mesh = info.mesh
 	var sc := size / maxf(aabb.size.x, aabb.size.z)
+	collide = collide and size >= 1.2
 	var rock: Node3D = StaticBody3D.new() if collide else Node3D.new()
 	rock.position = p
 	rock.rotation = Vector3(_rng.randf_range(-0.15, 0.15), _rng.randf() * TAU, _rng.randf_range(-0.15, 0.15))
+	rock.scale = Vector3.ONE * sc
 	_decor.add_child(rock)
 	var mi := MeshInstance3D.new()
-	mi.mesh = info.mesh
-	mi.scale = Vector3.ONE * sc
+	mi.mesh = mesh
 	mi.visibility_range_end = 140.0 if size > 2.0 else 70.0
 	if size < 1.5:
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if tint != Color.WHITE:
-		var m := (info.mesh as Mesh).surface_get_material(0)
+		var m := mesh.surface_get_material(0)
 		if m is BaseMaterial3D:
 			var m2 := (m as BaseMaterial3D).duplicate() as BaseMaterial3D
 			m2.albedo_color *= tint
 			mi.material_override = m2
 	var c := aabb.get_center()
-	mi.position = -Vector3(c.x, aabb.position.y + aabb.size.y * 0.25, c.z) * sc
+	var offset := -Vector3(c.x, aabb.position.y + aabb.size.y * 0.25, c.z)
+	mi.position = offset
 	rock.add_child(mi)
 	if collide:
+		var key := mesh.get_instance_id()
+		if not _hulls.has(key):
+			_hulls[key] = mesh.create_convex_shape(true, true)
 		var cs := CollisionShape3D.new()
-		var sh := BoxShape3D.new()
-		sh.size = aabb.size * sc * Vector3(0.8, 0.75, 0.8)
-		cs.shape = sh
-		cs.position = Vector3(0, aabb.size.y * sc * 0.25, 0)
+		cs.shape = _hulls[key]
+		cs.position = offset
 		rock.add_child(cs)
 	return rock
 
@@ -459,23 +508,35 @@ func _glow_marker(p: Vector3, col: Color) -> void:
 ## The air pocket on the Reef Terraces, set into the gorge wall.
 func _build_air_pocket() -> void:
 	var path := layout.path("terraces")
-	var v: Vector4 = path.pts[3]
+	var v: Vector4 = path.pts[4]
 	var c := Vector3(v.x, 0, v.y)
-	var nxt: Vector4 = path.pts[4]
+	var nxt: Vector4 = path.pts[5]
 	var along := Vector3(nxt.x - v.x, 0, nxt.y - v.y).normalized()
 	var out := along.cross(Vector3.UP) * (1.0 if _rng.randf() < 0.5 else -1.0)
-	var y := floor_height(c.x, c.z) + 3.0
-	var spot := _wall_spot(c, out, y)
-	var at: Vector3 = spot.pos if not spot.is_empty() else c + out * 8.0
-	var centre := at - out * 3.0  # the chamber's back half sits in the wall
+	# Stand it on the gorge floor beside the route, as far towards the wall
+	# as the ground stays level enough under its footprint.
+	var centre := c
+	var off: float = v.w - 2.0
+	while off > 8.5:
+		centre = c + out * off
+		var lo := INF
+		var hi := -INF
+		for ix in range(-2, 3):
+			for iz in range(-2, 3):
+				var fh := floor_height(centre.x + ix * 4.0, centre.z + iz * 4.0)
+				lo = minf(lo, fh)
+				hi = maxf(hi, fh)
+		if hi - lo < 6.5 and hi < -14.0:
+			break
+		off -= 1.0
 	var yaw := atan2(-out.x, -out.z)
-	var pk := _chamber(Vector2(centre.x, centre.z), Vector3(14, 11, 14), yaw, 5.0, 4.0,
-			Color(0.45, 0.42, 0.42), Color(0.55, 0.5, 0.45), 6.0)
+	var pk := _chamber(Vector2(centre.x, centre.z), Vector3(11, 10, 11), yaw, 5.0, 4.0,
+			Color(0.45, 0.42, 0.42), Color(0.55, 0.5, 0.45), 4.5)
 	pk.name = "AirPocket"
 	pk.refill_rate = 6.0
 	var ledge_y := 5.2
 	for i in 5:
-		var lp := Vector3(_rng.randf_range(-5, 5), ledge_y, _rng.randf_range(-6.5, -2.0))
+		var lp := Vector3(_rng.randf_range(-4, 4), ledge_y, _rng.randf_range(-5.0, -2.0))
 		BuildKit.mesh(pk, BuildKit.cylinder(0.05, 0.08, 0.4, 5), lp + Vector3(0, 0.2, 0), BuildKit.mat(Color(0.8, 0.9, 0.8)))
 		BuildKit.mesh(pk, BuildKit.low_poly_sphere(0.25, 6, 3), lp + Vector3(0, 0.45, 0), BuildKit.mat(Color(0.3, 1.0, 0.85), 2.5))
 	var light := OmniLight3D.new()
@@ -484,9 +545,9 @@ func _build_air_pocket() -> void:
 	light.omni_range = 12.0
 	light.position = Vector3(0, ledge_y + 2.0, -4.0)
 	pk.add_child(light)
-	_add_pickup(pk.to_global(Vector3(-3, ledge_y + 0.5, -5)), "coin")
-	_add_pickup(pk.to_global(Vector3(3, ledge_y + 0.5, -5)), "oxygen")
-	var mark := pk.to_global(Vector3(0, 0, 10.0))
+	_add_pickup(pk.to_global(Vector3(-2.5, ledge_y + 0.5, -4)), "coin")
+	_add_pickup(pk.to_global(Vector3(2.5, ledge_y + 0.5, -4)), "oxygen")
+	var mark := pk.to_global(Vector3(0, 0, 8.5))
 	_glow_marker(_floor(mark) + Vector3(0, 1.2, 0), Color(0.3, 1.0, 0.85))
 
 
@@ -786,7 +847,7 @@ func _build_tunnels() -> void:
 		var cur := WaterCurrent.new()
 		cur.streaks = 14
 		cur.size = Vector3(srs[i] * 2.6, srs[i] * 2.4, a3.distance_to(b3) + 0.6)
-		cur.force = (a3 - b3).normalized() * 8.5
+		cur.force = (a3 - b3).normalized() * 7.0
 		cur.position = (a3 + b3) * 0.5
 		cur.name = "TunnelCurrent"
 		add_child(cur)

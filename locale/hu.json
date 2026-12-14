@@ -61,7 +61,7 @@
 	"complete_next": "A 2. zóna (Alkonyati roncsok) egy későbbi frissítésben érkezik.",
 	"sign_safe_room": "BIZTONSÁGI KAMRA",
 	"help_title": "IRÁNYÍTÁS",
-	"help_body": "WASD – úszás / járás\nEgér – körülnézés\nSzóköz – felfelé / ugrás / kimászás\nC vagy Ctrl – lefelé\nShift – gyorsúszás (több oxigént fogyaszt)\nF – lámpa\nE – felvétel / használat\nE egy társon – oxigén átadása / újraélesztés\n1–5 – a táska adott helyén lévő tárgy használata\nGörgő – hely kiválasztása,  G – eldobás\nA kincs akkor számít, ha beviszed egy biztonsági kamrába\nV – belső / külső nézet\nBal klikk – társ követése, ha elestél\nF1 – nyelvváltás\nH – irányítás elrejtése\nEsc – menü",
+	"help_body": "WASD – úszás / járás\nEgér – körülnézés\nSzóköz – felfelé / ugrás / kimászás\nC vagy Ctrl – lefelé\nShift – gyorsúszás (több oxigént fogyaszt)\nF – lámpa\nE – felvétel / használat\nE egy társon – oxigén átadása / újraélesztés\n1–5 – a táska adott helyén lévő tárgy használata\nGörgő – hely kiválasztása,  G – eldobás\nA kincs akkor számít, ha beviszed egy biztonsági kamrába\nM – szonártérkép\nV – belső / külső nézet\nBal klikk – társ követése, ha elestél\nF1 – nyelvváltás\nH – irányítás elrejtése\nEsc – menü",
 	"prompt_revive": "[E] %s újraélesztése (elsősegélydoboz kell hozzá)",
 	"prompt_share": "[E] Oxigén átadása: %s",
 	"msg_need_medkit": "Az újraélesztéshez elsősegélydoboz kell",
@@ -127,5 +127,8 @@
 	"sign_ruins": "Régi kutatóállomás romjai",
 	"sign_sinkhole": "Víznyelő ↓\ninnen nehéz gyorsan feljönni",
 	"sign_tunnel_long": "Hosszú alagút\nfélúton légbuborék",
-	"sign_tunnel_short": "Rövid alagút\nERŐS ÁRAMLAT"
+	"sign_tunnel_short": "Rövid alagút\nERŐS ÁRAMLAT",
+	"btn_unstuck": "Beragadtam – vissza egy biztos pontra",
+	"msg_unstuck": "Visszakerültél egy biztos pontra.",
+	"map_title": "SZONÁRTÉRKÉP – csak a bejárt részek"
 }

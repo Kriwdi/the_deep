@@ -19,6 +19,7 @@ var _slot_kinds: Array[String] = []
 var _item_name: Label
 var _item_name_t := 0.0
 var _last_selected := -1
+var _map: DiveMap
 var _prompt: Label
 var _status: Label
 var _banner: Label
@@ -95,6 +96,12 @@ func _ready() -> void:
 	bars.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_MINSIZE, 24)
 
 	_build_hotbar(root)
+	if dive and dive.zone:
+		_map = DiveMap.new()
+		_map.zone = dive.zone
+		_map.dive = dive
+		_map.visible = false
+		root.add_child(_map)
 
 	_prompt = _label(root, 22)
 	_prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -209,6 +216,8 @@ func _process(delta: float) -> void:
 	_bars["oxygen"].modulate.a = (0.4 + 0.6 * absf(sin(Time.get_ticks_msec() * 0.006))) if low_o2 else 1.0
 
 	_update_hotbar(delta)
+	if _map:
+		_map.track(delta)
 
 	_prompt.text = diver.focus.get_prompt() if diver.focus and is_instance_valid(diver.focus) else ""
 	_status.text = Loc.t("status_drowning") if diver.drowning else ""
@@ -324,6 +333,8 @@ func _update_hotbar(delta: float) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("language"):
 		Loc.cycle_language()
+	elif event.is_action_pressed("map") and _map and _overlay_kind == "":
+		_map.visible = not _map.visible
 	elif event.is_action_pressed("help"):
 		_help.visible = not _help.visible
 		_help_timer = 0.0
@@ -387,6 +398,10 @@ func _rebuild_overlay() -> void:
 		"pause":
 			_title(Loc.t("pause_title"))
 			_button(Loc.t("btn_resume"), _close_pause)
+			if diver and not diver.dead:
+				_button(Loc.t("btn_unstuck"), func() -> void:
+					diver.unstuck()
+					_close_pause())
 			_button(Loc.t("btn_language", [Loc.t("lang_name")]), Loc.cycle_language)
 			if not Net.is_online():
 				_button(Loc.t("btn_difficulty", [Loc.t("diff_" + GameState.difficulty())]), func() -> void:

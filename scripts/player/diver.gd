@@ -71,6 +71,14 @@ var _net_pos := Vector3.ZERO
 var _net_vel := Vector3.ZERO
 var _net_body_yaw := 0.0
 var _net_has := false
+# Anti-stuck (see _check_stuck).
+var move_override := Vector3.ZERO  # tests/bots: world-space swim direction instead of input
+var _stuck_ref := Vector3.ZERO
+var _stuck_clock := 0.0
+var _stuck_t := 0.0
+var _nudged := false
+var _safe_spots: Array[Vector3] = []
+var _safe_clock := 0.0
 
 
 func _ready() -> void:
@@ -305,6 +313,8 @@ func _physics_process(delta: float) -> void:
 			motion_mode = CharacterBody3D.MOTION_MODE_FLOATING
 			var dir: Vector3 = cam_pitch.global_transform.basis * Vector3(in2.x, 0.0, in2.y)
 			dir += Vector3.UP * Input.get_axis("swim_down", "swim_up")
+			if move_override != Vector3.ZERO:
+				dir = move_override
 			if dir.length() > 1.0:
 				dir = dir.normalized()
 			var spd := (SPRINT_SPEED if sprinting else SWIM_SPEED) * mult
@@ -315,6 +325,11 @@ func _physics_process(delta: float) -> void:
 		Mode.SURFACE:
 			motion_mode = CharacterBody3D.MOTION_MODE_FLOATING
 			var hdir := yaw_basis * Vector3(in2.x, 0.0, in2.y)
+			if move_override != Vector3.ZERO:
+				hdir = Vector3(move_override.x, 0.0, move_override.z).normalized()
+				if move_override.y < -0.5:
+					velocity.y = -3.0
+					_dive_lock = 0.6
 			var hspd := SWIM_SPEED * 0.8 * (1.5 if sprinting else 1.0) * mult
 			var hv := Vector3(velocity.x, 0, velocity.z).lerp(hdir * hspd, 1.0 - exp(-3.0 * delta))
 			velocity.x = hv.x
@@ -341,8 +356,91 @@ func _physics_process(delta: float) -> void:
 			if is_on_floor() and Input.is_action_just_pressed("swim_up"):
 				velocity.y = 6.0
 	move_and_slide()
+	var wants := in2.length() > 0.3 or move_override != Vector3.ZERO \
+			or absf(Input.get_axis("swim_down", "swim_up")) > 0.3
+	_check_stuck(delta, wants)
 	_update_stats(delta)
 	_send_state(delta)
+
+
+# ---------------------------------------------------------------- anti-stuck
+
+const STUCK_DIRS := [Vector3.UP, Vector3.DOWN, Vector3.LEFT, Vector3.RIGHT, Vector3.FORWARD, Vector3.BACK,
+		Vector3(1, 1, 0), Vector3(-1, 1, 0), Vector3(0, 1, 1), Vector3(0, 1, -1),
+		Vector3(1, 0, 1), Vector3(-1, 0, 1), Vector3(1, 0, -1), Vector3(-1, 0, -1)]
+
+
+## Remembers safe spots while the diver moves freely. When the diver wants
+## to move but has barely moved for a while, it checks whether it can move
+## in any direction at all: pushing against a wall is fine, being wedged is
+## not. A wedged diver is first pushed towards the freest direction, then
+## put back on the last safe spot.
+func _check_stuck(delta: float, wants: bool) -> void:
+	_stuck_clock += delta
+	_safe_clock += delta
+	if _stuck_clock < 0.5:
+		return
+	var moved := global_position.distance_to(_stuck_ref)
+	var free := get_slide_collision_count() == 0
+	if moved > 0.6 and free and _safe_clock > 1.0 and current_pocket == null:
+		_safe_clock = 0.0
+		_safe_spots.append(global_position)
+		if _safe_spots.size() > 12:
+			_safe_spots.pop_front()
+	var stalled := moved < 0.12
+	if mode == Mode.LAND and not is_on_floor():
+		stalled = moved < 0.05  # resting on a slope that is too steep to stand on
+		wants = true
+	if wants and stalled and not free:
+		_stuck_t += _stuck_clock
+	else:
+		_stuck_t = 0.0
+		_nudged = false
+	_stuck_ref = global_position
+	_stuck_clock = 0.0
+	if _stuck_t >= 1.5 and not _nudged:
+		var way := escape_direction()
+		if way == Vector3.ZERO and mode != Mode.LAND:
+			_stuck_t = 0.0  # free to move somewhere: just pushing a wall
+			return
+		_nudged = true
+		velocity = (way if way != Vector3.ZERO else Vector3.UP) * 5.0
+	elif _stuck_t >= 4.0:
+		unstuck()
+
+
+## The freest direction when every short move collides, else ZERO.
+func escape_direction() -> Vector3:
+	var best := Vector3.ZERO
+	var best_free := -1.0
+	var all_blocked := true
+	for d in STUCK_DIRS:
+		var dir := (d as Vector3).normalized()
+		var col := KinematicCollision3D.new()
+		if not test_move(global_transform, dir * 0.6, col):
+			all_blocked = false
+			continue
+		var travel := col.get_travel().length()
+		if travel > best_free:
+			best_free = travel
+			best = dir
+	return best if all_blocked else Vector3.ZERO
+
+
+## Puts the diver back on the last safe spot (also from the pause menu).
+func unstuck() -> void:
+	_stuck_t = 0.0
+	_nudged = false
+	var to := zone.spawn_point if zone else global_position + Vector3.UP
+	while not _safe_spots.is_empty():
+		var p: Vector3 = _safe_spots.pop_back()
+		if p.distance_to(global_position) > 1.0:
+			to = p
+			break
+	global_position = to
+	velocity = Vector3.ZERO
+	_stuck_ref = to
+	message.emit(Loc.t("msg_unstuck"))
 
 
 func _speed_mult() -> float:

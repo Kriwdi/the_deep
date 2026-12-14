@@ -85,7 +85,7 @@ func _client() -> void:
 	var seed_first: int = GameState.dive_seed
 	var me: Diver = main.dive.local_diver
 	check(me.display_name == "Client" and me.is_local, "own diver is local")
-	me.global_position = main.dive.zone.route_point(0.2)
+	me.global_position = main.dive.zone.route_point(0.3)
 	var coins_before: int = me.money + me.total_items()
 	main.dive.request_pickup("P0")
 	ok = await wait_for(func() -> bool: return me.money + me.total_items() > coins_before, 10.0)
