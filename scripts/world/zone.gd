@@ -1,56 +1,76 @@
 class_name Zone
 extends Node3D
-## Zone 1 – "Sunlit Shallows" (GDD section 4), prototype map "Coral Canyon".
-## The whole map is generated from a seed: a descending canyon from a sunny
-## shore down to a safe room ~60 m deep. Set pieces (air pocket, wreck,
-## safe room) are hand-designed modules; positions, decoration, hazards and
-## loot come from the seed, so a seed always reproduces the same layout.
+## Zone 1 – "Sunlit Shallows" (GDD section 4), map "Coral Canyon".
+## The whole map comes from the seed (see ZoneLayout for the shape): a
+## network of flooded gorges and basins walled in by cliffs, a sinkhole and
+## real cave tunnels down to a deep cenote with the safe room. Set pieces are
+## hand-designed modules; their placement, decoration, hazards, loot and the
+## hiding places of the power cells come from the seed, so a seed always
+## reproduces the same dive.
 
 signal exit_reached(diver: Node)
 
 const SEA_LEVEL := 0.0
-const Z_START := 40.0
-const Z_END := -400.0
-const X_HALF := 75.0
 const STEP := 1.25
-const CANYON_LEN := 380.0
+const CHUNK := 40  # terrain cells per chunk side
 const MAX_DEPTH := 62.0
+const CELLS_NEEDED := 3
 
 var seed_value := 0
 var day_factor := 1.0  # set by Atmosphere; affects water temperature
 var use_day_cycle := true  # GDD: only Zone 1 has a day cycle
 var spawn_point := Vector3.ZERO
 var safe_room: AirPocket
+var layout := ZoneLayout.new()
+var caves: Caves
 
 var pockets: Array[AirPocket] = []
 var currents: Array[WaterCurrent] = []
+var cell_spots: Array[Vector3] = []  # where the power cells were hidden
 
 var _rng := RandomNumberGenerator.new()
 var _noise := FastNoiseLite.new()
-var _noise_path := FastNoiseLite.new()
-var _phase := 0.0
 var _pickup_count := 0
+var _cell_candidates: Array[Vector3] = []
+var _decor: Node3D
 
 
 func _ready() -> void:
 	_rng.seed = seed_value
 	_noise.seed = seed_value
 	_noise.frequency = 0.05
-	_noise_path.seed = seed_value + 17
-	_noise_path.frequency = 0.012
-	_phase = _rng.randf() * TAU
+	layout.generate(seed_value)
+	caves = Caves.new(seed_value)
+	for t in layout.tunnels:
+		caves.add_tube(t.pts, t.r)
+	caves.add_blob(layout.bell.c, layout.bell.r)
+	_decor = Node3D.new()
+	_decor.name = "Decor"
+	add_child(_decor)
 
 	_build_terrain()
+	_build_caves()
 	_build_sea_surface()
 	_build_spawn_area()
-	_build_air_pocket(-150.0)
-	_build_wreck(-205.0)
+	_build_air_pocket()
+	_build_wreck()
+	_build_diving_bell()
+	_build_ruins()
+	_build_coral_garden()
+	_build_kelp_hollow()
+	_build_sinkhole()
+	_build_tunnels()
+	_build_air_bell()
 	_build_safe_room()
 	_build_currents()
 	_scatter_decor()
 	_scatter_hazards()
+	_place_power_cells()
 	_scatter_loot()
 	_build_guide_lights()
+	_build_signs()
+	_refresh_signs()
+	Loc.language_changed.connect(_refresh_signs)
 
 
 # ---------------------------------------------------------------- queries
@@ -82,101 +102,92 @@ func water_temperature(depth: float) -> float:
 	return lerpf(surface, 8.0, clampf(depth / 60.0, 0.0, 1.0))
 
 
-# ---------------------------------------------------------------- shape of the canyon
-
-func path_t(z: float) -> float:
-	return clampf(-z / CANYON_LEN, 0.0, 1.0)
-
-
-func canyon_center(z: float) -> float:
-	return sin(z * 0.011 + _phase) * 16.0 + _noise_path.get_noise_1d(z) * 8.0
-
-
-func canyon_half_width(z: float) -> float:
-	return 22.0 + _noise_path.get_noise_2d(z, 300.0) * 7.0
-
-
-func base_depth(z: float) -> float:
-	var t := path_t(z)
-	var d := -4.0 - 50.0 * t
-	d -= 4.0 * smoothstep(0.28, 0.31, t)
-	d -= 4.0 * smoothstep(0.62, 0.66, t)
-	return d
-
-
 func floor_height(x: float, z: float) -> float:
-	var b := base_depth(z)
-	var dist := absf(x - canyon_center(z))
-	var w := canyon_half_width(z)
-	var wall := smoothstep(w, w + 14.0, dist)
-	var h := b + _noise.get_noise_2d(x, z) * 1.6
-	h += wall * (minf(34.0, -b + 3.0) + _noise.get_noise_2d(x * 0.5 + 300.0, z * 0.5) * 4.0)
-	if z > 18.0:  # sunny shore behind the start
-		h = lerpf(h, 2.5, smoothstep(18.0, 38.0, z))
-	h = lerpf(h, b + 40.0, smoothstep(388.0, 398.0, -z))  # end wall
-	return h
+	return layout.floor_height(x, z)
+
+
+## A point in open water on the main route; 0 = lagoon, 1 = deep cenote.
+func route_point(t: float) -> Vector3:
+	return layout.route_point(t)
 
 
 # ---------------------------------------------------------------- terrain
 
 func _build_terrain() -> void:
-	var nx := int(X_HALF * 2.0 / STEP) + 1
-	var nz := int((Z_START - Z_END) / STEP) + 1
+	var x0 := ZoneLayout.X_MIN
+	var z0 := ZoneLayout.Z_MAX
+	var nx := int((ZoneLayout.X_MAX - x0) / STEP) + 1
+	var nz := int((z0 - ZoneLayout.Z_MIN) / STEP) + 1
 	var hts := PackedFloat32Array()
 	hts.resize(nx * nz)
 	for iz in nz:
 		for ix in nx:
-			hts[iz * nx + ix] = floor_height(-X_HALF + ix * STEP, Z_START - iz * STEP)
-	var verts := PackedVector3Array()
-	var normals := PackedVector3Array()
-	var colors := PackedColorArray()
-	verts.resize(nx * nz)
-	normals.resize(nx * nz)
-	colors.resize(nx * nz)
-	for iz in nz:
-		for ix in nx:
-			var k := iz * nx + ix
-			var p := Vector3(-X_HALF + ix * STEP, hts[k], Z_START - iz * STEP)
-			var hl := hts[iz * nx + maxi(ix - 1, 0)]
-			var hr := hts[iz * nx + mini(ix + 1, nx - 1)]
-			var hf := hts[maxi(iz - 1, 0) * nx + ix]
-			var hb := hts[mini(iz + 1, nz - 1) * nx + ix]
-			# z decreases with iz, so "forward" (iz-1) is +z.
-			var n := Vector3(hl - hr, 2.0 * STEP, hb - hf).normalized()
-			verts[k] = p
-			normals[k] = n
-			colors[k] = _terrain_tint(p)
-	var idx := PackedInt32Array()
-	var faces := PackedVector3Array()
-	for iz in nz - 1:
-		for ix in nx - 1:
-			var a := iz * nx + ix
-			var b := a + 1
-			var c := a + nx
-			var d := c + 1
-			idx.append_array([a, d, b, a, c, d])
-			faces.append_array([verts[a], verts[d], verts[b], verts[a], verts[c], verts[d]])
-	var arrays := []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = verts
-	arrays[Mesh.ARRAY_NORMAL] = normals
-	arrays[Mesh.ARRAY_COLOR] = colors
-	arrays[Mesh.ARRAY_INDEX] = idx
-	var am := ArrayMesh.new()
-	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	var body := StaticBody3D.new()
-	body.name = "Terrain"
-	add_child(body)
-	var mi := MeshInstance3D.new()
-	mi.mesh = am
-	mi.material_override = terrain_material()
-	body.add_child(mi)
-	var shape := ConcavePolygonShape3D.new()
-	shape.backface_collision = true
-	shape.set_faces(faces)
-	var cs := CollisionShape3D.new()
-	cs.shape = shape
-	body.add_child(cs)
+			hts[iz * nx + ix] = layout.floor_height(x0 + ix * STEP, z0 - iz * STEP)
+	var root := Node3D.new()
+	root.name = "Terrain"
+	add_child(root)
+	var mat := terrain_material()
+	for cz in range(0, nz - 1, CHUNK):
+		for cx in range(0, nx - 1, CHUNK):
+			var ex := mini(cx + CHUNK, nx - 1)
+			var ez := mini(cz + CHUNK, nz - 1)
+			var verts := PackedVector3Array()
+			var normals := PackedVector3Array()
+			var colors := PackedColorArray()
+			var inside := PackedByteArray()
+			var w := ex - cx + 1
+			var low := INF
+			for iz in range(cz, ez + 1):
+				for ix in range(cx, ex + 1):
+					var k := iz * nx + ix
+					var p := Vector3(x0 + ix * STEP, hts[k], z0 - iz * STEP)
+					var hl := hts[iz * nx + maxi(ix - 1, 0)]
+					var hr := hts[iz * nx + mini(ix + 1, nx - 1)]
+					var hf := hts[maxi(iz - 1, 0) * nx + ix]
+					var hb := hts[mini(iz + 1, nz - 1) * nx + ix]
+					verts.append(p)
+					normals.append(Vector3(hl - hr, 2.0 * STEP, hb - hf).normalized())
+					colors.append(_terrain_tint(p))
+					low = minf(low, p.y)
+			var check_caves := low < caves.max_y
+			if check_caves:
+				for v in verts:
+					inside.append(1 if caves.inside(v) else 0)
+			var idx := PackedInt32Array()
+			var faces := PackedVector3Array()
+			for iz in ez - cz:
+				for ix in ex - cx:
+					var a := iz * w + ix
+					var b := a + 1
+					var c := a + w
+					var d := c + 1
+					for tri in [[a, d, b], [a, c, d]]:
+						if check_caves and inside[tri[0]] and inside[tri[1]] and inside[tri[2]]:
+							continue
+						idx.append_array(tri)
+						faces.append_array([verts[tri[0]], verts[tri[1]], verts[tri[2]]])
+			if idx.is_empty():
+				continue
+			var arrays := []
+			arrays.resize(Mesh.ARRAY_MAX)
+			arrays[Mesh.ARRAY_VERTEX] = verts
+			arrays[Mesh.ARRAY_NORMAL] = normals
+			arrays[Mesh.ARRAY_COLOR] = colors
+			arrays[Mesh.ARRAY_INDEX] = idx
+			var am := ArrayMesh.new()
+			am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+			var body := StaticBody3D.new()
+			root.add_child(body)
+			var mi := MeshInstance3D.new()
+			mi.mesh = am
+			mi.material_override = mat
+			body.add_child(mi)
+			var shape := ConcavePolygonShape3D.new()
+			shape.backface_collision = true
+			shape.set_faces(faces)
+			var cs := CollisionShape3D.new()
+			cs.shape = shape
+			body.add_child(cs)
 
 
 static var _terrain_mat: ShaderMaterial
@@ -197,33 +208,67 @@ static func terrain_material() -> ShaderMaterial:
 
 
 ## Vertex tint: neutral in the shallows, cooler and darker with depth,
-## bleached on the dry shore.
+## bleached and a little greener on the dry land.
 func _terrain_tint(p: Vector3) -> Color:
 	var depth := clampf(-p.y / MAX_DEPTH, 0.0, 1.0)
-	var c := Color(1.0, 0.98, 0.94).lerp(Color(0.62, 0.7, 0.82), depth)
+	var c := Color(1.0, 0.98, 0.94).lerp(Color(0.6, 0.68, 0.8), depth)
 	if p.y > 0.3:
-		c = Color(1.12, 1.08, 1.0)
+		c = Color(1.1, 1.07, 1.0).lerp(Color(0.92, 1.0, 0.85), clampf(p.y / 15.0, 0.0, 1.0))
 	var v := 0.94 + _noise.get_noise_2d(p.x * 0.7 + 90.0, p.z * 0.7) * 0.12
 	return Color(c.r * v, c.g * v, c.b * v)
 
 
+func _build_caves() -> void:
+	var root := Node3D.new()
+	root.name = "Caves"
+	add_child(root)
+	var tint := func(v: Vector3) -> Color: return _terrain_tint(v) * Color(0.85, 0.85, 0.85)
+	for ti in caves.tubes.size():
+		root.add_child(Caves.body_from_faces(caves.tube_faces(ti), terrain_material(), tint))
+	for bi in caves.blobs.size():
+		root.add_child(Caves.body_from_faces(caves.blob_faces(bi), terrain_material(), tint))
+	# Boulders around the tunnel mouths hide the rims and read as cave portals.
+	var rock_meshes := _rock_meshes()
+	for t in layout.tunnels:
+		var pts: Array = t.pts
+		for end in [[pts[0], pts[1]], [pts[-1], pts[-2]]]:
+			var mouth: Vector3 = end[0]
+			var inward: Vector3 = (end[1] - end[0]).normalized()
+			var side := inward.cross(Vector3.UP).normalized()
+			var r: float = t.r * 1.55
+			for k in 7:
+				var a := PI * (0.15 + 0.7 * k / 6.0)
+				var off := side * cos(a) * r * 1.25 + Vector3.UP * sin(a) * r * 1.05
+				_rock(rock_meshes, mouth + off - inward * 0.8, _rng.randf_range(2.2, 3.6), true)
+
+
+# ---------------------------------------------------------------- sea surface, light
+
 func _build_sea_surface() -> void:
 	var pm := PlaneMesh.new()
-	pm.size = Vector2(X_HALF * 2.0 + 200.0, Z_START - Z_END + 200.0)
-	pm.subdivide_width = 120
-	pm.subdivide_depth = 200
+	var sx := ZoneLayout.X_MAX - ZoneLayout.X_MIN + 120.0
+	var sz := ZoneLayout.Z_MAX - ZoneLayout.Z_MIN + 120.0
+	pm.size = Vector2(sx, sz)
+	pm.subdivide_width = 140
+	pm.subdivide_depth = 220
 	var m := ShaderMaterial.new()
 	m.shader = preload("res://shaders/sea_surface.gdshader")
-	BuildKit.mesh(self, pm, Vector3(0, SEA_LEVEL, (Z_START + Z_END) * 0.5), m).name = "SeaSurface"
-	# Sun shafts hanging from the surface in the shallow half of the map.
+	BuildKit.mesh(self, pm, Vector3(0, SEA_LEVEL, (ZoneLayout.Z_MAX + ZoneLayout.Z_MIN) * 0.5), m).name = "SeaSurface"
+	# Sun shafts hanging from the surface over open water.
 	var shaft_mat := ShaderMaterial.new()
 	shaft_mat.shader = preload("res://shaders/light_shaft.gdshader")
-	for i in 46:
-		var z := _rng.randf_range(25.0, -230.0)
-		var x := canyon_center(z) + _rng.randf_range(-1.0, 1.0) * canyon_half_width(z)
-		var hgt := minf(SEA_LEVEL - floor_height(x, z), 34.0)
+	var n := 0
+	var tries := 0
+	while n < 90 and tries < 600:
+		tries += 1
+		var s: Dictionary = layout.samples[_rng.randi() % layout.samples.size()]
+		var p: Vector2 = s.p + Vector2(_rng.randf_range(-1, 1), _rng.randf_range(-1, 1)) * float(s.w)
+		if not layout.is_open(p.x, p.y):
+			continue
+		var hgt := minf(SEA_LEVEL - floor_height(p.x, p.y), 40.0)
 		if hgt < 3.0:
 			continue
+		n += 1
 		var cm := CylinderMesh.new()
 		cm.top_radius = _rng.randf_range(0.6, 1.6)
 		cm.bottom_radius = cm.top_radius * 2.2
@@ -235,24 +280,105 @@ func _build_sea_surface() -> void:
 		var sm := shaft_mat.duplicate() as ShaderMaterial
 		sm.set_shader_parameter("phase", _rng.randf() * TAU)
 		sm.set_shader_parameter("strength", _rng.randf_range(0.1, 0.22))
-		var shaft := BuildKit.mesh(self, cm, Vector3(x, SEA_LEVEL - hgt * 0.5, z), sm, Vector3(0.18, 0, 0.12))
+		var shaft := BuildKit.mesh(self, cm, Vector3(p.x, SEA_LEVEL - hgt * 0.5, p.y), sm, Vector3(0.18, 0, 0.12))
 		shaft.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+# ---------------------------------------------------------------- helpers
+
+func _rock_meshes() -> Array:
+	var out: Array = []
+	for set_name in ["rock_moss_set_01", "rock_moss_set_02", "boulder_01", "namaqualand_boulder_02"]:
+		out.append_array(Assets.meshes(set_name))
+	return out
+
+
+## A scanned rock, bottom-centre at p, sunk a quarter, with a box collider.
+func _rock(meshes: Array, p: Vector3, size: float, collide: bool = true, tint: Color = Color.WHITE) -> Node3D:
+	var info: Dictionary = meshes[_rng.randi() % meshes.size()]
+	var aabb: AABB = info.aabb
+	var sc := size / maxf(aabb.size.x, aabb.size.z)
+	var rock: Node3D = StaticBody3D.new() if collide else Node3D.new()
+	rock.position = p
+	rock.rotation = Vector3(_rng.randf_range(-0.15, 0.15), _rng.randf() * TAU, _rng.randf_range(-0.15, 0.15))
+	_decor.add_child(rock)
+	var mi := MeshInstance3D.new()
+	mi.mesh = info.mesh
+	mi.scale = Vector3.ONE * sc
+	mi.visibility_range_end = 140.0 if size > 2.0 else 70.0
+	if size < 1.5:
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if tint != Color.WHITE:
+		var m := (info.mesh as Mesh).surface_get_material(0)
+		if m is BaseMaterial3D:
+			var m2 := (m as BaseMaterial3D).duplicate() as BaseMaterial3D
+			m2.albedo_color *= tint
+			mi.material_override = m2
+	var c := aabb.get_center()
+	mi.position = -Vector3(c.x, aabb.position.y + aabb.size.y * 0.25, c.z) * sc
+	rock.add_child(mi)
+	if collide:
+		var cs := CollisionShape3D.new()
+		var sh := BoxShape3D.new()
+		sh.size = aabb.size * sc * Vector3(0.8, 0.75, 0.8)
+		cs.shape = sh
+		cs.position = Vector3(0, aabb.size.y * sc * 0.25, 0)
+		rock.add_child(cs)
+	return rock
+
+
+## A random point on the floor of the open network, between the given
+## progress values along the dive (0 = lagoon, 1 = cenote), optionally only
+## in some areas. Never inside or right in front of a tunnel mouth.
+func _random_floor_point(p_min: float, p_max: float, spread: float = 0.85, ids: Array = []) -> Vector3:
+	for attempt in 40:
+		var s: Dictionary = layout.samples[_rng.randi() % layout.samples.size()]
+		if s.prog < p_min or s.prog > p_max:
+			continue
+		if not ids.is_empty() and not s.id in ids:
+			continue
+		var a := _rng.randf() * TAU
+		var p: Vector2 = s.p + Vector2(cos(a), sin(a)) * float(s.w) * spread * sqrt(_rng.randf())
+		if layout.field(p.x, p.y).x < 0.55:
+			continue
+		var q := Vector3(p.x, floor_height(p.x, p.y), p.y)
+		if caves.tube_clearance(q) < 3.0:
+			continue
+		return q
+	var s0: Dictionary = layout.samples[0]
+	return Vector3(s0.p.x, floor_height(s0.p.x, s0.p.y), s0.p.y)
+
+
+func _floor(p: Vector3) -> Vector3:
+	return Vector3(p.x, floor_height(p.x, p.z), p.z)
+
+
+## Walks from an open spot towards a wall and returns {pos, out} where the
+## wall at height y begins (out = direction back into open water).
+func _wall_spot(from: Vector3, dir: Vector3, y: float) -> Dictionary:
+	var q := from
+	for i in 60:
+		var n := q + dir * 0.75
+		if floor_height(n.x, n.z) > y + 0.4:
+			return {"pos": Vector3(q.x, y, q.z), "out": -dir}
+		q = n
+	return {}
 
 
 # ---------------------------------------------------------------- set pieces
 
 func _build_spawn_area() -> void:
-	var z := 12.0
-	var cx := canyon_center(z)
-	spawn_point = Vector3(cx + 3.0, SEA_LEVEL - 0.4, z)
+	var lag := layout.basin("lagoon")
+	var c: Vector2 = lag.c
+	spawn_point = Vector3(c.x + 3.0, SEA_LEVEL - 0.4, c.y + 6.0)
 	# Dive boat the team jumps from (placeholder for the submarine lobby).
 	var boat := Vessels.dive_boat()
-	boat.position = Vector3(cx - 3.5, SEA_LEVEL + 0.1, z + 2.0)
+	boat.position = Vector3(c.x - 3.5, SEA_LEVEL + 0.1, c.y + 8.0)
 	boat.rotation.y = 0.15
 	add_child(boat)
 	# Buoy marking the dive start.
 	var buoy := Node3D.new()
-	buoy.position = Vector3(cx + 6.0, SEA_LEVEL, z - 4.0)
+	buoy.position = Vector3(c.x + 6.0, SEA_LEVEL, c.y + 2.0)
 	add_child(buoy)
 	var buoy_model := Assets.model("ocean_buoy")
 	buoy_model.scale = Vector3.ONE * 1.3
@@ -260,6 +386,7 @@ func _build_spawn_area() -> void:
 	buoy.add_child(buoy_model)
 	var rope_len := SEA_LEVEL - floor_height(buoy.position.x, buoy.position.z)
 	BuildKit.mesh(buoy, BuildKit.cylinder(0.03, 0.03, rope_len, 4), Vector3(0, -rope_len * 0.5, 0), BuildKit.mat(Color(0.9, 0.85, 0.6)))
+	_add_pickup(_floor(Vector3(c.x + 1.0, 0, c.y - 6.0)) + Vector3(0, 0.6, 0), "flare")
 
 
 ## Builds a closed chamber whose interior keeps air above `water_off` metres.
@@ -312,22 +439,37 @@ func _chamber(pos2: Vector2, size: Vector3, yaw: float, water_off: float,
 	# Water surface inside the chamber.
 	var wm := PlaneMesh.new()
 	wm.size = Vector2(size.x, size.z)
+	BuildKit.mesh(pk, wm, Vector3(0, water_off, 0), _pool_mat())
+	return pk
+
+
+func _pool_mat() -> StandardMaterial3D:
 	var wmat := StandardMaterial3D.new()
 	wmat.albedo_color = Color(0.2, 0.55, 0.7, 0.6)
 	wmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	wmat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	wmat.roughness = 0.1
-	BuildKit.mesh(pk, wm, Vector3(0, water_off, 0), wmat)
-	return pk
+	return wmat
 
 
-func _build_air_pocket(z: float) -> void:
-	var w := canyon_half_width(z)
-	var side := 1.0 if _rng.randf() < 0.5 else -1.0
-	var x := canyon_center(z) + side * (w - 11.0)
-	# Entrance (+Z local) faces the canyon centre.
-	var yaw := -PI * 0.5 * side
-	var pk := _chamber(Vector2(x, z), Vector3(14, 11, 14), yaw, 5.0, 4.0,
+func _glow_marker(p: Vector3, col: Color) -> void:
+	BuildKit.mesh(self, BuildKit.low_poly_sphere(0.3, 6, 3), p, BuildKit.mat(col, 3.0))
+
+
+## The air pocket on the Reef Terraces, set into the gorge wall.
+func _build_air_pocket() -> void:
+	var path := layout.path("terraces")
+	var v: Vector4 = path.pts[3]
+	var c := Vector3(v.x, 0, v.y)
+	var nxt: Vector4 = path.pts[4]
+	var along := Vector3(nxt.x - v.x, 0, nxt.y - v.y).normalized()
+	var out := along.cross(Vector3.UP) * (1.0 if _rng.randf() < 0.5 else -1.0)
+	var y := floor_height(c.x, c.z) + 3.0
+	var spot := _wall_spot(c, out, y)
+	var at: Vector3 = spot.pos if not spot.is_empty() else c + out * 8.0
+	var centre := at - out * 3.0  # the chamber's back half sits in the wall
+	var yaw := atan2(-out.x, -out.z)
+	var pk := _chamber(Vector2(centre.x, centre.z), Vector3(14, 11, 14), yaw, 5.0, 4.0,
 			Color(0.45, 0.42, 0.42), Color(0.55, 0.5, 0.45), 6.0)
 	pk.name = "AirPocket"
 	pk.refill_rate = 6.0
@@ -342,22 +484,23 @@ func _build_air_pocket(z: float) -> void:
 	light.omni_range = 12.0
 	light.position = Vector3(0, ledge_y + 2.0, -4.0)
 	pk.add_child(light)
-	_add_pickup(pk.to_global(Vector3(-3, ledge_y + 0.5, -5)), "relic")
+	_add_pickup(pk.to_global(Vector3(-3, ledge_y + 0.5, -5)), "coin")
 	_add_pickup(pk.to_global(Vector3(3, ledge_y + 0.5, -5)), "oxygen")
-	# A glowing marker outside the entrance so the pocket can be found.
-	var mark := pk.to_global(Vector3(0, -0.5, 9.0))
-	BuildKit.mesh(self, BuildKit.low_poly_sphere(0.3, 6, 3), Vector3(mark.x, floor_height(mark.x, mark.z) + 1.2, mark.z),
-			BuildKit.mat(Color(0.3, 1.0, 0.85), 3.0))
+	var mark := pk.to_global(Vector3(0, 0, 10.0))
+	_glow_marker(_floor(mark) + Vector3(0, 1.2, 0), Color(0.3, 1.0, 0.85))
 
 
-func _build_wreck(z: float) -> void:
-	var w := canyon_half_width(z)
-	var x := canyon_center(z) + _rng.randf_range(-0.4, 0.4) * w
+func _build_wreck() -> void:
+	var b := layout.basin("wreck_basin")
+	var c: Vector2 = b.c
+	var off := Vector2(_rng.randf_range(-12, 12), _rng.randf_range(-8, 8))
+	var x := c.x + off.x
+	var z := c.y + off.y
 	var wreck := Node3D.new()
 	wreck.name = "HarborWreck"
-	var yaw := _rng.randf_range(-0.5, 0.5) + (PI if _rng.randf() < 0.5 else 0.0)
+	var yaw := _rng.randf_range(-0.6, 0.6) + (PI if _rng.randf() < 0.5 else 0.0)
 	wreck.position = Vector3(x, floor_height(x, z) - 1.2, z)
-	# Lies along the canyon, heeled over onto its side.
+	# Heeled over onto its side on the basin floor.
 	wreck.rotation = Vector3(0, PI * 0.5 + yaw, 0)
 	add_child(wreck)
 	var hulk := Node3D.new()
@@ -376,26 +519,24 @@ func _build_wreck(z: float) -> void:
 			var cs := CollisionShape3D.new()
 			cs.shape = (mi as MeshInstance3D).mesh.create_trimesh_shape()
 			body.add_child(cs)
-	# Cargo spilled around the hull: crates, barrels, cannons (GDD 4 side route).
+	# Cargo spilled around the hull: crates, barrels, cannons.
 	var debris := [["wooden_crate_01", 1.6], ["wooden_crate_01", 1.6], ["Barrel_01", 1.3], ["barrel_03", 1.3],
 			["barrel_03", 1.3], ["cannon_01", 1.0], ["cannon_01", 1.0], ["old_military_crate", 1.0], ["treasure_chest", 1.0]]
 	var spots: Array[Vector3] = []
 	for k in debris.size():
-		# Along the ship (local x) and off to either side (local z), never inside the hull.
 		var side := 1.0 if k % 2 == 0 else -1.0
-		var off := Vector3(_rng.randf_range(-9.0, 9.0), 0, side * _rng.randf_range(4.5, 9.0))
-		var q := wreck.position + off.rotated(Vector3.UP, wreck.rotation.y)
-		q.y = floor_height(q.x, q.z) - 0.05
+		var o := Vector3(_rng.randf_range(-9.0, 9.0), 0, side * _rng.randf_range(4.5, 9.0))
+		var q := _floor(wreck.position + o.rotated(Vector3.UP, wreck.rotation.y)) - Vector3(0, 0.05, 0)
 		var prop := Assets.model(debris[k][0], Color(0.62, 0.66, 0.6))
 		prop.position = q
 		prop.rotation = Vector3(_rng.randf_range(-0.25, 0.25), _rng.randf() * TAU, _rng.randf_range(-0.25, 0.25))
 		prop.scale = Vector3.ONE * float(debris[k][1])
 		add_child(prop)
 		spots.append(q)
-	# Better loot by the wreck (side route, GDD 4).
-	var loot := ["relic", "medkit", "battery", "pearl"]
+	var loot := ["relic", "medkit", "battery", "coin"]
 	for k in loot.size():
 		_add_pickup(spots[(k * 2 + 1) % spots.size()] + Vector3(0, 0.9, 0), loot[k])
+	_cell_candidates.append(spots[8] + Vector3(0, 1.4, 0))
 	for i in 2:
 		var school := FishSchool.new()
 		school.kind = ["yellow", "sardine"][i]
@@ -403,19 +544,302 @@ func _build_wreck(z: float) -> void:
 		school.seed_value = seed_value + i
 		school.position = wreck.position + Vector3(0, 6.0 + i * 3.0, 0)
 		school.radius = 5.0 + i * 3.0
-		add_child(school)
+		_decor.add_child(school)
 	var lurker := Wanderer.new()
 	lurker.kind = "grouper"
 	lurker.span = Vector3(5, 0.6, 3)
 	lurker.period = 45.0
 	lurker.phase = _rng.randf() * TAU
 	lurker.position = wreck.position + Vector3(0, 2.5, 0)
-	add_child(lurker)
+	_decor.add_child(lurker)
+
+
+## An old diving bell resting on its frame in the Wreck Basin. Air is
+## trapped inside it: swim in from below to breathe (slow refill).
+func _build_diving_bell() -> void:
+	var b := layout.basin("wreck_basin")
+	var c: Vector2 = b.c
+	var ang := _rng.randf() * TAU
+	var p := _floor(Vector3(c.x + cos(ang) * b.r * 0.55, 0, c.y + sin(ang) * b.r * 0.55))
+	var rim := p.y + 2.3
+	var root := Node3D.new()
+	root.name = "DivingBell"
+	root.position = Vector3(p.x, rim, p.z)
+	add_child(root)
+	var bronze := Assets.surface("metal_plate", 1.0, Color(0.5, 0.68, 0.56))
+	bronze.metallic = 0.7
+	var shell := CylinderMesh.new()
+	shell.top_radius = 1.45
+	shell.bottom_radius = 1.9
+	shell.height = 3.0
+	shell.radial_segments = 28
+	shell.cap_bottom = false
+	var mi := BuildKit.mesh(root, shell, Vector3(0, 1.5, 0), bronze)
+	var body := StaticBody3D.new()
+	root.add_child(body)
+	var cs := CollisionShape3D.new()
+	var tri := ConcavePolygonShape3D.new()
+	tri.backface_collision = true
+	tri.set_faces(shell.get_faces())
+	cs.shape = tri
+	cs.position = Vector3(0, 1.5, 0)
+	body.add_child(cs)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	# Riveted bands, lifting eye and portholes.
+	for by in [0.2, 1.5, 2.8]:
+		var band := TorusMesh.new()
+		var rr := lerpf(1.9, 1.45, by / 3.0)
+		band.inner_radius = rr - 0.02
+		band.outer_radius = rr + 0.06
+		band.rings = 28
+		BuildKit.mesh(root, band, Vector3(0, by, 0), bronze)
+	var eye := TorusMesh.new()
+	eye.inner_radius = 0.18
+	eye.outer_radius = 0.3
+	BuildKit.mesh(root, eye, Vector3(0, 3.25, 0), bronze, Vector3(PI / 2, 0, 0))
+	for k in 4:
+		var a := TAU * k / 4.0 + 0.4
+		var port := BuildKit.cylinder(0.22, 0.22, 0.1, 16)
+		var pos := Vector3(cos(a) * 1.62, 1.8, sin(a) * 1.62)
+		BuildKit.mesh(root, port, pos, BuildKit.smooth(Color(1.0, 0.85, 0.55), 2.5), Vector3(0, -a, PI / 2))
+	# Frame legs.
+	for k in 4:
+		var a2 := TAU * k / 4.0
+		var leg := BuildKit.cylinder(0.09, 0.09, 2.6, 8)
+		BuildKit.mesh(root, leg, Vector3(cos(a2) * 1.95, -1.1, sin(a2) * 1.95), bronze, Vector3(sin(a2) * 0.12, 0, -cos(a2) * 0.12))
+	var lamp := OmniLight3D.new()
+	lamp.light_color = Color(1.0, 0.8, 0.5)
+	lamp.light_energy = 1.2
+	lamp.omni_range = 7.0
+	lamp.position = Vector3(0, 2.4, 0)
+	root.add_child(lamp)
+	var pk := AirPocket.new()
+	pk.name = "BellAir"
+	pk.position = root.position
+	pk.half_size = Vector3(1.4, 0, 1.4)
+	pk.height = 3.0
+	pk.water_level = rim + 1.45
+	pk.refill_rate = 3.0
+	add_child(pk)
+	pockets.append(pk)
+	var wm := CylinderMesh.new()
+	wm.top_radius = 1.65
+	wm.bottom_radius = 1.65
+	wm.height = 0.01
+	wm.radial_segments = 24
+	BuildKit.mesh(root, wm, Vector3(0, 1.45, 0), _pool_mat())
+
+
+## Ruins of an older research station in a side basin off the wreck.
+func _build_ruins() -> void:
+	var b := layout.basin("ruins")
+	var c: Vector2 = b.c
+	var root := Node3D.new()
+	root.name = "StationRuins"
+	root.position = _floor(Vector3(c.x, 0, c.y))
+	root.rotation.y = _rng.randf() * TAU
+	add_child(root)
+	var concrete := Assets.surface("concrete_wall_008", 3.0, Color(0.62, 0.68, 0.66))
+	var rust := Assets.surface("rusty_metal_02", 2.0, Color(0.7, 0.7, 0.7))
+	var plate := Assets.surface("metal_plate", 2.0, Color(0.6, 0.66, 0.64))
+	var place_box := func(pos: Vector3, size: Vector3, rot: Vector3, m: Material) -> void:
+		var bx := BuildKit.box(root, pos, size, Color.WHITE, rot)
+		for n in bx.find_children("*", "MeshInstance3D", true, false):
+			(n as MeshInstance3D).material_override = m
+	# Broken foundation slab and walls of a collapsed module.
+	place_box.call(Vector3(0, -0.2, 0), Vector3(14, 1.0, 9), Vector3(0.03, 0, -0.02), concrete)
+	place_box.call(Vector3(-6.5, 2.0, 0), Vector3(0.8, 4.5, 9), Vector3(0, 0, 0.08), concrete)
+	place_box.call(Vector3(0, 1.6, -4.2), Vector3(9, 3.6, 0.8), Vector3(0.12, 0, 0), concrete)
+	place_box.call(Vector3(4.5, 1.0, 3.8), Vector3(4, 2.0, 0.6), Vector3(-0.5, 0.3, 0.1), concrete)
+	place_box.call(Vector3(2.0, 4.2, -1.0), Vector3(7, 0.4, 5), Vector3(0.35, 0.1, 0.25), plate)  # fallen roof
+	# Rusted frame and a toppled mast.
+	for fx in [-3.0, 0.5, 4.0]:
+		place_box.call(Vector3(fx, 2.8, 2.5), Vector3(0.3, 5.6, 0.3), Vector3(0, 0, _rng.randf_range(-0.2, 0.2)), rust)
+	place_box.call(Vector3(0.5, 5.5, 2.5), Vector3(7.8, 0.3, 0.3), Vector3(0, 0, 0.06), rust)
+	place_box.call(Vector3(8.5, 0.6, -2.5), Vector3(0.4, 0.4, 11), Vector3(0.05, 0.6, 1.2), rust)
+	var props := [["portable_generator", Vector3(-3, 0.3, -2.5), 1.0], ["metal_tool_chest", Vector3(-4.5, 0.3, 1.5), 1.0],
+			["old_military_crate", Vector3(2.5, 0.3, -2.8), 1.0], ["wooden_crate_01", Vector3(5.5, 0.3, 0.5), 1.4],
+			["barrel_03", Vector3(-1.0, 0.3, 3.0), 1.2], ["vintage_radio_transceiver", Vector3(-4.8, 1.5, -2.8), 1.0],
+			["small_lpg_tank", Vector3(3.8, 0.3, -1.5), 1.0], ["modular_industrial_pipes_01", Vector3(-6.0, 0.3, -3.5), 0.6]]
+	for pr in props:
+		var m := Assets.model(pr[0], Color(0.6, 0.66, 0.62))
+		m.position = pr[1]
+		m.rotation.y = _rng.randf() * TAU
+		m.rotation.z = _rng.randf_range(-0.15, 0.15)
+		m.scale = Vector3.ONE * float(pr[2])
+		root.add_child(m)
+	# A caged work light still flickers on the last battery.
+	var lamp := Assets.model("caged_hanging_light")
+	lamp.position = Vector3(-6.0, 3.2, 1.0)
+	root.add_child(lamp)
+	var fl := FlickerLight.new()
+	fl.light_color = Color(1.0, 0.82, 0.55)
+	fl.light_energy = 1.6
+	fl.omni_range = 9.0
+	fl.position = Vector3(-5.6, 3.0, 1.0)
+	root.add_child(fl)
+	_cell_candidates.append(root.to_global(Vector3(-2.0, 1.0, -2.0)))
+	_add_pickup(root.to_global(Vector3(3.0, 1.0, 1.0)), "battery")
+	_add_pickup(root.to_global(Vector3(-4.5, 1.2, 1.5)), "medkit")
+
+
+## A lush coral garden at the end of a side path off the terraces.
+func _build_coral_garden() -> void:
+	var b := layout.basin("coral_garden")
+	var c: Vector2 = b.c
+	var ctr := _floor(Vector3(c.x, 0, c.y))
+	# A giant table of brain corals around a sandy clearing with a chest.
+	var chest := Assets.model("treasure_chest", Color(0.75, 0.75, 0.7))
+	chest.position = ctr + Vector3(0, -0.1, 0)
+	chest.rotation.y = _rng.randf() * TAU
+	add_child(chest)
+	_add_pickup(ctr + Vector3(0, 0.9, 0), "relic")
+	_add_pickup(ctr + Vector3(2.0, 0.7, 1.0), "pearl")
+	_cell_candidates.append(_floor(ctr + Vector3(_rng.randf_range(-8, 8), 0, _rng.randf_range(-8, 8))) + Vector3(0, 0.9, 0))
+
+
+func _build_kelp_hollow() -> void:
+	var b := layout.basin("kelp_hollow")
+	var c: Vector2 = b.c
+	var ctr := _floor(Vector3(c.x, 0, c.y))
+	var anchor := Assets.model("old_military_crate", Color(0.55, 0.62, 0.55))
+	anchor.position = ctr + Vector3(1.5, 0, -1)
+	anchor.rotation.y = _rng.randf() * TAU
+	add_child(anchor)
+	_add_pickup(ctr + Vector3(-1.5, 0.8, 1.0), "pearl")
+	_cell_candidates.append(_floor(ctr + Vector3(_rng.randf_range(-6, 6), 0, _rng.randf_range(-6, 6))) + Vector3(0, 0.9, 0))
+
+
+## The sinkhole: glowing plants on the spiral ledge, a column of jellyfish
+## and a weak shaft of light from above.
+func _build_sinkhole() -> void:
+	var s := layout.sink
+	var sc: Vector2 = s.c
+	for i in 26:
+		var a := TAU * i / 26.0 + _rng.randf_range(-0.1, 0.1)
+		var r := lerpf(float(s.r_in), float(s.r_out), _rng.randf_range(0.2, 0.8))
+		var p := _floor(Vector3(sc.x + cos(a) * r, 0, sc.y + sin(a) * r))
+		_glow_plant(p)
+	for i in 12:
+		var j := Jellyfish.new()
+		j.phase = _rng.randf() * 100.0
+		j.drift = _rng.randf_range(1.0, 2.5)
+		j.hue = _rng.randf_range(0.5, 0.62)
+		j.position = Vector3(sc.x + _rng.randf_range(-6, 6), _rng.randf_range(-50.0, -34.0), sc.y + _rng.randf_range(-6, 6))
+		_decor.add_child(j)
+	_add_pickup(_floor(Vector3(sc.x + 3, 0, sc.y - 2)) + Vector3(0, 0.7, 0), "oxygen")
+	_add_pickup(_floor(Vector3(sc.x - 3, 0, sc.y + 2)) + Vector3(0, 0.7, 0), "flare")
+
+
+func _glow_plant(p: Vector3) -> void:
+	var c := Color(0.2, 0.9, 1.0) if _rng.randf() < 0.6 else Color(0.6, 0.4, 1.0)
+	var hgt := _rng.randf_range(0.4, 1.2)
+	BuildKit.mesh(_decor, BuildKit.cylinder(0.02, 0.04, hgt, 4), p + Vector3(0, hgt * 0.5, 0), BuildKit.mat(c.darkened(0.5)))
+	BuildKit.mesh(_decor, BuildKit.low_poly_sphere(0.12, 5, 3), p + Vector3(0, hgt, 0), BuildKit.mat(c, 3.0))
+
+
+## Cave lines with arrows that point out (towards the cenote), glow worms
+## on the ceilings, and a strong current in the short tunnel.
+func _build_tunnels() -> void:
+	var line_mat := BuildKit.smooth(Color(0.95, 0.92, 0.75))
+	var arrow_mat := BuildKit.smooth(Color(1.0, 0.85, 0.3), 2.5)
+	var worm_mat := BuildKit.mat(Color(0.35, 0.95, 1.0), 4.0)
+	for ti in caves.tubes.size():
+		var t := caves.tubes[ti]
+		var pts: PackedVector3Array = t.pts
+		var rs: PackedFloat32Array = t.r
+		var st := MeshLib.begin()
+		var line_pts: Array = []
+		var radii: Array = []
+		for i in range(0, pts.size(), 2):
+			var tan := (pts[mini(i + 1, pts.size() - 1)] - pts[maxi(i - 1, 0)]).normalized()
+			var side := tan.cross(Vector3.UP).normalized()
+			line_pts.append(pts[i] - Vector3.UP * rs[i] * 0.42 + side * rs[i] * 0.3)
+			radii.append(0.012)
+		MeshLib.tube_into(st, line_pts, radii, 4, Color.WHITE, Color.WHITE, false)
+		var mi := MeshInstance3D.new()
+		mi.mesh = MeshLib.finish(st, true)
+		mi.material_override = line_mat
+		_decor.add_child(mi)
+		for i in range(6, line_pts.size() - 2, 5):
+			var a: Vector3 = line_pts[i]
+			var dir: Vector3 = (line_pts[i + 1] - a).normalized()
+			var cone := BuildKit.cylinder(0.0, 0.07, 0.2, 6)
+			var arrow := BuildKit.mesh(_decor, cone, a, arrow_mat)
+			arrow.look_at(a + dir, Vector3.UP)
+			arrow.rotate_object_local(Vector3.RIGHT, -PI / 2)
+		for i in range(3, pts.size() - 3, 2):
+			if _rng.randf() < 0.55:
+				var tan2 := (pts[i + 1] - pts[i - 1]).normalized()
+				var side2 := tan2.cross(Vector3.UP).normalized()
+				var a2 := _rng.randf_range(0.35, PI - 0.35)
+				var d := side2 * cos(a2) * 1.05 + Vector3.UP * sin(a2) * 0.9
+				BuildKit.mesh(_decor, BuildKit.low_poly_sphere(_rng.randf_range(0.03, 0.07), 4, 2),
+						pts[i] + d * rs[i] * 0.66, worm_mat)
+	# Short tunnel: the water rushes back towards the sinkhole.
+	var short := caves.tubes[1]
+	var sp: PackedVector3Array = short.pts
+	var srs: PackedFloat32Array = short.r
+	for i in range(6, sp.size() - 6, 6):
+		var a3 := sp[i]
+		var b3 := sp[mini(i + 6, sp.size() - 1)]
+		var cur := WaterCurrent.new()
+		cur.streaks = 14
+		cur.size = Vector3(srs[i] * 2.6, srs[i] * 2.4, a3.distance_to(b3) + 0.6)
+		cur.force = (a3 - b3).normalized() * 8.5
+		cur.position = (a3 + b3) * 0.5
+		cur.name = "TunnelCurrent"
+		add_child(cur)
+		cur.look_at(b3, Vector3.UP)
+		currents.append(cur)
+	# A few supplies left along the long tunnel.
+	var lp: PackedVector3Array = caves.tubes[0].pts
+	var lrs: PackedFloat32Array = caves.tubes[0].r
+	for k in [0.2, 0.75]:
+		var i2 := int(lp.size() * k)
+		_add_pickup(lp[i2] - Vector3.UP * lrs[i2] * 0.3, "oxygen")
+
+
+## A dome of trapped air above the long tunnel, with a dry rock shelf.
+func _build_air_bell() -> void:
+	var c: Vector3 = layout.bell.c
+	var r: Vector3 = layout.bell.r
+	var pk := AirPocket.new()
+	pk.name = "AirBell"
+	pk.position = c - Vector3(0, 5.0, 0)
+	pk.half_size = Vector3(r.x * 0.72, 0, r.z * 0.72)
+	pk.height = r.y + 5.0
+	pk.water_level = c.y + 1.2
+	pk.refill_rate = 5.0
+	add_child(pk)
+	pockets.append(pk)
+	var shelf_dir := Vector3(1, 0, 0).rotated(Vector3.UP, _rng.randf() * TAU)
+	var top := pk.water_level + 0.25
+	var shelf := BuildKit.box(self, Vector3(c.x, top - 1.6, c.z) + shelf_dir * 4.3, Vector3(3.6, 3.2, 3.6),
+			Color(0.5, 0.48, 0.45), Vector3(0, atan2(shelf_dir.x, shelf_dir.z), 0))
+	for n in shelf.find_children("*", "MeshInstance3D", true, false):
+		(n as MeshInstance3D).material_override = Assets.surface("rock_face_03", 3.0, Color(0.75, 0.72, 0.68))
+	var wm := PlaneMesh.new()
+	wm.size = Vector2(r.x * 1.8, r.z * 1.8)
+	BuildKit.mesh(self, wm, Vector3(c.x, pk.water_level, c.z), _pool_mat())
+	var glow := OmniLight3D.new()
+	glow.light_color = Color(0.4, 1.0, 0.85)
+	glow.light_energy = 1.2
+	glow.omni_range = 10.0
+	glow.position = Vector3(c.x, top + 1.5, c.z) + shelf_dir * 3.5
+	add_child(glow)
+	for i in 6:
+		var lp := Vector3(c.x, top, c.z) + shelf_dir * 4.3 + Vector3(_rng.randf_range(-1.4, 1.4), 0, _rng.randf_range(-1.4, 1.4))
+		BuildKit.mesh(self, BuildKit.low_poly_sphere(0.14, 5, 3), lp + Vector3(0, 0.12, 0), BuildKit.mat(Color(0.3, 1.0, 0.85), 2.5))
+	_add_pickup(Vector3(c.x, top + 0.5, c.z) + shelf_dir * 3.6 + shelf_dir.cross(Vector3.UP) * 0.8, "warmth")
+	_cell_candidates.append(Vector3(c.x, top + 0.5, c.z) + shelf_dir * 4.6 - shelf_dir.cross(Vector3.UP) * 0.8)
 
 
 func _build_safe_room() -> void:
-	var z := -372.0
-	var x := canyon_center(z)
+	var b := layout.basin("cenote")
+	var c: Vector2 = b.c
+	var x := c.x
+	var z: float = c.y - b.r + 10.0
 	var size := Vector3(20, 8, 16)
 	var pk := _chamber(Vector2(x, z), size, 0.0, 3.0, 5.0,
 			Color(0.32, 0.38, 0.45), Color(0.5, 0.48, 0.42), 11.0)
@@ -446,71 +870,79 @@ func _build_safe_room() -> void:
 	BuildKit.box(pk, Vector3(2.5, fy + 0.25, -2.0), Vector3(3.0, 0.5, 0.8), Color(0.6, 0.42, 0.28))
 	BuildKit.box(pk, Vector3(-4.0, fy + 1.0, -7.4), Vector3(3.0, 2.0, 0.6), Color(0.45, 0.35, 0.3))
 	Station.dress_safe_room(pk, size, fy, -size.z * 0.5 + 11.0)
-	# Checkpoint pedestal (GDD 3: checkpoint item, not yet implemented).
-	BuildKit.box(pk, Vector3(3.5, fy + 0.5, -5.5), Vector3(0.8, 1.0, 0.8), Color(0.4, 0.4, 0.5))
-	BuildKit.mesh(pk, BuildKit.low_poly_sphere(0.25, 6, 3), Vector3(3.5, fy + 1.3, -5.5), BuildKit.mat(Color(0.6, 0.4, 1.0), 2.0))
-	var cp := Label3D.new()
-	cp.name = "CheckpointLabel"
-	cp.position = Vector3(3.5, fy + 1.9, -5.5)
-	cp.font_size = 40
-	cp.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	cp.set_meta("loc_key", "sign_checkpoint")
-	pk.add_child(cp)
 	var sign := Label3D.new()
 	sign.name = "SafeRoomSign"
 	sign.position = Vector3(0, size.y - 1.6, -size.z * 0.5 + 0.05)
 	sign.font_size = 120
 	sign.modulate = Color(1.0, 0.85, 0.4)
 	sign.set_meta("loc_key", "sign_safe_room")
+	sign.add_to_group("loc_sign")
 	pk.add_child(sign)
-	_refresh_signs()
-	Loc.language_changed.connect(_refresh_signs)
-	# Exit hatch to the next zone.
+	# Exit hatch to the next zone; it needs power (CELLS_NEEDED power cells).
 	var hatch := ExitHatch.new()
 	hatch.position = Vector3(0, fy + 1.3, -size.z * 0.5 + 0.12)
 	pk.add_child(hatch)
 	hatch.used.connect(func(d: Node) -> void: exit_reached.emit(d))
+	var power := Label3D.new()
+	power.name = "HatchPower"
+	power.position = Vector3(0, fy + 2.75, -size.z * 0.5 + 0.1)
+	power.font_size = 44
+	power.modulate = Color(0.5, 0.95, 1.0)
+	power.set_meta("loc_key", "sign_hatch_power")
+	power.add_to_group("loc_sign")
+	pk.add_child(power)
 	# Glowing beacons lead to the underwater entrance.
 	for i in 3:
 		var bp := pk.to_global(Vector3((i - 1) * 2.0, 0.0, size.z * 0.5 + 4.0 + i * 3.0))
-		BuildKit.mesh(self, BuildKit.low_poly_sphere(0.35), Vector3(bp.x, floor_height(bp.x, bp.z) + 1.0, bp.z),
-				BuildKit.mat(Color(1.0, 0.75, 0.3), 3.0))
+		_glow_marker(_floor(bp) + Vector3(0, 1.0, 0), Color(1.0, 0.75, 0.3))
+	# A niche in the cenote wall: one more hiding place.
+	var a := _rng.randf_range(0.3, 1.2) * (1.0 if _rng.randf() < 0.5 else -1.0)
+	var dir := Vector3(sin(a), 0, cos(a))
+	var spot := _wall_spot(Vector3(c.x, 0, c.y), dir, -b.depth + 3.0)
+	if not spot.is_empty():
+		_cell_candidates.append(spot.pos + spot.out * 1.2)
+	# Deep-water glow.
+	for i in 40:
+		var q := _random_floor_point(0.9, 1.0, 0.95, ["cenote"])
+		_glow_plant(q)
 
 
 func _refresh_signs() -> void:
-	if safe_room == null:
-		return
-	for n in safe_room.get_children():
-		if n is Label3D and n.has_meta("loc_key"):
-			n.text = Loc.t(n.get_meta("loc_key"))
+	for n in get_tree().get_nodes_in_group("loc_sign") if is_inside_tree() else []:
+		if not is_ancestor_of(n):
+			continue
+		var key: String = n.get_meta("loc_key")
+		if key == "sign_hatch_power":
+			var dive := get_tree().get_first_node_in_group("dive")
+			var have: int = dive.cells_in if dive else 0
+			n.text = Loc.t("sign_hatch_ready") if have >= CELLS_NEEDED else Loc.t(key, [have, CELLS_NEEDED])
+		else:
+			n.text = Loc.t(key)
 
 
 func _build_currents() -> void:
-	for t in [0.42, 0.78]:
-		var z: float = -CANYON_LEN * t
+	# Cross-currents sweeping over the reef terraces and the kelp gorge.
+	for id in ["terraces", "kelp"]:
+		var path := layout.path(id)
+		var i := 2 + _rng.randi() % 2
+		var v: Vector4 = path.pts[i]
+		var nxt: Vector4 = path.pts[i + 1]
+		var along := Vector3(nxt.x - v.x, 0, nxt.y - v.y).normalized()
 		var cur := WaterCurrent.new()
-		var w := canyon_half_width(z)
-		cur.size = Vector3(w * 2.0 + 10.0, 10.0, 22.0)
+		cur.size = Vector3(v.w * 2.0 + 14.0, 9.0, 20.0)
 		var dirx := 1.0 if _rng.randf() < 0.5 else -1.0
-		cur.force = Vector3(dirx * 5.0, 0.0, 0.0)
-		cur.position = Vector3(canyon_center(z), base_depth(z) + 5.0, z)
+		cur.force = along.cross(Vector3.UP) * dirx * 5.0
+		cur.position = Vector3(v.x, -v.z + 5.0, v.y)
 		cur.name = "Current"
 		add_child(cur)
+		cur.look_at(cur.position + along, Vector3.UP)
 		currents.append(cur)
 
 
 # ---------------------------------------------------------------- scattering
 
-func _random_floor_point(t_min: float, t_max: float, spread: float = 0.85) -> Vector3:
-	var z := -CANYON_LEN * _rng.randf_range(t_min, t_max)
-	var x := canyon_center(z) + _rng.randf_range(-spread, spread) * canyon_half_width(z)
-	return Vector3(x, floor_height(x, z), z)
-
-
 func _scatter_decor() -> void:
-	var decor := Node3D.new()
-	decor.name = "Decor"
-	add_child(decor)
+	var decor := _decor
 	var reef := SeaLife.reef_mat(0.45)
 	var coral_colors := [Color(1.0, 0.42, 0.52), Color(1.0, 0.58, 0.2), Color(0.68, 0.4, 1.0),
 			Color(1.0, 0.85, 0.3), Color(0.3, 0.82, 0.72), Color(0.95, 0.3, 0.3)]
@@ -521,27 +953,20 @@ func _scatter_decor() -> void:
 		mi.position = p
 		mi.rotation = Vector3(_rng.randf_range(-tilt, tilt), _rng.randf() * TAU, _rng.randf_range(-tilt, tilt))
 		mi.scale = Vector3.ONE * scl
+		mi.visibility_range_end = 90.0
 		decor.add_child(mi)
 		return mi
-	# Coral gardens in the sunlit part: clusters of mixed growth.
-	for g in 34:
-		var c0 := _random_floor_point(-0.04, 0.52, 0.9)
-		if c0.y < -34.0 or c0.y > -1.2:
-			continue
-		for i in _rng.randi_range(4, 9):
+	var coral_cluster := func(c0: Vector3, n: int, radius: float) -> void:
+		for i in n:
 			var a := _rng.randf() * TAU
-			var r := _rng.randf_range(0.0, 3.5)
-			var x := c0.x + cos(a) * r
-			var z := c0.z + sin(a) * r
-			var p := Vector3(x, floor_height(x, z) - 0.05, z)
+			var r := _rng.randf_range(0.0, radius)
+			var p := _floor(c0 + Vector3(cos(a) * r, 0, sin(a) * r)) - Vector3(0, 0.05, 0)
 			var col: Color = coral_colors[_rng.randi() % coral_colors.size()]
 			match _rng.randi() % 7:
-				0, 1:
+				0, 1, 3:
 					place.call(SeaLife.staghorn_mesh(_rng.randi() % 5, col), reef, p, _rng.randf_range(0.8, 1.6))
 				2:
 					place.call(SeaLife.brain_coral_mesh(_rng.randi() % 3, col.lerp(Color(0.8, 0.7, 0.4), 0.4)), reef, p, _rng.randf_range(0.4, 0.9))
-				3:
-					place.call(SeaLife.staghorn_mesh(_rng.randi() % 5, col), reef, p, _rng.randf_range(0.8, 1.4))
 				4:
 					var fan: MeshInstance3D = place.call(SeaLife.sea_fan_mesh(_rng.randi() % 4, col.darkened(0.1)),
 							SeaLife.creature_mat(2, {"amp": 0.04, "speed": 1.2, "height": 1.2, "sheen": 0.1}), p, _rng.randf_range(0.9, 1.6), 0.05)
@@ -552,9 +977,19 @@ func _scatter_decor() -> void:
 					var an: MeshInstance3D = place.call(SeaLife.anemone_mesh(_rng.randi() % 3),
 							SeaLife.creature_mat(2, {"amp": 0.18, "speed": 1.6, "height": 0.45, "sheen": 0.3, "glow": 0.25}), p, _rng.randf_range(0.8, 1.4), 0.05)
 					an.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# Coral gardens in the sunlit part, densest on the terraces and in the garden.
+	for g in 70:
+		var c0 := _random_floor_point(0.0, 0.47, 0.9)
+		if c0.y < -34.0 or c0.y > -1.2:
+			continue
+		coral_cluster.call(c0, _rng.randi_range(4, 9), 3.5)
+	var garden: Vector2 = layout.basin("coral_garden").c
+	for g in 14:
+		var gp := _floor(Vector3(garden.x + _rng.randf_range(-12, 12), 0, garden.y + _rng.randf_range(-12, 12)))
+		coral_cluster.call(gp, _rng.randi_range(6, 10), 3.0)
 	# Seagrass meadows (multimesh, swaying).
-	for m in 10:
-		var c0 := _random_floor_point(-0.03, 0.4, 0.75)
+	for m in 16:
+		var c0 := _random_floor_point(0.0, 0.4, 0.75)
 		if c0.y > -1.0:
 			continue
 		var mmi := MultiMeshInstance3D.new()
@@ -567,72 +1002,52 @@ func _scatter_decor() -> void:
 			var r := sqrt(_rng.randf()) * 5.0
 			var x := c0.x + cos(a) * r
 			var z := c0.z + sin(a) * r
-			var b := Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3.ONE * _rng.randf_range(0.6, 1.4))
-			mm.set_instance_transform(i, Transform3D(b, Vector3(x, floor_height(x, z) - 0.05, z)))
+			var bs := Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3.ONE * _rng.randf_range(0.6, 1.4))
+			mm.set_instance_transform(i, Transform3D(bs, Vector3(x, floor_height(x, z) - 0.05, z)))
 		mmi.multimesh = mm
 		mmi.material_override = SeaLife.creature_mat(2, {"amp": 0.25, "speed": 1.4, "height": 0.7, "sheen": 0.15})
 		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mmi.visibility_range_end = 80.0
 		decor.add_child(mmi)
-	# Kelp forests.
+	# Kelp forests: thick in the kelp gorge and the hollow, a few elsewhere.
 	var kelp_mat := SeaLife.creature_mat(2, {"amp": 0.05, "speed": 0.7, "height": 9.0, "sheen": 0.2})
-	for f in 7:
-		var c0 := _random_floor_point(0.05, 0.55, 0.8)
-		if c0.y < -30.0:
+	for f in 30:
+		var ids := ["kelp", "hollow_path", "kelp_hollow"] if f < 22 else []
+		var c0 := _random_floor_point(0.0, 0.47, 0.7, ids)
+		if c0.y < -32.0:
 			continue
 		for i in _rng.randi_range(8, 16):
 			var x := c0.x + _rng.randf_range(-5, 5)
 			var z := c0.z + _rng.randf_range(-5, 5)
-			var h := minf(_rng.randf_range(5.0, 11.0), -floor_height(x, z) - 1.0)
+			var fh := floor_height(x, z)
+			var h := minf(_rng.randf_range(5.0, 13.0), -fh - 1.0)
 			if h < 2.5:
 				continue
-			var k: MeshInstance3D = place.call(SeaLife.kelp_mesh(_rng.randi() % 4, snappedf(h, 1.0)), kelp_mat, Vector3(x, floor_height(x, z) - 0.1, z), 1.0, 0.05)
+			var k: MeshInstance3D = place.call(SeaLife.kelp_mesh(_rng.randi() % 4, snappedf(h, 1.0)), kelp_mat, Vector3(x, fh - 0.1, z), 1.0, 0.05)
 			k.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	# Scanned rocks and boulders (CC0), sunk into the floor, with collision.
-	var rock_meshes: Array = []
-	for set_name in ["rock_moss_set_01", "rock_moss_set_02", "boulder_01", "namaqualand_boulder_02"]:
-		rock_meshes.append_array(Assets.meshes(set_name))
-	for i in 150:
-		var p := _random_floor_point(-0.05, 1.0, 1.0)
-		var info: Dictionary = rock_meshes[_rng.randi() % rock_meshes.size()]
-		var aabb: AABB = info.aabb
-		var target := _rng.randf_range(0.8, 3.2) * (1.6 if _rng.randf() < 0.15 else 1.0)
-		var sc := target / maxf(aabb.size.x, aabb.size.z)
-		var rock := StaticBody3D.new()
-		rock.position = p
-		rock.rotation = Vector3(_rng.randf_range(-0.15, 0.15), _rng.randf() * TAU, _rng.randf_range(-0.15, 0.15))
-		decor.add_child(rock)
-		var mi := MeshInstance3D.new()
-		mi.mesh = info.mesh
-		mi.scale = Vector3.ONE * sc
-		mi.visibility_range_end = 120.0 if target > 2.0 else 70.0
-		if target < 1.5:
-			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		# Bottom centre of the mesh at the pivot, sunk a quarter into the sand.
-		var c := aabb.get_center()
-		mi.position = -Vector3(c.x, aabb.position.y + aabb.size.y * 0.25, c.z) * sc
-		rock.add_child(mi)
-		var cs := CollisionShape3D.new()
-		var sh := BoxShape3D.new()
-		sh.size = aabb.size * sc * Vector3(0.8, 0.75, 0.8)
-		cs.shape = sh
-		cs.position = Vector3(0, aabb.size.y * sc * 0.25, 0)
-		rock.add_child(cs)
-		# Starfish and anemones like rocks.
+			k.visibility_range_end = 110.0
+	# Scanned rocks and boulders (CC0) with collision.
+	var rock_meshes := _rock_meshes()
+	for i in 280:
+		var p := _random_floor_point(0.0, 1.0, 0.95)
+		var target := _rng.randf_range(0.8, 3.2) * (1.7 if _rng.randf() < 0.15 else 1.0)
+		var rock := _rock(rock_meshes, p, target, true)
 		if _rng.randf() < 0.3 and p.y > -40.0:
-			var top := p + Vector3(_rng.randf_range(-0.2, 0.2) * target, aabb.size.y * sc * 0.7, _rng.randf_range(-0.2, 0.2) * target)
+			var top := p + Vector3(0, target * 0.45, 0)
 			place.call(SeaLife.starfish_mesh(_rng.randi() % 4), SeaLife.reef_mat(0.3), top, _rng.randf_range(0.8, 1.3), 0.3)
+		rock.name = "Rock%d" % i
 	# Pebbles: low-poly stones with the scanned rock texture (multimesh).
 	var pebble_mat := SeaLife.textured_mat("rock_face_03", "", 0.25, 0.85)
 	for v in 4:
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.mesh = MeshLib.rock(v, Color(0.42, 0.4, 0.37), Color(0.36, 0.4, 0.33))
-		mm.instance_count = 220
-		for i in 220:
-			var q := _random_floor_point(-0.04, 0.95, 0.95)
-			var b := Basis.from_euler(Vector3(_rng.randf_range(-0.4, 0.4), _rng.randf() * TAU, _rng.randf_range(-0.4, 0.4)))
-			b = b.scaled(Vector3(1.0, _rng.randf_range(0.5, 0.9), 1.0) * _rng.randf_range(0.025, 0.09))
-			mm.set_instance_transform(i, Transform3D(b, q))
+		mm.instance_count = 400
+		for i in 400:
+			var q := _random_floor_point(0.0, 1.0, 0.95)
+			var bs := Basis.from_euler(Vector3(_rng.randf_range(-0.4, 0.4), _rng.randf() * TAU, _rng.randf_range(-0.4, 0.4)))
+			bs = bs.scaled(Vector3(1.0, _rng.randf_range(0.5, 0.9), 1.0) * _rng.randf_range(0.025, 0.09))
+			mm.set_instance_transform(i, Transform3D(bs, q))
 		var mmi := MultiMeshInstance3D.new()
 		mmi.multimesh = mm
 		mmi.material_override = pebble_mat
@@ -640,8 +1055,8 @@ func _scatter_decor() -> void:
 		decor.add_child(mmi)
 	# Conch shells (scanned, auto-LOD, only drawn up close).
 	var shell_mesh: Mesh = Assets.meshes("lambis_shell")[0].mesh
-	for i in 45:
-		var q := _random_floor_point(-0.04, 0.7, 0.9)
+	for i in 80:
+		var q := _random_floor_point(0.0, 0.6, 0.9)
 		var sh_mi := MeshInstance3D.new()
 		sh_mi.mesh = shell_mesh
 		sh_mi.position = q
@@ -650,30 +1065,24 @@ func _scatter_decor() -> void:
 		sh_mi.visibility_range_end = 30.0
 		sh_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		decor.add_child(sh_mi)
-	# Starfish on the sand.
-	for i in 40:
-		var p := _random_floor_point(0.0, 0.7, 0.9)
+	for i in 70:
+		var p := _random_floor_point(0.0, 0.6, 0.9)
 		place.call(SeaLife.starfish_mesh(_rng.randi() % 4), SeaLife.reef_mat(0.3), p + Vector3(0, -0.01, 0), _rng.randf_range(0.8, 1.4), 0.05)
-	# Crabs scuttling on the sand.
-	for i in 18:
-		var p := _random_floor_point(0.0, 0.6, 0.8)
+	for i in 30:
+		var p := _random_floor_point(0.0, 0.5, 0.8)
 		var crab := Crab.new()
 		crab.variant = _rng.randi() % 3
 		crab.zone = self
 		crab.position = p
 		crab.rotation.y = _rng.randf() * TAU
 		decor.add_child(crab)
-	# Bioluminescent plants deeper down (a hint of what is coming).
-	for i in 110:
-		var p := _random_floor_point(0.55, 1.0, 0.95)
-		var c := Color(0.2, 0.9, 1.0) if _rng.randf() < 0.6 else Color(0.6, 0.4, 1.0)
-		var hgt := _rng.randf_range(0.4, 1.2)
-		BuildKit.mesh(decor, BuildKit.cylinder(0.02, 0.04, hgt, 4), p + Vector3(0, hgt * 0.5, 0), BuildKit.mat(c.darkened(0.5)))
-		BuildKit.mesh(decor, BuildKit.low_poly_sphere(0.12, 5, 3), p + Vector3(0, hgt, 0), BuildKit.mat(c, 3.0))
+	# Bioluminescent plants deeper down.
+	for i in 90:
+		_glow_plant(_random_floor_point(0.42, 0.6, 0.95))
 	# Fish schools of different species.
-	var kinds := ["reef", "tang", "yellow", "sardine", "angel", "sardine", "reef", "tang"]
+	var kinds := ["reef", "tang", "yellow", "sardine", "angel", "sardine", "reef", "tang", "angel", "yellow", "reef", "sardine"]
 	for i in kinds.size():
-		var p := _random_floor_point(0.0, 0.62, 0.6)
+		var p := _random_floor_point(0.0, 0.5, 0.6)
 		var school := FishSchool.new()
 		school.kind = kinds[i]
 		school.count = 70 if kinds[i] == "sardine" else _rng.randi_range(10, 24)
@@ -683,18 +1092,19 @@ func _scatter_decor() -> void:
 		school.speed = _rng.randf_range(0.25, 0.5)
 		decor.add_child(school)
 	# Big animals gliding through.
-	var big := [["parrot", 0.15, Vector3(8, 1, 6), 70.0], ["parrot", 0.35, Vector3(6, 1, 8), 60.0],
-			["turtle", 0.1, Vector3(14, 3, 10), 120.0], ["turtle", 0.4, Vector3(12, 2, 14), 140.0],
-			["manta", 0.5, Vector3(16, 3, 18), 110.0], ["grouper", 0.75, Vector3(6, 1, 5), 80.0]]
-	for b in big:
-		var p := _random_floor_point(b[1], b[1] + 0.05, 0.3)
+	var big := [["parrot", 0.1, Vector3(8, 1, 6), 70.0], ["parrot", 0.3, Vector3(6, 1, 8), 60.0],
+			["turtle", 0.08, Vector3(14, 3, 10), 120.0], ["turtle", 0.33, Vector3(12, 2, 14), 140.0],
+			["manta", 0.42, Vector3(16, 3, 18), 110.0], ["grouper", 0.47, Vector3(6, 1, 5), 80.0],
+			["grouper", 0.92, Vector3(8, 2, 8), 90.0]]
+	for bg in big:
+		var p := _random_floor_point(bg[1] - 0.04, bg[1] + 0.04, 0.3)
 		var wd := Wanderer.new()
-		wd.kind = b[0]
-		wd.span = b[2]
-		wd.period = b[3]
+		wd.kind = bg[0]
+		wd.span = bg[2]
+		wd.period = bg[3]
 		wd.phase = _rng.randf() * TAU
-		wd.position = p + Vector3(0, 4.0 if b[0] != "manta" else 9.0, 0)
-		if b[0] == "manta":
+		wd.position = p + Vector3(0, 4.0 if bg[0] != "manta" else 9.0, 0)
+		if bg[0] == "manta":
 			wd.position.y = minf(wd.position.y, -6.0)
 		decor.add_child(wd)
 
@@ -703,19 +1113,36 @@ func _scatter_hazards() -> void:
 	var hz := Node3D.new()
 	hz.name = "Hazards"
 	add_child(hz)
-	for i in 22:
-		var p := _random_floor_point(0.08, 0.9, 0.8)
+	for i in 40:
+		var p := _random_floor_point(0.05, 1.0, 0.8)
 		var j := Jellyfish.new()
 		j.phase = _rng.randf() * 100.0
 		j.drift = _rng.randf_range(1.0, 3.0)
 		j.hue = _rng.randf_range(0.8, 0.95)
 		j.position = p + Vector3(0, _rng.randf_range(3.0, 9.0), 0)
+		j.position.y = minf(j.position.y, -1.5)
 		hz.add_child(j)
-	for i in 30:
-		var p := _random_floor_point(0.05, 0.95, 0.9)
+	for i in 55:
+		var ids := ["kelp_hollow", "hollow_path"] if i < 12 else []
+		var p := _random_floor_point(0.05, 1.0, 0.9, ids)
 		var u := Urchin.new()
 		u.position = p + Vector3(0, 0.15, 0)
 		hz.add_child(u)
+	# Moray eels hide in holes in the gorge and basin walls.
+	var placed := 0
+	for attempt in 120:
+		if placed >= 16:
+			break
+		var p := _random_floor_point(0.1, 1.0, 0.2)
+		var a := _rng.randf() * TAU
+		var spot := _wall_spot(p, Vector3(cos(a), 0, sin(a)), p.y + _rng.randf_range(1.0, 2.5))
+		if spot.is_empty():
+			continue
+		var eel := Moray.new()
+		eel.position = spot.pos
+		hz.add_child(eel)
+		eel.look_at(spot.pos + spot.out, Vector3.UP)
+		placed += 1
 
 
 func _add_pickup(pos: Vector3, kind: String) -> Pickup:
@@ -728,13 +1155,30 @@ func _add_pickup(pos: Vector3, kind: String) -> Pickup:
 	return pu
 
 
+## Three of the candidate spots (wreck, ruins, garden, hollow, air bell,
+## cenote niche) hide a power cell; the rest get a treasure instead.
+func _place_power_cells() -> void:
+	var spots := _cell_candidates.duplicate()
+	for i in range(spots.size() - 1, 0, -1):
+		var j := _rng.randi() % (i + 1)
+		var tmp: Vector3 = spots[i]
+		spots[i] = spots[j]
+		spots[j] = tmp
+	for i in spots.size():
+		if i < CELLS_NEEDED:
+			_add_pickup(spots[i], "cell")
+			cell_spots.append(spots[i])
+		else:
+			_add_pickup(spots[i], "relic" if i % 2 == 0 else "coin")
+
+
 func _scatter_loot() -> void:
-	var table := [["oxygen", 30], ["battery", 18], ["warmth", 16], ["medkit", 8], ["pearl", 28]]
+	var table := [["oxygen", 34], ["battery", 14], ["warmth", 14], ["medkit", 9], ["pearl", 20], ["coin", 8], ["flare", 10]]
 	var total := 0
 	for e in table:
 		total += e[1]
-	for i in 34:
-		var p := _random_floor_point(0.03, 0.97, 0.8)
+	for i in 62:
+		var p := _random_floor_point(0.02, 1.0, 0.8)
 		var roll := _rng.randi() % total
 		var kind := "oxygen"
 		for e in table:
@@ -745,12 +1189,69 @@ func _scatter_loot() -> void:
 		_add_pickup(p + Vector3(0, 0.5, 0), kind)
 
 
+## Beacons left by earlier expeditions along both gorges and down to the
+## sinkhole, and around its spiral ledge.
 func _build_guide_lights() -> void:
-	# A line of small beacons left by earlier expeditions, marking the main route.
-	var z := -20.0
-	while z > -360.0:
-		var x := canyon_center(z)
-		var y := floor_height(x, z)
-		BuildKit.mesh(self, BuildKit.cylinder(0.04, 0.06, 1.6, 5), Vector3(x, y + 0.8, z), BuildKit.mat(Color(0.3, 0.3, 0.3)))
-		BuildKit.mesh(self, BuildKit.low_poly_sphere(0.16, 6, 3), Vector3(x, y + 1.7, z), BuildKit.mat(Color(1.0, 0.95, 0.4), 4.0))
-		z -= 30.0
+	var post_mat := BuildKit.mat(Color(0.3, 0.3, 0.3))
+	var lamp_mat := BuildKit.mat(Color(1.0, 0.95, 0.4), 4.0)
+	var beacon := func(p: Vector3) -> void:
+		BuildKit.mesh(self, BuildKit.cylinder(0.04, 0.06, 1.6, 5), p + Vector3(0, 0.8, 0), post_mat)
+		BuildKit.mesh(self, BuildKit.low_poly_sphere(0.16, 6, 3), p + Vector3(0, 1.7, 0), lamp_mat)
+	for s in layout.samples:
+		if s.id in ["kelp", "terraces", "to_sink"] and _rng.randf() < 0.12:
+			beacon.call(_floor(Vector3(s.p.x, 0, s.p.y)))
+	var sk := layout.sink
+	for i in 10:
+		var a := TAU * i / 10.0
+		var r := (float(sk.r_in) + float(sk.r_out)) * 0.5
+		beacon.call(_floor(Vector3(sk.c.x + cos(a) * r, 0, sk.c.y + sin(a) * r)))
+
+
+## Wooden signposts at the junctions (localised, see _refresh_signs).
+func _build_signs() -> void:
+	var lag: Vector2 = layout.basin("lagoon").c
+	for id in ["kelp", "terraces"]:
+		var v: Vector4 = layout.path(id).pts[0]
+		_sign(Vector3(v.x, 0, v.y), Vector3(lag.x, 0, lag.y), "sign_" + id)
+	var hp: Vector4 = layout.path("hollow_path").pts[0]
+	_sign(Vector3(hp.x, 0, hp.y) + Vector3(0, 0, 3), Vector3(hp.x, 0, hp.y + 20), "sign_hollow")
+	var gp: Vector4 = layout.path("garden_path").pts[0]
+	_sign(Vector3(gp.x, 0, gp.y) + Vector3(0, 0, 3), Vector3(gp.x, 0, gp.y + 20), "sign_garden")
+	var wb: Vector2 = layout.basin("wreck_basin").c
+	var rp: Vector4 = layout.path("ruins_path").pts[0]
+	_sign(Vector3(rp.x, 0, rp.y), Vector3(wb.x, 0, wb.y), "sign_ruins")
+	var tp: Vector4 = layout.path("to_sink").pts[0]
+	_sign(Vector3(tp.x, 0, tp.y) + Vector3(4, 0, 0), Vector3(wb.x, 0, wb.y), "sign_sinkhole")
+	var sc: Vector2 = layout.sink.c
+	for t in layout.tunnels:
+		var m: Vector3 = t.pts[0]
+		var towards := Vector3(sc.x, 0, sc.y)
+		var at := Vector3(m.x, 0, m.z).lerp(towards, 0.35)
+		_sign(at, towards, "sign_" + t.id)
+
+
+func _sign(at: Vector3, face: Vector3, key: String) -> void:
+	var p := _floor(at)
+	var root := Node3D.new()
+	root.position = p
+	add_child(root)
+	var to := face - p
+	root.rotation.y = atan2(to.x, to.z)
+	var wood := Assets.surface("wood_floor_deck", 1.0, Color(0.8, 0.75, 0.65))
+	var post := BoxMesh.new()
+	post.size = Vector3(0.14, 2.4, 0.14)
+	BuildKit.mesh(root, post, Vector3(0, 1.2, 0), wood)
+	var board := BoxMesh.new()
+	board.size = Vector3(1.9, 0.55, 0.06)
+	BuildKit.mesh(root, board, Vector3(0, 2.1, 0.08), wood, Vector3(0, 0, _rng.randf_range(-0.06, 0.06)))
+	var label := Label3D.new()
+	label.position = Vector3(0, 2.1, 0.12)
+	label.font_size = 40
+	label.pixel_size = 0.004
+	label.outline_size = 6
+	label.modulate = Color(1.0, 0.95, 0.85)
+	label.width = 440.0
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.set_meta("loc_key", key)
+	label.add_to_group("loc_sign")
+	root.add_child(label)

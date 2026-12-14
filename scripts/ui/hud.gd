@@ -181,6 +181,12 @@ func _process(delta: float) -> void:
 	if atmosphere and atmosphere.use_day_cycle:
 		lines.append(Loc.t("hud_time", [atmosphere.clock_text()]))
 	lines.append(Loc.t("hud_money", [diver.money]))
+	if dive.cells_in >= Zone.CELLS_NEEDED:
+		lines.append(Loc.t("hud_cells_done"))
+	else:
+		var carried := diver.item_count("cell")
+		lines.append(Loc.t("hud_cells", [dive.cells_in, Zone.CELLS_NEEDED])
+				+ (Loc.t("hud_cells_carried", [carried]) if carried > 0 else ""))
 	lines.append(Loc.t("hud_seed", [GameState.dive_seed]) + "  ·  " + Loc.t("diff_" + GameState.difficulty()))
 	_info.text = "\n".join(lines)
 

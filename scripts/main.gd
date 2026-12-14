@@ -43,7 +43,7 @@ func _clear_dive() -> void:
 
 func _new_data(seed_value: int) -> Dictionary:
 	return {"seed": seed_value, "difficulty": GameState.settings.get("difficulty", "normal"),
-			"time_of_day": 0.3, "elapsed": 0.0, "taken": []}
+			"time_of_day": 0.3, "elapsed": 0.0, "taken": [], "cells_in": 0}
 
 
 func _start_solo() -> void:

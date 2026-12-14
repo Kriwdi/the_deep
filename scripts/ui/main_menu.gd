@@ -63,13 +63,14 @@ func _process(delta: float) -> void:
 	if _bg == null:
 		return
 	_t += delta
-	var z := -60.0 - _t * 0.8
-	if z < -230.0:
+	# Slow flight along the reef terraces into the wreck basin.
+	var k := 0.06 + _t * 0.0016
+	if k > 0.42:
 		_t = 0.0
-	var cx := _zone.canyon_center(z)
-	var pos := Vector3(cx + sin(_t * 0.1) * 6.0, _zone.floor_height(cx, z) + 5.5 + sin(_t * 0.23) * 1.0, z)
+	var pos := _zone.route_point(k) + Vector3(sin(_t * 0.1) * 2.0, 1.0 + sin(_t * 0.23) * 0.8, 0)
 	_cam.global_position = pos
-	_cam.look_at(Vector3(_zone.canyon_center(z - 20.0), pos.y - 2.5, z - 20.0))
+	var ahead := _zone.route_point(k + 0.03)
+	_cam.look_at(Vector3(ahead.x, pos.y - 2.5, ahead.z))
 	_atmo.update_for(pos, _zone, delta)
 
 

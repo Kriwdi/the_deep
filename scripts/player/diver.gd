@@ -644,6 +644,8 @@ func receive_item(kind: String) -> void:
 		_drop(kind)
 		return
 	message.emit(Loc.t("msg_picked", [Loc.t(Pickup.DEFS[kind].key)]))
+	if kind == "cell":
+		message.emit(Loc.t("msg_cell_hint"))
 	Sfx.play("pickup")
 
 
@@ -653,6 +655,9 @@ func use_slot(i: int) -> void:
 		return
 	if Pickup.DEFS[kind].has("money"):
 		message.emit(Loc.t("msg_valuable"))
+		return
+	if kind == "cell":
+		message.emit(Loc.t("msg_cell_hint"))
 		return
 	use_item(kind)
 

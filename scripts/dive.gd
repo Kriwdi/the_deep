@@ -15,6 +15,7 @@ var elapsed := 0.0
 var finished := false
 var wiped := false
 var taken: Array = []
+var cells_in := 0  # power cells installed in the safe-room hatch (team-wide)
 var _spectate: Diver = null
 var _banked := false
 
@@ -25,6 +26,7 @@ func _ready() -> void:
 	GameState.session_difficulty = str(data.get("difficulty", "normal"))
 	elapsed = float(data.get("elapsed", 0.0))
 	taken = data.get("taken", []).duplicate()
+	cells_in = int(data.get("cells_in", 0))
 
 	zone = Zone.new()
 	zone.name = "Zone"
@@ -251,9 +253,36 @@ func _rpc_grant(kind: String) -> void:
 		local_diver.receive_item(kind)
 
 
+## The hatch needs power first: divers install the cells they carry.
 func _on_exit_reached(d: Node) -> void:
-	if d == local_diver and not finished:
-		_rpc_request_exit.rpc_id(1)
+	if d != local_diver or finished:
+		return
+	if cells_in < Zone.CELLS_NEEDED:
+		var n := local_diver.item_count("cell")
+		if n <= 0:
+			hud.show_message(Loc.t("msg_hatch_locked", [cells_in, Zone.CELLS_NEEDED]))
+			return
+		for i in n:
+			local_diver.remove_item("cell")
+		_rpc_add_cells.rpc_id(1, n)
+		return
+	_rpc_request_exit.rpc_id(1)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _rpc_add_cells(n: int) -> void:
+	if not multiplayer.is_server():
+		return
+	_rpc_set_cells.rpc(mini(cells_in + n, Zone.CELLS_NEEDED))
+
+
+@rpc("authority", "call_local", "reliable")
+func _rpc_set_cells(n: int) -> void:
+	cells_in = n
+	Sfx.play("hatch" if n >= Zone.CELLS_NEEDED else "click")
+	if hud:
+		hud.show_message(Loc.t("msg_hatch_ready") if n >= Zone.CELLS_NEEDED else Loc.t("msg_cells_in", [n, Zone.CELLS_NEEDED]))
+	zone._refresh_signs()
 
 
 @rpc("any_peer", "call_local", "reliable")

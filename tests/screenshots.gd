@@ -64,7 +64,7 @@ func _run() -> void:
 	mate.zone = z
 	mate.set_multiplayer_authority(2)
 	dv.divers_root.add_child(mate)
-	var p := Vector3(z.canyon_center(-30), -6.0, -30)
+	var p := z.route_point(0.08)
 	place(d, p, 0.5, -0.15)
 	mate.mode = Diver.Mode.SWIM
 	mate._net_pos = p + Vector3(-2.5, 0.6, -3.5)
@@ -90,14 +90,14 @@ func _run() -> void:
 		await shot(v[0], 4)
 	cam.current = false
 	mate.queue_free()
-	place(d, Vector3(z.canyon_center(-120), -16.0, -120), -0.4, -0.25)
+	place(d, z.route_point(0.22), -0.4, -0.25)
 	await shot("03_mid")
 	var wreck := z.get_node("HarborWreck") as Node3D
 	place(d, wreck.global_position + Vector3(8, 4, 8), PI * 0.25, -0.3)
 	await shot("04_wreck")
 	# First person: swimming stroke in the shallows.
 	d.set_fps_view(true)
-	var fp := Vector3(z.canyon_center(-60), -8.0, -60)
+	var fp := z.route_point(0.12)
 	place(d, fp, 0.0, -0.2)
 	d.mode = Diver.Mode.SWIM
 	await hold(d, fp, Vector3(0, 0, -4.0), 50)
@@ -122,7 +122,7 @@ func _run() -> void:
 	await shot("10_safe_room")
 	Loc.set_language("hu")
 	dv.atmosphere.time_of_day = 0.8
-	place(d, Vector3(z.canyon_center(-10), -0.4, -10), PI, 0.1)
+	place(d, z.spawn_point, PI, 0.1)
 	await shot("11_evening_hu")
 	dv.hud._open_overlay("pause")
 	await shot("12_pause_hu")
@@ -139,5 +139,49 @@ func _run() -> void:
 	bcam.global_position = wreck.global_position + wreck.global_basis * Vector3(4, 2, 9)
 	bcam.look_at(wreck.global_position)
 	await shot("14_wreck_close")
+	bcam.current = false
+	# New areas of the bigger map.
+	var lay: ZoneLayout = z.layout
+	var kv: Vector4 = lay.path("kelp").pts[3]
+	var kn: Vector4 = lay.path("kelp").pts[4]
+	var kp := Vector3(kv.x, -kv.z + 4.0, kv.y)
+	place(d, kp, atan2(-(kn.x - kv.x), -(kn.y - kv.y)), -0.15)
+	await shot("15_kelp_gorge")
+	var sk: Dictionary = lay.sink
+	var rim := Vector3(sk.c.x, -27.0, sk.c.y + float(sk.r_top) + 3.0)
+	place(d, rim, 0.0, -0.75)
+	d.set_flashlight(true)
+	await shot("16_sinkhole")
+	d.set_fps_view(true)
+	var tp: Array = lay.tunnel("tunnel_long").pts
+	var tpos: Vector3 = tp[1]
+	var tdir: Vector3 = (tp[2] - tp[1]).normalized()
+	place(d, tpos, atan2(-tdir.x, -tdir.z), -0.05)
+	d.mode = Diver.Mode.SWIM
+	await hold(d, tpos, tdir * 3.0, 30)
+	await shot("17_tunnel_fps", 1)
+	var bell_c: Vector3 = lay.bell.c
+	place(d, bell_c + Vector3(0, 0.2, 0), 0.0, -0.2)
+	d.set_fps_view(false)
+	await shot("18_air_bell")
+	var ce: Vector2 = lay.basin("cenote").c
+	place(d, Vector3(ce.x, -48.0, ce.y + 10.0), 0.0, -0.3)
+	await shot("19_cenote_safe_room")
+	d.set_flashlight(false)
+	var ru: Vector2 = lay.basin("ruins").c
+	place(d, Vector3(ru.x + 9.0, -29.0, ru.y + 9.0), PI * 0.25, -0.35)
+	await shot("20_ruins")
+	var db := z.get_node("DivingBell") as Node3D
+	place(d, db.global_position + Vector3(5, 1.0, 5), PI * 0.25, -0.15)
+	await shot("21_diving_bell")
+	# Aerial views: the cliffs that wall the gorges in.
+	bcam.current = true
+	var lag: Vector2 = lay.basin("lagoon").c
+	bcam.global_position = Vector3(lag.x, 70.0, lag.y + 60.0)
+	bcam.look_at(Vector3(lag.x, -10.0, lag.y - 160.0))
+	await shot("22_aerial_gorges")
+	bcam.global_position = Vector3(lag.x + 40.0, 6.0, lag.y - 20.0)
+	bcam.look_at(Vector3(lag.x - 20.0, 2.0, lag.y - 80.0))
+	await shot("23_cliffs_surface")
 	Loc.set_language("en")
 	get_tree().quit()

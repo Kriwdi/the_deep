@@ -7,6 +7,7 @@ const DEFS := {
 	"battery": {"color": Color(1.0, 0.85, 0.15), "key": "item_battery"},
 	"warmth": {"color": Color(1.0, 0.42, 0.18), "key": "item_warmth"},
 	"medkit": {"color": Color(0.95, 0.95, 0.95), "key": "item_medkit"},
+	"cell": {"color": Color(0.3, 0.95, 1.0), "key": "item_cell"},
 	"flare": {"color": Color(1.0, 0.3, 0.2), "key": "item_flare"},
 	"pearl": {"color": Color(0.92, 0.92, 1.0), "key": "item_pearl", "money": 15},
 	"coin": {"color": Color(1.0, 0.8, 0.35), "key": "item_coin", "money": 25},
@@ -26,8 +27,8 @@ func _ready() -> void:
 	# A soft glow keeps loot readable in murky water.
 	var glow := OmniLight3D.new()
 	glow.light_color = DEFS[kind].color
-	glow.light_energy = 0.8
-	glow.omni_range = 2.2
+	glow.light_energy = 0.8 if kind != "cell" else 2.4
+	glow.omni_range = 2.2 if kind != "cell" else 7.0
 	glow.shadow_enabled = false
 	add_child(glow)
 
@@ -104,6 +105,23 @@ static func build_visual(k: String) -> Node3D:
 			sp.radius = 0.07
 			sp.height = 0.14
 			BuildKit.mesh(v, sp, Vector3(0.0, 0.08, 0.0), pm)
+		"cell":
+			# Sealed power cell: steel caps, glass body with a glowing core.
+			var steel := pbr(Color(0.62, 0.65, 0.68), 0.35, 0.9)
+			var tilt := Vector3(0, 0, 0.35)
+			var up := Vector3(0, 1, 0).rotated(Vector3.BACK, 0.35)
+			for e in [-1.0, 1.0]:
+				BuildKit.mesh(v, BuildKit.cylinder(0.075, 0.075, 0.07, 16), up * e * 0.17, steel, tilt)
+				BuildKit.mesh(v, BuildKit.cylinder(0.03, 0.03, 0.04, 10), up * e * 0.225, steel, tilt)
+			var glass := pbr(Color(0.6, 0.85, 0.95), 0.05, 0.0)
+			glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			glass.albedo_color.a = 0.35
+			BuildKit.mesh(v, BuildKit.cylinder(0.065, 0.065, 0.28, 16), Vector3.ZERO, glass, tilt)
+			BuildKit.mesh(v, BuildKit.cylinder(0.035, 0.035, 0.27, 10), Vector3.ZERO, pbr(c, 0.3, 0.0, 4.0), tilt)
+			for ci in 3:
+				var a := TAU * ci / 3.0
+				var rod := BuildKit.cylinder(0.008, 0.008, 0.28, 4)
+				BuildKit.mesh(v, rod, Vector3(cos(a), 0, sin(a)).rotated(Vector3.BACK, 0.35) * 0.07, steel, tilt)
 		"flare":
 			BuildKit.mesh(v, BuildKit.cylinder(0.04, 0.04, 0.34, 14), Vector3.ZERO,
 					pbr(Color(0.78, 0.08, 0.06), 0.45), Vector3(0, 0, 0.5))

@@ -37,11 +37,31 @@ func _run() -> void:
 	check(d.arms.visible and not d.rig.visible, "first-person view shows the arms, hides the body")
 	d.set_fps_view(false)
 	check(d.mode == Diver.Mode.SURFACE and not d.underwater, "starts floating at the surface")
-	check(z.pockets.size() == 2, "zone has an air pocket and a safe room")
+	check(z.pockets.size() == 4, "zone has an air pocket, a diving bell, an air bell and a safe room")
+	check(z.cell_spots.size() == Zone.CELLS_NEEDED, "power cells are hidden in the zone")
+	# Natural boundaries: the land between the network rises above the sea.
+	var lag: Vector2 = z.layout.basin("lagoon").c
+	check(z.floor_height(lag.x, lag.y - 120.0) > 1.0 or z.layout.is_open(lag.x, lag.y - 120.0),
+			"cliffs rise above the water outside the gorges")
+	var edges_dry := true
+	for ex in [ZoneLayout.X_MIN + 1.0, 0.0, ZoneLayout.X_MAX - 1.0]:
+		for ez in [ZoneLayout.Z_MAX - 1.0, -250.0, ZoneLayout.Z_MIN + 1.0]:
+			if (ex != 0.0 or ez != -250.0) and z.floor_height(ex, ez) < 0.5:
+				edges_dry = false
+				print("wet edge at ", ex, ", ", ez, ": ", z.floor_height(ex, ez))
+	check(edges_dry, "the map edge is dry land everywhere")
+	# Caves: the tunnel interior is open (no terrain across it), the walls are solid.
+	var tun: Array = z.layout.tunnel("tunnel_long").pts
+	var mid: Vector3 = tun[2]
+	var space := z.get_world_3d().direct_space_state
+	var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(tun[1], mid))
+	check(hit.is_empty(), "the long tunnel is open from end to end inside")
+	var up := space.intersect_ray(PhysicsRayQueryParameters3D.create(mid, mid + Vector3.UP * 40.0))
+	check(not up.is_empty(), "the tunnel has a rock ceiling")
 
 	# Open water at ~20 m depth.
-	var oz := -180.0
-	d.global_position = Vector3(z.canyon_center(oz), -20.0, oz)
+	var open_p := z.route_point(0.3)
+	d.global_position = open_p
 	d.velocity = Vector3.ZERO
 	await wait(2.0)
 	check(d.underwater and d.mode == Diver.Mode.SWIM, "underwater swimming at depth")
@@ -127,7 +147,18 @@ func _run() -> void:
 	Loc.set_language("en")
 	check(Loc.t("bar_oxygen") == "Oxygen", "English text loads")
 
-	# Exit hatch -> zone complete.
+	# Exit hatch: locked until the power cells are installed.
+	for i in Diver.SLOTS:
+		d.inventory[i] = {"kind": "", "n": 0}
+	z.exit_reached.emit(d)
+	await wait(0.2)
+	check(not dv.finished and dv.cells_in == 0, "the hatch stays shut without power")
+	for i in Zone.CELLS_NEEDED:
+		d.add_item("cell")
+	check(d.item_count("cell") == Zone.CELLS_NEEDED and d.inventory[1].kind == "", "power cells stack in one slot")
+	z.exit_reached.emit(d)
+	await wait(0.2)
+	check(dv.cells_in == Zone.CELLS_NEEDED and d.item_count("cell") == 0, "carried power cells are installed")
 	z.exit_reached.emit(d)
 	await wait(0.2)
 	check(dv.finished, "exit hatch completes the zone (whole team in the safe room)")
@@ -138,7 +169,7 @@ func _run() -> void:
 	# Drowning.
 	var died := [false]
 	d.died.connect(func(_c: String) -> void: died[0] = true)
-	d.global_position = Vector3(z.canyon_center(oz), -20.0, oz)
+	d.global_position = open_p
 	d.oxygen = 0.0
 	d.health = 10.0
 	await wait(2.0)

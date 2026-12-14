@@ -16,6 +16,9 @@ func _ready() -> void:
 
 
 func get_prompt() -> String:
+	var dive := get_tree().get_first_node_in_group("dive")
+	if dive and dive.cells_in < Zone.CELLS_NEEDED:
+		return Loc.t("prompt_hatch_power", [dive.cells_in, Zone.CELLS_NEEDED])
 	return Loc.t("prompt_exit")
 
 
