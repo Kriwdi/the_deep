@@ -58,6 +58,15 @@ func play(n: String, pitch: float = 1.0, vol_db: float = 0.0) -> void:
 			return
 
 
+## Seconds into the 4.5 s regulator breathing loop, or -1 when it is silent.
+## The exhale (with bubbles in the sound) runs from about 1.65 s to 3.4 s.
+func breath_time() -> float:
+	var p: AudioStreamPlayer = _loops.get("breath")
+	if p == null or not p.playing or p.volume_db < -40.0:
+		return -1.0
+	return p.get_playback_position()
+
+
 func stop_all() -> void:
 	active = false
 	for p in _loops.values():

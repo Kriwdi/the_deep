@@ -18,6 +18,8 @@ var depth := 0.0
 var oxygen := 100.0
 
 var _ph := 0.0
+var _stroke := 0.0  # same cycle as DiverRig.stroke_pose
+var _stroke_on := 0.0
 var _poke := 0.0
 var _upper: Array[MeshInstance3D] = []
 var _fore: Array[MeshInstance3D] = []
@@ -95,24 +97,29 @@ func poke() -> void:
 func _target(i: int) -> Vector3:
 	var side := float(i * 2 - 1)
 	var opp := PI * i
-	# Swim stroke path (breaststroke seen from the eyes).
-	var p := fposmod(_ph * 0.5, 1.0)
+	# Breaststroke seen from the eyes: slow pull out to the sides, the hands
+	# meet under the chin, shoot forward, then a long glide.
+	var p := _stroke
+	var reach := Vector3(side * 0.08, -0.14, -0.6)
+	var wide := Vector3(side * 0.46, -0.2, -0.32)
+	var tuck := Vector3(side * 0.08, -0.3, -0.27)
 	var stroke: Vector3
-	if p < 0.3:
-		stroke = Vector3(side * 0.07, -0.13, -0.62)
-	elif p < 0.65:
-		var k := smoothstep(0.0, 1.0, (p - 0.3) / 0.35)
-		stroke = Vector3(side * lerpf(0.07, 0.45, k), lerpf(-0.13, -0.16, k), lerpf(-0.62, -0.3, k))
-	else:
-		var k := (p - 0.65) / 0.35
-		var tuck := Vector3(side * 0.09, -0.3, -0.28)
+	if p < 0.42:
+		var k := smoothstep(0.0, 1.0, p / 0.42)
+		# Bow the path outward and slightly down, like pressing water away.
+		stroke = reach.lerp(wide, k) + Vector3(side * 0.05, -0.05, 0.0) * sin(k * PI)
+	elif p < 0.64:
+		var k := (p - 0.42) / 0.22
 		if k < 0.45:
-			stroke = Vector3(side * 0.45, -0.16, -0.3).lerp(tuck, smoothstep(0.0, 1.0, k / 0.45))
+			stroke = wide.lerp(tuck, smoothstep(0.0, 1.0, k / 0.45))
 		else:
-			stroke = tuck.lerp(Vector3(side * 0.07, -0.13, -0.62), smoothstep(0.0, 1.0, (k - 0.45) / 0.55))
+			stroke = tuck.lerp(reach, smoothstep(0.0, 1.0, (k - 0.45) / 0.55))
+	else:
+		var g := (p - 0.64) / 0.36
+		stroke = reach + Vector3(side * 0.012, 0.008, 0.0) * sin(g * PI)
 	var glide := Vector3(side * (0.22 + sin(_ph + opp) * 0.03), -0.36, -0.42 + cos(_ph) * 0.02)
-	var swim_t := glide.lerp(stroke, smoothstep(0.1, 0.4, move))
-	var scull := Vector3(side * (0.3 + sin(_ph * 1.8 + opp) * 0.09), -0.33, -0.38 + cos(_ph * 1.8) * 0.04)
+	var swim_t := glide.lerp(stroke, smoothstep(0.0, 1.0, _stroke_on))
+	var scull := Vector3(side * (0.3 + sin(_ph * 1.3 + opp) * 0.09), -0.33, -0.38 + cos(_ph * 1.3) * 0.04)
 	var walk_t := Vector3(side * 0.24, -0.5 + absf(sin(_ph + opp)) * 0.03, -0.3 + sin(_ph + opp) * 0.12 * move)
 	var t := walk_t.lerp(scull, surface).lerp(swim_t, swim)
 	if i == 0 and flashlight_on:
@@ -125,7 +132,12 @@ func _target(i: int) -> Vector3:
 
 
 func _process(delta: float) -> void:
-	_ph += delta * (2.0 + move * (5.0 if walk < 0.5 else 9.0))
+	_ph += delta * (1.2 + move * (2.0 if walk < 0.5 else 7.0))
+	_stroke_on = move_toward(_stroke_on, 1.0 if move > 0.15 else 0.0, delta * 1.5)
+	if _stroke_on > 0.0:
+		_stroke = fposmod(_stroke + delta * (0.3 + move * 0.3), 1.0)
+	elif _stroke > 0.64:
+		_stroke = 0.64
 	_poke = maxf(0.0, _poke - delta)
 	_torch_glow.visible = flashlight_on
 	_screen.text = "%5.1f m\nO2 %3d%%" % [depth, int(round(oxygen))]
@@ -133,7 +145,7 @@ func _process(delta: float) -> void:
 	for i in 2:
 		var side := float(i * 2 - 1)
 		var target := _target(i)
-		_hand_pos[i] = _hand_pos[i].lerp(target, 1.0 - exp(-12.0 * delta))
+		_hand_pos[i] = _hand_pos[i].lerp(target, 1.0 - exp(-8.0 * delta))
 		var s := Vector3(side * 0.25, -0.38, 0.02)
 		var h := _hand_pos[i]
 		var e := _ik_elbow(s, h, Vector3(side * 1.0, -1.0, 0.3))

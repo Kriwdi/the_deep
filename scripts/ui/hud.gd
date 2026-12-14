@@ -13,7 +13,12 @@ var _info: Label
 var _team: Label
 var _bars := {}
 var _bar_labels := {}
-var _inventory: Label
+var _icons: ItemIcons
+var _slots: Array[Dictionary] = []  # {panel, icon, count, style}
+var _slot_kinds: Array[String] = []
+var _item_name: Label
+var _item_name_t := 0.0
+var _last_selected := -1
 var _prompt: Label
 var _status: Label
 var _banner: Label
@@ -89,11 +94,7 @@ func _ready() -> void:
 		_bar_labels[b[0]] = [l, b[1]]
 	bars.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_MINSIZE, 24)
 
-	_inventory = _label(root, 17)
-	_inventory.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	_inventory.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	_inventory.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_inventory.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 24)
+	_build_hotbar(root)
 
 	_prompt = _label(root, 22)
 	_prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -112,7 +113,7 @@ func _ready() -> void:
 	_banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_banner.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_banner.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	_banner.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 120)
+	_banner.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 170)
 	_banner.modulate = Color(1.0, 0.75, 0.6)
 
 	_feed = VBoxContainer.new()
@@ -201,13 +202,7 @@ func _process(delta: float) -> void:
 	var low_o2: bool = diver.oxygen < 25.0 and diver.underwater and not diver.dead
 	_bars["oxygen"].modulate.a = (0.4 + 0.6 * absf(sin(Time.get_ticks_msec() * 0.006))) if low_o2 else 1.0
 
-	var inv := diver.inventory
-	_inventory.text = "\n".join([
-		Loc.t("inv_line", [1, Loc.t("item_oxygen"), inv.oxygen]),
-		Loc.t("inv_line", [2, Loc.t("item_battery"), inv.battery]),
-		Loc.t("inv_line", [3, Loc.t("item_warmth"), inv.warmth]),
-		Loc.t("inv_line", [4, Loc.t("item_medkit"), inv.medkit]),
-	])
+	_update_hotbar(delta)
 
 	_prompt.text = diver.focus.get_prompt() if diver.focus and is_instance_valid(diver.focus) else ""
 	_status.text = Loc.t("status_drowning") if diver.drowning else ""
@@ -238,6 +233,86 @@ func _process(delta: float) -> void:
 	_fx_mat.set_shader_parameter("wobble", s)
 	var vd := dive.view_diver()
 	_fx_mat.set_shader_parameter("vignette", 0.35 + (0.4 if vd and vd.underwater else 0.0))
+
+
+# ---------------------------------------------------------------- inventory bar
+
+func _build_hotbar(root: Control) -> void:
+	_icons = ItemIcons.new()
+	add_child(_icons)
+	var col := VBoxContainer.new()
+	col.alignment = BoxContainer.ALIGNMENT_END
+	col.add_theme_constant_override("separation", 6)
+	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	col.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	root.add_child(col)
+	_item_name = _label(col, 18)
+	_item_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var bar := HBoxContainer.new()
+	bar.add_theme_constant_override("separation", 8)
+	bar.alignment = BoxContainer.ALIGNMENT_CENTER
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.add_child(bar)
+	for i in Diver.SLOTS:
+		var style := StyleBoxFlat.new()
+		style.bg_color = Color(0.02, 0.07, 0.1, 0.55)
+		style.set_corner_radius_all(10)
+		style.set_border_width_all(2)
+		style.border_color = Color(0.6, 0.8, 0.9, 0.25)
+		var panel := Panel.new()
+		panel.custom_minimum_size = Vector2(78, 78)
+		panel.add_theme_stylebox_override("panel", style)
+		panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		bar.add_child(panel)
+		var icon := TextureRect.new()
+		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		icon.set_anchors_preset(Control.PRESET_FULL_RECT)
+		icon.offset_left = 6
+		icon.offset_top = 6
+		icon.offset_right = -6
+		icon.offset_bottom = -6
+		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		panel.add_child(icon)
+		var key := _label(panel, 13)
+		key.text = str(i + 1)
+		key.position = Vector2(7, 3)
+		key.modulate = Color(1, 1, 1, 0.6)
+		var count := _label(panel, 17)
+		count.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		count.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+		count.offset_left = -40
+		count.offset_top = -26
+		count.offset_right = -7
+		count.offset_bottom = -3
+		_slots.append({"panel": panel, "icon": icon, "count": count, "style": style})
+		_slot_kinds.append("")
+	col.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 22)
+
+
+func _update_hotbar(delta: float) -> void:
+	for i in Diver.SLOTS:
+		var sl: Dictionary = diver.inventory[i]
+		var ui: Dictionary = _slots[i]
+		if _slot_kinds[i] != sl.kind:
+			_slot_kinds[i] = sl.kind
+			ui.icon.texture = _icons.icon(sl.kind) if sl.kind != "" else null
+		ui.count.text = ("×%d" % sl.n) if int(sl.n) > 1 else ""
+		var sel := i == diver.selected_slot
+		var st: StyleBoxFlat = ui.style
+		st.border_color = Color(0.55, 0.95, 1.0, 0.95) if sel else Color(0.6, 0.8, 0.9, 0.25)
+		st.set_border_width_all(3 if sel else 2)
+		st.bg_color = Color(0.05, 0.16, 0.2, 0.7) if sel else Color(0.02, 0.07, 0.1, 0.55)
+		ui.panel.scale = Vector2.ONE * (1.06 if sel else 1.0)
+		ui.panel.pivot_offset = ui.panel.size * 0.5
+	if diver.selected_slot != _last_selected:
+		_last_selected = diver.selected_slot
+		_item_name_t = 2.5
+	_item_name_t = maxf(0.0, _item_name_t - delta)
+	var k: String = diver.inventory[diver.selected_slot].kind
+	_item_name.text = Loc.t(Pickup.DEFS[k].key) if k != "" else ""
+	_item_name.modulate.a = clampf(_item_name_t, 0.0, 1.0)
 
 
 func _unhandled_input(event: InputEvent) -> void:

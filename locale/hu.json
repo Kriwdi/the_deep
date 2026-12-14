@@ -13,7 +13,6 @@
 	"bar_warmth": "Testhő",
 	"bar_strain": "Terhelés",
 	"bar_light": "Lámpa töltöttsége",
-	"inv_line": "[%d] %s × %d",
 	"item_oxygen": "Oxigénpalack",
 	"item_battery": "Akkumulátor",
 	"item_warmth": "Kézmelegítő",
@@ -63,7 +62,7 @@
 	"sign_safe_room": "BIZTONSÁGI KAMRA",
 	"sign_checkpoint": "Mentési pont\n(hamarosan)",
 	"help_title": "IRÁNYÍTÁS",
-	"help_body": "WASD – úszás / járás\nEgér – körülnézés\nSzóköz – felfelé / ugrás / kimászás\nC vagy Ctrl – lefelé\nShift – gyorsúszás (több oxigént fogyaszt)\nF – lámpa\nE – felvétel / használat\nE egy társon – oxigén átadása / újraélesztés\n1–5 – tárgy használata a táskából\nV – belső / külső nézet\nBal klikk – társ követése, ha elestél\nF1 – nyelvváltás\nH – irányítás elrejtése\nEsc – menü",
+	"help_body": "WASD – úszás / járás\nEgér – körülnézés\nSzóköz – felfelé / ugrás / kimászás\nC vagy Ctrl – lefelé\nShift – gyorsúszás (több oxigént fogyaszt)\nF – lámpa\nE – felvétel / használat\nE egy társon – oxigén átadása / újraélesztés\n1–5 – a táska adott helyén lévő tárgy használata\nGörgő – hely kiválasztása,  G – eldobás\nA kincs akkor számít, ha beviszed egy biztonsági kamrába\nV – belső / külső nézet\nBal klikk – társ követése, ha elestél\nF1 – nyelvváltás\nH – irányítás elrejtése\nEsc – menü",
 	"prompt_revive": "[E] %s újraélesztése (elsősegélydoboz kell hozzá)",
 	"prompt_share": "[E] Oxigén átadása: %s",
 	"msg_need_medkit": "Az újraélesztéshez elsősegélydoboz kell",
@@ -103,5 +102,11 @@
 	"err_connect": "Nem sikerült csatlakozni.",
 	"err_host_left": "A játékvezető kilépett, a merülés véget ért.",
 	"err_full": "A merülés megtelt (legfeljebb 6 játékos).",
-	"err_host": "Nem sikerült elindítani a játékot: az UDP %d-es port foglalt vagy le van tiltva."
+	"err_host": "Nem sikerült elindítani a játékot: az UDP %d-es port foglalt vagy le van tiltva.",
+	"item_flare": "Jelzőfáklya",
+	"item_coin": "Régi érmék",
+	"msg_inv_full": "Tele a táskád (5 hely)",
+	"msg_valuable": "Kincs – vidd be egy biztonsági kamrába, hogy megmaradjon",
+	"msg_dropped": "Eldobtad: %s",
+	"msg_banked": "Kincs biztonságban: +%d érme"
 }

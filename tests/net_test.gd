@@ -86,9 +86,9 @@ func _client() -> void:
 	var me: Diver = main.dive.local_diver
 	check(me.display_name == "Client" and me.is_local, "own diver is local")
 	me.global_position = Vector3(main.dive.zone.canyon_center(-100.0), -12.0, -100.0)
-	var coins_before: int = me.money + me.inventory.values().reduce(func(a, b): return a + b, 0)
+	var coins_before: int = me.money + me.total_items()
 	main.dive.request_pickup("P0")
-	ok = await wait_for(func() -> bool: return me.money + me.inventory.values().reduce(func(a, b): return a + b, 0) > coins_before, 10.0)
+	ok = await wait_for(func() -> bool: return me.money + me.total_items() > coins_before, 10.0)
 	check(ok, "host granted the picked-up item")
 	ok = await wait_for(func() -> bool: return GameState.dive_seed != seed_first, 20.0)
 	check(ok, "client follows the host's new dive")

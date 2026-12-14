@@ -7,8 +7,10 @@ const DEFS := {
 	"battery": {"color": Color(1.0, 0.85, 0.15), "key": "item_battery"},
 	"warmth": {"color": Color(1.0, 0.42, 0.18), "key": "item_warmth"},
 	"medkit": {"color": Color(0.95, 0.95, 0.95), "key": "item_medkit"},
+	"flare": {"color": Color(1.0, 0.3, 0.2), "key": "item_flare"},
 	"pearl": {"color": Color(0.92, 0.92, 1.0), "key": "item_pearl", "money": 15},
-	"relic": {"color": Color(1.0, 0.78, 0.25), "key": "item_relic", "money": 60},
+	"coin": {"color": Color(1.0, 0.8, 0.35), "key": "item_coin", "money": 25},
+	"relic": {"color": Color(1.0, 0.78, 0.25), "key": "item_relic", "money": 60, "stack": 1},
 }
 
 var kind := "oxygen"
@@ -19,55 +21,108 @@ var _visual: Node3D
 func _ready() -> void:
 	add_to_group("interactable")
 	_t = randf() * 10.0
-	_visual = Node3D.new()
+	_visual = build_visual(kind)
 	add_child(_visual)
-	var c: Color = DEFS[kind].color
-	# Scanned models (CC0) for the items that have one; a soft glow makes
-	# loot readable in murky water.
-	var models := {"oxygen": ["small_lpg_tank", 0.75, -0.24], "battery": ["signal_flashlight", 2.6, -0.2],
-			"medkit": ["medical_box", 1.0, -0.05], "relic": ["treasure_chest", 0.5, -0.15]}
+	# A soft glow keeps loot readable in murky water.
 	var glow := OmniLight3D.new()
-	glow.light_color = c
+	glow.light_color = DEFS[kind].color
 	glow.light_energy = 0.8
 	glow.omni_range = 2.2
 	glow.shadow_enabled = false
 	add_child(glow)
-	if models.has(kind):
-		var m: Array = models[kind]
+
+
+static func pbr(color: Color, rough: float, metal: float = 0.0, glow: float = 0.0) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = color
+	m.roughness = rough
+	m.metallic = metal
+	if glow > 0.0:
+		m.emission_enabled = true
+		m.emission = color
+		m.emission_energy_multiplier = glow
+	return m
+
+
+## The item's 3D look, centred on the origin and about 0.4-0.6 m across.
+## Used for loot in the level and for the inventory icons.
+static func build_visual(k: String) -> Node3D:
+	var v := Node3D.new()
+	var c: Color = DEFS[k].color
+	# Scanned models (CC0) where one fits.
+	var models := {"oxygen": ["small_lpg_tank", 0.75, -0.24], "battery": ["signal_flashlight", 2.6, -0.2],
+			"medkit": ["medical_box", 1.0, -0.05], "relic": ["treasure_chest", 0.5, -0.15]}
+	if models.has(k):
+		var m: Array = models[k]
 		var node := Assets.model(m[0])
 		node.scale = Vector3.ONE * float(m[1])
 		node.position.y = m[2]
-		_visual.add_child(node)
-		return
-	match kind:
-		"oxygen":
-			BuildKit.mesh(_visual, BuildKit.cylinder(0.14, 0.14, 0.6), Vector3.ZERO, BuildKit.mat(c, 0.8))
-			BuildKit.mesh(_visual, BuildKit.cylinder(0.06, 0.08, 0.14), Vector3(0, 0.36, 0), BuildKit.mat(Color(0.2, 0.2, 0.25)))
-		"battery":
-			var b := BoxMesh.new()
-			b.size = Vector3(0.25, 0.4, 0.15)
-			BuildKit.mesh(_visual, b, Vector3.ZERO, BuildKit.mat(c, 0.8))
+		v.add_child(node)
+		return v
+	match k:
 		"warmth":
-			var b2 := BoxMesh.new()
-			b2.size = Vector3(0.4, 0.25, 0.12)
-			BuildKit.mesh(_visual, b2, Vector3.ZERO, BuildKit.mat(c, 0.9))
-		"medkit":
-			var b3 := BoxMesh.new()
-			b3.size = Vector3(0.45, 0.3, 0.2)
-			BuildKit.mesh(_visual, b3, Vector3.ZERO, BuildKit.mat(c, 0.4))
-			var cross := BoxMesh.new()
-			cross.size = Vector3(0.24, 0.07, 0.21)
-			BuildKit.mesh(_visual, cross, Vector3.ZERO, BuildKit.mat(Color(0.9, 0.1, 0.1), 0.6))
-			BuildKit.mesh(_visual, cross, Vector3.ZERO, BuildKit.mat(Color(0.9, 0.1, 0.1), 0.6), Vector3(0, 0, PI / 2))
+			# Foil heat pouch with crimped seams and a printed band.
+			var foil := pbr(Color(0.95, 0.45, 0.16), 0.3, 0.75)
+			var pouch := MeshLib.cached("heat_pouch", func() -> Mesh:
+				var bm := BoxMesh.new()
+				bm.size = Vector3(0.34, 0.24, 0.06)
+				bm.subdivide_width = 6
+				bm.subdivide_height = 4
+				var st := SurfaceTool.new()
+				st.create_from(bm, 0)
+				var arr := st.commit_to_arrays()
+				var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+				for i in vs.size():
+					var q := vs[i]
+					var puff := (1.0 - pow(absf(q.x) / 0.17, 4.0)) * (1.0 - pow(absf(q.y) / 0.12, 4.0))
+					vs[i] = Vector3(q.x, q.y, q.z * (0.25 + puff * 0.9))
+				arr[Mesh.ARRAY_VERTEX] = vs
+				var out := ArrayMesh.new()
+				out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+				st = SurfaceTool.new()
+				st.create_from(out, 0)
+				st.generate_normals()
+				return st.commit())
+			BuildKit.mesh(v, pouch, Vector3.ZERO, foil)
+			for sy in [-0.125, 0.125]:
+				var seam := BoxMesh.new()
+				seam.size = Vector3(0.35, 0.02, 0.012)
+				BuildKit.mesh(v, seam, Vector3(0, sy, 0), foil)
+			var band := BoxMesh.new()
+			band.size = Vector3(0.12, 0.245, 0.07)
+			BuildKit.mesh(v, band, Vector3(0.06, 0, 0), pbr(Color(0.95, 0.92, 0.85), 0.6))
 		"pearl":
-			BuildKit.mesh(_visual, BuildKit.cylinder(0.3, 0.32, 0.12, 10), Vector3(0, -0.1, 0), BuildKit.mat(Color(0.75, 0.55, 0.7)))
-			var s := SphereMesh.new()
-			s.radius = 0.13
-			s.height = 0.26
-			BuildKit.mesh(_visual, s, Vector3(0, 0.05, 0), BuildKit.mat(c, 1.2))
+			var shell := Assets.model("lambis_shell", Color(1.0, 0.92, 0.95))
+			shell.scale = Vector3.ONE * 2.6
+			shell.position.y = -0.12
+			v.add_child(shell)
+			var pm := pbr(Color(0.96, 0.93, 0.95), 0.12, 0.25, 0.15)
+			pm.clearcoat_enabled = true
+			pm.rim_enabled = true
+			pm.rim = 0.6
+			var sp := SphereMesh.new()
+			sp.radius = 0.07
+			sp.height = 0.14
+			BuildKit.mesh(v, sp, Vector3(0.0, 0.08, 0.0), pm)
+		"flare":
+			BuildKit.mesh(v, BuildKit.cylinder(0.04, 0.04, 0.34, 14), Vector3.ZERO,
+					pbr(Color(0.78, 0.08, 0.06), 0.45), Vector3(0, 0, 0.5))
+			BuildKit.mesh(v, BuildKit.cylinder(0.043, 0.043, 0.06, 14), Vector3(-0.07, 0.13, 0),
+					pbr(Color(0.92, 0.92, 0.88), 0.6), Vector3(0, 0, 0.5))
+			var stripe := BuildKit.cylinder(0.041, 0.041, 0.02, 14)
+			for o in [-0.06, 0.0, 0.06]:
+				BuildKit.mesh(v, stripe, Vector3(o * -0.48, o * 0.88, 0), pbr(Color(0.95, 0.85, 0.2), 0.5),
+						Vector3(0, 0, 0.5))
+		"coin":
+			var gold := pbr(Color(1.0, 0.76, 0.33), 0.28, 1.0)
+			var coin := BuildKit.cylinder(0.07, 0.07, 0.014, 24)
+			var spots := [[Vector3(0, -0.04, 0), Vector3(0, 0, 0)], [Vector3(0.05, -0.025, 0.03), Vector3(0.2, 0, 0.1)],
+					[Vector3(-0.05, -0.02, -0.02), Vector3(-0.15, 0, 0.3)], [Vector3(0.0, 0.03, 0.0), Vector3(1.2, 0.3, 0)]]
+			for sp2 in spots:
+				BuildKit.mesh(v, coin, sp2[0], gold, sp2[1])
 		_:
-			BuildKit.mesh(_visual, BuildKit.low_poly_sphere(0.25, 5, 3), Vector3.ZERO, BuildKit.mat(c, 1.0))
-			BuildKit.mesh(_visual, BuildKit.cylinder(0.05, 0.12, 0.35, 5), Vector3(0, 0.3, 0), BuildKit.mat(c, 1.0))
+			BuildKit.mesh(v, BuildKit.low_poly_sphere(0.25, 5, 3), Vector3.ZERO, BuildKit.mat(c, 1.0))
+	return v
 
 
 func _process(delta: float) -> void:
@@ -81,7 +136,10 @@ func get_prompt() -> String:
 
 
 ## The host decides who gets an item, so two divers cannot both take it.
-func interact(_diver: Node) -> void:
+func interact(diver: Node) -> void:
+	if diver is Diver and not diver.can_take(kind):
+		diver.message.emit(Loc.t("msg_inv_full"))
+		return
 	var dive := get_tree().get_first_node_in_group("dive")
 	if dive:
 		dive.request_pickup(name)

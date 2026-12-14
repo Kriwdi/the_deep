@@ -205,6 +205,46 @@ func _rpc_remove_pickup(pname: String) -> void:
 		taken.append(pname)
 
 
+## Dropped items become normal pickups; the host names them so every peer
+## agrees on which node is which.
+func request_drop(kind: String, pos: Vector3) -> void:
+	_rpc_request_drop.rpc_id(1, kind, pos)
+
+
+var _drop_count := 0
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _rpc_request_drop(kind: String, pos: Vector3) -> void:
+	if not multiplayer.is_server() or not Pickup.DEFS.has(kind):
+		return
+	_drop_count += 1
+	_rpc_spawn_drop.rpc("D%d" % _drop_count, kind, pos)
+
+
+@rpc("authority", "call_local", "reliable")
+func _rpc_spawn_drop(pname: String, kind: String, pos: Vector3) -> void:
+	if zone.has_node(NodePath(pname)):
+		return
+	var pu := Pickup.new()
+	pu.kind = kind
+	pu.name = pname
+	zone.add_child(pu)
+	pu.global_position = pos
+
+
+func request_flare(pos: Vector3, vel: Vector3) -> void:
+	_rpc_flare.rpc(pos, vel)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _rpc_flare(pos: Vector3, vel: Vector3) -> void:
+	var f := Flare.new()
+	zone.add_child(f)
+	f.global_position = pos
+	f.linear_velocity = vel
+
+
 @rpc("authority", "call_local", "reliable")
 func _rpc_grant(kind: String) -> void:
 	if local_diver:

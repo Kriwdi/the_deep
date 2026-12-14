@@ -12,7 +12,11 @@ var move := 0.0    # 0..1 how hard the diver moves
 var dead := false
 var flashlight_on := false
 
-var _ph := 0.0
+var _ph := 0.0      # walking / treading cycle (radians)
+var _kick := 0.0    # flutter kick (radians)
+var _stroke := 0.0  # arm stroke cycle (0..1 per stroke)
+var _stroke_on := 0.0  # 0 = arms resting along the body, 1 = stroking
+var head: Node3D
 var _body: Node3D
 var _hips: Array[Node3D] = []
 var _knees: Array[Node3D] = []
@@ -31,7 +35,7 @@ func _ready() -> void:
 	BuildKit.mesh(_body, DiverParts.torso(c), Vector3.ZERO, m)
 	BuildKit.mesh(_body, DiverParts.vest(c), Vector3.ZERO, m)
 	BuildKit.mesh(_body, DiverParts.tank(c), Vector3.ZERO, m)
-	var head := Node3D.new()
+	head = Node3D.new()
 	head.position = Vector3(0, 0.66, 0)
 	_body.add_child(head)
 	BuildKit.mesh(head, DiverParts.head(c), Vector3.ZERO, m)
@@ -89,11 +93,33 @@ func set_head_visible(on: bool) -> void:
 	_body.visible = on
 
 
+## Breaststroke arm pose for stroke phase p (0..1): a slow pull, a quick
+## recovery that shoots the hands forward, then a long glide. Returns
+## (shoulder pitch, shoulder spread, elbow bend).
+static func stroke_pose(p: float) -> Vector3:
+	if p < 0.42:  # out-sweep and pull, elbows high
+		var k := smoothstep(0.0, 1.0, p / 0.42)
+		return Vector3(lerpf(2.9, 1.45, k), lerpf(0.12, 0.95, k), lerpf(0.05, 1.25, sin(k * PI * 0.5)))
+	if p < 0.64:  # hands come together under the chest, then extend
+		var k := (p - 0.42) / 0.22
+		var e := 1.25 * (1.0 - smoothstep(0.35, 1.0, k))
+		return Vector3(lerpf(1.45, 2.9, smoothstep(0.0, 1.0, k)), lerpf(0.95, 0.12, smoothstep(0.0, 0.6, k)), e)
+	var g := (p - 0.64) / 0.36  # glide, arms stretched forward
+	return Vector3(2.9 - sin(g * PI) * 0.05, 0.12 + sin(g * PI) * 0.04, 0.05)
+
+
 func _process(delta: float) -> void:
-	var rate := 2.0 + move * 5.0
+	var rate := 1.2 + move * 2.0
 	if walk > 0.5:
-		rate = 1.5 + move * 9.0
+		rate = 1.5 + move * 7.0
 	_ph += delta * rate
+	_kick += delta * (1.8 + move * 3.0)
+	# One stroke takes about 2.6 s when cruising and 1.7 s at full sprint.
+	_stroke_on = move_toward(_stroke_on, 1.0 if move > 0.15 else 0.0, delta * 1.5)
+	if _stroke_on > 0.0:
+		_stroke = fposmod(_stroke + delta * (0.3 + move * 0.3), 1.0)
+	elif _stroke > 0.64:
+		_stroke = 0.64  # restart from a glide pose when the diver moves again
 	if _torch_glow:
 		_torch_glow.visible = flashlight_on
 
@@ -105,44 +131,29 @@ func _process(delta: float) -> void:
 			_elbows[i].rotation = _elbows[i].rotation.lerp(Vector3(0.5, 0, 0), delta)
 		return
 
+	var pose := stroke_pose(_stroke)
 	for i in 2:
 		var side := float(i * 2 - 1)  # -1 left, +1 right
 		var opp := PI * i
-		# --- Swimming: flutter kick and breaststroke.
-		var kick := sin(_ph * 1.6 + opp)
-		var amp := 0.18 + move * 0.3
+		# --- Swimming: slow flutter kick from the hip, breaststroke arms.
+		var kick := sin(_kick + opp)
+		var amp := 0.14 + move * 0.24
 		var s_hip := Vector3(kick * amp, 0, side * 0.04)
-		var s_knee := Vector3(-maxf(0.0, sin(_ph * 1.6 + opp + 0.9)) * (0.25 + move * 0.4), 0, 0)
-		var s_ankle := Vector3(-1.35 + kick * 0.2, 0, 0)
-		var sh_x: float
-		var sh_z: float
-		var el_x: float
-		var p := fposmod(_ph * 0.5, 1.0)
-		if move < 0.15:  # gliding: arms along the body, small sculling
-			sh_x = 0.15 + sin(_ph) * 0.1
-			sh_z = side * (0.25 + sin(_ph * 1.3) * 0.08)
-			el_x = 0.3
-		elif p < 0.3:  # reach forward
-			sh_x = 2.9
-			sh_z = side * 0.12
-			el_x = 0.05
-		elif p < 0.65:  # out-sweep and pull
-			var k := (p - 0.3) / 0.35
-			sh_x = lerpf(2.9, 1.4, k)
-			sh_z = side * lerpf(0.12, 1.0, k)
-			el_x = lerpf(0.05, 1.3, k)
-		else:  # recover: hands together under the chest, then shoot forward
-			var k := (p - 0.65) / 0.35
-			sh_x = lerpf(1.4, 2.9, k)
-			sh_z = side * lerpf(1.0, 0.12, k)
-			el_x = lerpf(1.3, 0.05, smoothstep(0.3, 1.0, k))
+		var s_knee := Vector3(-maxf(0.0, sin(_kick + opp + 0.9)) * (0.22 + move * 0.35), 0, 0)
+		var s_ankle := Vector3(-1.35 + sin(_kick + opp + 1.6) * 0.18, 0, 0)
+		# Resting: arms along the body with a gentle scull.
+		var rest := Vector3(0.15 + sin(_ph * 0.8) * 0.08, side * (0.25 + sin(_ph * 0.9 + opp) * 0.06), 0.3)
+		var a := rest.lerp(pose, smoothstep(0.0, 1.0, _stroke_on))
+		var sh_x := a.x
+		var sh_z := side * absf(a.y)
+		var el_x := a.z
 		var s_sh := Vector3(sh_x, 0, sh_z)
 		var s_el := Vector3(el_x, 0, 0)
 		# --- Treading water at the surface.
 		var t_hip := Vector3(0.6 + sin(_ph * 1.2 + opp) * 0.35, 0, side * 0.12)
 		var t_knee := Vector3(-0.9 - sin(_ph * 1.2 + opp + 1.0) * 0.4, 0, 0)
 		var t_ankle := Vector3(-0.6, 0, 0)
-		var t_sh := Vector3(0.5, 0, side * (0.9 + sin(_ph * 2.0) * 0.25))
+		var t_sh := Vector3(0.5, 0, side * (0.9 + sin(_ph * 1.4) * 0.25))
 		var t_el := Vector3(0.6, 0, 0)
 		# --- Walking (with fins on, a bit silly on purpose).
 		var w := sin(_ph + opp) * (0.15 + move * 0.45)
@@ -160,7 +171,7 @@ func _process(delta: float) -> void:
 		if flashlight_on and i == 0 and swim < 0.5:
 			shv = Vector3(1.2, 0, -0.15)
 			elv = Vector3(0.3, 0, 0)
-		var k := 1.0 - exp(-14.0 * delta)
+		var k := 1.0 - exp(-9.0 * delta)
 		_hips[i].rotation = _hips[i].rotation.lerp(hip, k)
 		_knees[i].rotation = _knees[i].rotation.lerp(knee, k)
 		_ankles[i].rotation = _ankles[i].rotation.lerp(ankle, k)

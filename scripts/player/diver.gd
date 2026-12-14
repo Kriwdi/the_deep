@@ -44,7 +44,9 @@ var sprinting := false
 var drowning := false
 var money := 0
 var max_depth := 0.0
-var inventory := {"oxygen": 1, "battery": 0, "warmth": 0, "medkit": 0}
+const SLOTS := 5
+var inventory: Array[Dictionary] = []  # SLOTS entries of {"kind": String, "n": int}; kind "" = empty
+var selected_slot := 0
 var flashlight_on := false
 var fps_view := false
 var current_pocket: AirPocket = null
@@ -83,6 +85,9 @@ func _ready() -> void:
 	cs.shape = cap
 	add_child(cs)
 	floor_snap_length = 0.3
+	for i in SLOTS:
+		inventory.append({"kind": "", "n": 0})
+	add_item("oxygen")
 
 	rig = DiverRig.new()
 	rig.suit_color = suit_color
@@ -135,31 +140,69 @@ func _ready() -> void:
 		name_tag.fixed_size = false
 		add_child(name_tag)
 
-	bubbles = GPUParticles3D.new()
-	bubbles.amount = 12
-	bubbles.lifetime = 2.5
-	bubbles.emitting = false
-	var pm := ParticleProcessMaterial.new()
-	pm.direction = Vector3.UP
-	pm.spread = 25.0
-	pm.initial_velocity_min = 0.5
-	pm.initial_velocity_max = 1.2
-	pm.gravity = Vector3(0, 1.5, 0)
-	pm.scale_min = 0.5
-	pm.scale_max = 1.3
-	bubbles.process_material = pm
-	var bm := SphereMesh.new()
-	bm.radius = 0.04
-	bm.height = 0.08
-	bm.radial_segments = 6
-	bm.rings = 3
-	bm.material = BuildKit.mat(Color(0.85, 0.95, 1.0), 0.4, 0.6)
-	bubbles.draw_pass_1 = bm
-	bubbles.position = Vector3(0, HEAD_OFFSET, -0.2)
+	bubbles = _make_bubbles()
 	add_child(bubbles)
 
 	set_fps_view(is_local and bool(GameState.settings.get("fps_view", false)))
 	_net_pos = global_position
+
+
+## Exhaled air: bursts of bubbles from the regulator that wobble, grow as
+## they rise and pop at the water line.
+func _make_bubbles() -> GPUParticles3D:
+	var b := GPUParticles3D.new()
+	b.amount = 44
+	b.lifetime = 3.2
+	b.randomness = 0.4
+	b.emitting = false
+	b.visibility_aabb = AABB(Vector3(-3, -1, -3), Vector3(6, 8, 6))
+	var pm := ParticleProcessMaterial.new()
+	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
+	pm.emission_sphere_radius = 0.05
+	pm.direction = Vector3(0, 1, 0)
+	pm.spread = 40.0
+	pm.initial_velocity_min = 0.25
+	pm.initial_velocity_max = 0.8
+	pm.gravity = Vector3(0, 2.0, 0)  # buoyancy
+	pm.damping_min = 0.8
+	pm.damping_max = 1.6
+	pm.turbulence_enabled = true
+	pm.turbulence_noise_strength = 0.8
+	pm.turbulence_noise_scale = 1.6
+	pm.turbulence_influence_min = 0.05
+	pm.turbulence_influence_max = 0.18
+	pm.scale_min = 0.35
+	pm.scale_max = 1.4
+	var grow := Curve.new()
+	grow.add_point(Vector2(0, 0.55))
+	grow.add_point(Vector2(1, 1.35))
+	var ct := CurveTexture.new()
+	ct.curve = grow
+	pm.scale_curve = ct
+	b.process_material = pm
+	var q := QuadMesh.new()
+	q.size = Vector2(0.055, 0.055)
+	var sm := ShaderMaterial.new()
+	sm.shader = preload("res://shaders/bubble.gdshader")
+	q.material = sm
+	b.draw_pass_1 = q
+	return b
+
+
+## Bubbles leave the regulator while the diver breathes out, in step with
+## the breathing sound for the local player.
+func _update_bubbles() -> void:
+	var bt := -1.0
+	if is_local:
+		bt = Sfx.breath_time()
+	if bt < 0.0:
+		bt = fposmod(_t * (1.35 if sprinting else 1.0) + float(peer_id % 7) * 0.6, 4.5)
+	var exhale := bt > 1.65 and bt < 3.4
+	bubbles.emitting = underwater and not dead and exhale
+	if rig.head:
+		bubbles.global_position = rig.head.global_transform * Vector3(0, -0.1, -0.24)
+	var sm := (bubbles.draw_pass_1 as QuadMesh).material as ShaderMaterial
+	sm.set_shader_parameter("surface_y", zone.water_level_at(bubbles.global_position) if zone else 1000.0)
 
 
 # ---------------------------------------------------------------- input
@@ -184,14 +227,18 @@ func _unhandled_input(event: InputEvent) -> void:
 			if arms:
 				arms.poke()
 			focus.interact(self)
-	elif event.is_action_pressed("use_oxygen"):
-		use_item("oxygen")
-	elif event.is_action_pressed("use_battery"):
-		use_item("battery")
-	elif event.is_action_pressed("use_warmth"):
-		use_item("warmth")
-	elif event.is_action_pressed("use_medkit"):
-		use_item("medkit")
+	elif event.is_action_pressed("drop_item"):
+		drop_slot(selected_slot)
+	elif event is InputEventMouseButton and event.pressed and \
+			event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		var step := 1 if event.button_index == MOUSE_BUTTON_WHEEL_DOWN else -1
+		selected_slot = posmod(selected_slot + step, SLOTS)
+	else:
+		for i in SLOTS:
+			if event.is_action_pressed("slot_%d" % (i + 1)):
+				selected_slot = i
+				use_slot(i)
+				break
 
 
 func set_fps_view(on: bool) -> void:
@@ -310,7 +357,6 @@ func _speed_mult() -> float:
 
 
 func _on_breathing_changed() -> void:
-	bubbles.emitting = underwater
 	if underwater:
 		message.emit(Loc.t("msg_mask_on"))
 		Sfx.play("splash")
@@ -354,7 +400,6 @@ func _net_state(pos: Vector3, vel: Vector3, yaw: float, pitch: float, body_yaw: 
 	sprinting = flags & 8 != 0
 	oxygen = o2
 	health = hp
-	bubbles.emitting = underwater and not dead
 	if dead != was_dead:
 		if dead:
 			died.emit("death_generic")
@@ -379,10 +424,10 @@ func get_prompt() -> String:
 
 func interact(by: Diver) -> void:
 	if dead:
-		if int(by.inventory.get("medkit", 0)) <= 0:
+		if by.item_count("medkit") <= 0:
 			by.message.emit(Loc.t("msg_need_medkit"))
 			return
-		by.inventory.medkit -= 1
+		by.remove_item("medkit")
 		net_revive.rpc_id(peer_id, by.display_name)
 		by.message.emit(Loc.t("msg_revived_other", [display_name]))
 	else:
@@ -492,6 +537,7 @@ func _update_stats(delta: float) -> void:
 	# Safe room: rest and heal (5.6)
 	if pk and pk.safe and breathing_air:
 		health = minf(100.0, health + 6.0 * delta)
+		_bank_valuables()
 
 
 func _warn_once(id: String, condition: bool, reset: bool, key: String) -> void:
@@ -536,21 +582,84 @@ func _die(cause_key: String) -> void:
 
 # ---------------------------------------------------------------- items
 
+static func stack_size(kind: String) -> int:
+	return int(Pickup.DEFS[kind].get("stack", 3))
+
+
+func item_count(kind: String) -> int:
+	var n := 0
+	for sl in inventory:
+		if sl.kind == kind:
+			n += int(sl.n)
+	return n
+
+
+func total_items() -> int:
+	var n := 0
+	for sl in inventory:
+		n += int(sl.n)
+	return n
+
+
+func can_take(kind: String) -> bool:
+	for sl in inventory:
+		if sl.kind == "" or (sl.kind == kind and int(sl.n) < stack_size(kind)):
+			return true
+	return false
+
+
+## Puts one item in the first stack with room, else the first empty slot.
+func add_item(kind: String) -> bool:
+	for sl in inventory:
+		if sl.kind == kind and int(sl.n) < stack_size(kind):
+			sl.n = int(sl.n) + 1
+			return true
+	for sl in inventory:
+		if sl.kind == "":
+			sl.kind = kind
+			sl.n = 1
+			return true
+	return false
+
+
+func remove_item(kind: String) -> bool:
+	for i in range(SLOTS - 1, -1, -1):
+		if inventory[i].kind == kind:
+			_take_one(i)
+			return true
+	return false
+
+
+func _take_one(i: int) -> void:
+	inventory[i].n = int(inventory[i].n) - 1
+	if int(inventory[i].n) <= 0:
+		inventory[i] = {"kind": "", "n": 0}
+
+
+## The host hands us an item we asked for. If the inventory filled up in the
+## meantime, it goes straight back into the water.
 func receive_item(kind: String) -> void:
-	var def: Dictionary = Pickup.DEFS[kind]
-	if def.has("money"):
-		money += int(def.money)
-		message.emit(Loc.t("msg_money", [int(def.money)]))
-		Sfx.play("coin")
-	else:
-		inventory[kind] = int(inventory.get(kind, 0)) + 1
-		message.emit(Loc.t("msg_picked", [Loc.t(def.key)]))
-		Sfx.play("pickup")
+	if not add_item(kind):
+		message.emit(Loc.t("msg_inv_full"))
+		_drop(kind)
+		return
+	message.emit(Loc.t("msg_picked", [Loc.t(Pickup.DEFS[kind].key)]))
+	Sfx.play("pickup")
+
+
+func use_slot(i: int) -> void:
+	var kind: String = inventory[i].kind
+	if kind == "":
+		return
+	if Pickup.DEFS[kind].has("money"):
+		message.emit(Loc.t("msg_valuable"))
+		return
+	use_item(kind)
 
 
 func use_item(kind: String) -> void:
 	var name_text := Loc.t("item_" + kind)
-	if int(inventory.get(kind, 0)) <= 0:
+	if item_count(kind) <= 0:
 		message.emit(Loc.t("msg_none", [name_text]))
 		return
 	match kind:
@@ -561,6 +670,9 @@ func use_item(kind: String) -> void:
 			oxygen = minf(100.0, oxygen + 45.0)
 			Sfx.play("hiss")
 		"battery":
+			if battery >= 99.0:
+				message.emit(Loc.t("msg_full"))
+				return
 			battery = 100.0
 			Sfx.play("click")
 		"warmth":
@@ -572,8 +684,44 @@ func use_item(kind: String) -> void:
 				return
 			health = minf(100.0, health + 50.0)
 			Sfx.play("pickup")
-	inventory[kind] -= 1
+		"flare":
+			var dive := get_tree().get_first_node_in_group("dive")
+			if dive:
+				var fwd := -camera.global_transform.basis.z
+				dive.request_flare(camera.global_position + fwd * 0.6, fwd * 7.0 + velocity * 0.5)
+			Sfx.play("hiss", 1.6)
+	remove_item(kind)
 	message.emit(Loc.t("msg_used", [name_text]))
+
+
+func drop_slot(i: int) -> void:
+	var kind: String = inventory[i].kind
+	if kind == "":
+		return
+	_take_one(i)
+	_drop(kind)
+	message.emit(Loc.t("msg_dropped", [Loc.t(Pickup.DEFS[kind].key)]))
+
+
+func _drop(kind: String) -> void:
+	var dive := get_tree().get_first_node_in_group("dive")
+	if dive:
+		var fwd := -cam_yaw.global_transform.basis.z
+		dive.request_drop(kind, global_position + fwd * 0.9 + Vector3.UP * 0.2)
+
+
+## Valuables are only worth something once they are carried into a safe room.
+func _bank_valuables() -> void:
+	var total := 0
+	for i in SLOTS:
+		var sl := inventory[i]
+		if sl.kind != "" and Pickup.DEFS[sl.kind].has("money"):
+			total += int(Pickup.DEFS[sl.kind].money) * int(sl.n)
+			inventory[i] = {"kind": "", "n": 0}
+	if total > 0:
+		money += total
+		message.emit(Loc.t("msg_banked", [total]))
+		Sfx.play("coin")
 
 
 func _find_focus() -> Node:
@@ -637,6 +785,7 @@ func _process(delta: float) -> void:
 			flashlight.global_position = arms.torch_tip.global_position
 		else:
 			flashlight.position = Vector3(-0.35, -0.1, -0.4)
+	_update_bubbles()
 	# Pressure strain makes the view sway (5.5).
 	var sway := maxf(0.0, strain - 40.0) / 60.0
 	cam_pitch.rotation.z = sin(_t * 1.3) * 0.05 * sway

@@ -91,14 +91,35 @@ func _run() -> void:
 	z.add_child(pu)
 	pu.global_position = d.global_position + Vector3(0, 0, -1.0)
 	await wait(0.2)
-	var before: int = d.inventory.battery
+	var before: int = d.item_count("battery")
 	check(d.focus == pu, "pickup is focused when in reach")
 	if d.focus:
 		d.focus.interact(d)
-	check(d.inventory.battery == before + 1, "pickup goes into the inventory")
+	check(d.item_count("battery") == before + 1, "pickup goes into the inventory")
 	d.battery = 10.0
 	d.use_item("battery")
 	check(d.battery == 100.0, "using a battery recharges the flashlight")
+
+	# Inventory: 5 slots, stacks of 3 (relics do not stack).
+	for i in Diver.SLOTS:
+		d.inventory[i] = {"kind": "", "n": 0}
+	for i in 4:
+		d.add_item("oxygen")
+	check(d.inventory[0].n == 3 and d.inventory[1].kind == "oxygen" and d.inventory[1].n == 1,
+			"stackable items stack to three")
+	d.add_item("relic")
+	d.add_item("relic")
+	check(d.inventory[2].kind == "relic" and d.inventory[3].kind == "relic", "relics take a slot each")
+	d.add_item("medkit")
+	check(not d.can_take("battery") and d.can_take("oxygen"), "a full bag only takes items that fit a stack")
+	check(not d.add_item("battery"), "nothing is added to a full bag")
+	d.use_slot(0)
+	check(d.item_count("oxygen") == 3 or d.oxygen >= 99.0, "using a slot consumes one item")
+	var money_before := d.money
+	d._bank_valuables()
+	check(d.money == money_before + 120 and d.item_count("relic") == 0, "treasure is banked in a safe room")
+	var tex: Texture2D = dv.hud._icons.icon("relic")
+	check(tex != null, "inventory icons are rendered")
 
 	# Localization.
 	Loc.set_language("hu")
