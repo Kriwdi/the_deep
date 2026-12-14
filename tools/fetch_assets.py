@@ -1,0 +1,103 @@
+#!/usr/bin/env python3
+"""Download the CC0 assets the game uses from Poly Haven (polyhaven.com).
+
+All Poly Haven assets are CC0 (public domain). The script writes the files to
+assets/ph/ and records every asset with its authors in
+assets/ph/CREDITS.json; docs/ASSET_LICENSES.md summarises it.
+
+Usage: python3 tools/fetch_assets.py [--sizes]  (--sizes only prints sizes)
+"""
+import json
+import os
+import sys
+import urllib.request
+
+API = "https://api.polyhaven.com"
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "assets", "ph")
+
+# Surface textures (1k): diffuse, OpenGL normal map, AO/rough/metal packed.
+TEXTURES = [
+    "coast_sand_01",      # sea floor sand
+    "coral_gravel",       # coarse sand / rubble patches
+    "rock_face_03",       # canyon walls
+    "mossy_rock",         # overgrown rock in the shallows
+    "rusty_metal_02",     # wreck metal, rusty props
+    "wood_floor_deck",    # boat deck
+    "metal_plate",        # station walls and floor
+    "painted_metal_shutter",  # boat hull and cabin
+    "concrete_wall_008",  # station structure
+    "denim_fabric",       # weave detail on the dive suits
+]
+
+# Models (glTF, 1k textures).
+MODELS = [
+    "rock_moss_set_01", "rock_moss_set_02", "boulder_01", 
+    "namaqualand_boulder_02", "stone_01",
+    "rock_07", "dutch_ship_large_01", "treasure_chest", "wooden_crate_01",
+    "Barrel_01", "barrel_03", "lambis_shell", "ocean_buoy", "lifebuoy",
+    "medical_box", "cannon_01", "old_military_crate", "caged_hanging_light",
+    "steel_frame_shelves_01", "metal_tool_chest", "portable_generator",
+    "vintage_radio_transceiver", "small_lpg_tank", "signal_flashlight",
+    "modular_industrial_pipes_01",
+]
+
+HDRIS = ["kloofendal_48d_partly_cloudy_puresky"]
+
+
+HEADERS = {"User-Agent": "deep-asset-fetcher/1.0"}
+
+
+def get_json(url):
+    with urllib.request.urlopen(urllib.request.Request(url, headers=HEADERS), timeout=60) as r:
+        return json.load(r)
+
+
+def fetch(url, dest):
+    if os.path.exists(dest) and os.path.getsize(dest) > 0:
+        return 0
+    os.makedirs(os.path.dirname(dest), exist_ok=True)
+    with urllib.request.urlopen(urllib.request.Request(url, headers=HEADERS), timeout=120) as r, open(dest + ".part", "wb") as f:
+        f.write(r.read())
+    os.replace(dest + ".part", dest)
+    return os.path.getsize(dest)
+
+
+def main():
+    sizes_only = "--sizes" in sys.argv
+    credits = {}
+    total = 0
+    for kind, names in (("texture", TEXTURES), ("model", MODELS), ("hdri", HDRIS)):
+        for name in names:
+            info = get_json(f"{API}/info/{name}")
+            files = get_json(f"{API}/files/{name}")
+            jobs = []
+            if kind == "texture":
+                for key in ("Diffuse", "nor_gl", "arm"):
+                    f = files[key]["1k"]["jpg"]
+                    jobs.append((f["url"], os.path.join(ROOT, "textures", name, f"{name}_{key.lower()}.jpg"), f["size"]))
+            elif kind == "model":
+                g = files["gltf"]["1k"]["gltf"]
+                base = os.path.join(ROOT, "models", name)
+                jobs.append((g["url"], os.path.join(base, f"{name}.gltf"), g["size"]))
+                for rel, f in g["include"].items():
+                    jobs.append((f["url"], os.path.join(base, rel), f["size"]))
+            else:
+                f = files["hdri"]["2k"]["hdr"]
+                jobs.append((f["url"], os.path.join(ROOT, "hdri", f"{name}.hdr"), f["size"]))
+            size = sum(j[2] for j in jobs)
+            total += size
+            print(f"{kind:8} {name:32} {size / 1e6:6.1f} MB  polys={info.get('polycount', '-')}")
+            credits[name] = {"type": kind, "name": info.get("name", name),
+                             "authors": sorted(info.get("authors", {}).keys()),
+                             "license": "CC0 1.0", "source": f"https://polyhaven.com/a/{name}"}
+            if not sizes_only:
+                for url, dest, _ in jobs:
+                    fetch(url, dest)
+    print(f"total {total / 1e6:.1f} MB")
+    if not sizes_only:
+        with open(os.path.join(ROOT, "CREDITS.json"), "w") as f:
+            json.dump(credits, f, indent=1, sort_keys=True)
+
+
+if __name__ == "__main__":
+    main()

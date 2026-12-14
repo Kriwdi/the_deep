@@ -16,7 +16,8 @@ const UP := Basis(Vector3.RIGHT, -PI / 2)
 
 
 static func material() -> ShaderMaterial:
-	return SeaLife.reef_mat(0.1)
+	# Fabric weave (scanned, CC0) gives the suits a real neoprene-like surface.
+	return SeaLife.textured_mat("denim_fabric", "", 0.09, 0.55, 0.35)
 
 
 static func _key(name: String, c: Color, extra: Variant = 0) -> String:

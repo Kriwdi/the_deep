@@ -54,7 +54,7 @@ static func dive_boat() -> Node3D:
 	var root := Node3D.new()
 	root.name = "DiveBoat"
 	var mesh: ArrayMesh = MeshLib.cached("dive_boat", _build_boat)
-	_body(root, mesh, SeaLife.reef_mat(0.15), true)
+	_body(root, mesh, SeaLife.textured_mat("painted_metal_shutter", "wood_floor_deck", 1.2, 0.5), true)
 	var glass := MeshInstance3D.new()
 	glass.mesh = MeshLib.cached("dive_boat_glass", func() -> ArrayMesh:
 		var st := MeshLib.begin()

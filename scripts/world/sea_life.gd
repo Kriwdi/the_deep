@@ -30,6 +30,8 @@ static func creature_mat(mode: int, params: Dictionary = {}) -> ShaderMaterial:
 
 ## World shader with vertex colours: reef growth gets caustics and detail.
 static func reef_mat(detail: float = 0.5) -> ShaderMaterial:
+	if detail >= 0.3:
+		return textured_mat("mossy_rock", "", 0.8, 0.8)
 	var key := "reef|%s" % detail
 	if _mats.has(key):
 		return _mats[key]
@@ -39,6 +41,30 @@ static func reef_mat(detail: float = 0.5) -> ShaderMaterial:
 	m.set_shader_parameter("detail", detail)
 	m.set_shader_parameter("bump", detail)
 	m.set_shader_parameter("roughness", 0.75)
+	_mats[key] = m
+	return m
+
+
+## World shader with vertex colours plus scanned texture detail.
+static func textured_mat(paint: String, wood: String = "", tile: float = 1.5, roughness: float = 0.6, strength: float = 0.8) -> ShaderMaterial:
+	var key := "tex|%s|%s|%s|%s|%s" % [paint, wood, tile, roughness, strength]
+	if _mats.has(key):
+		return _mats[key]
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://shaders/world.gdshader")
+	m.set_shader_parameter("use_vertex_color", true)
+	m.set_shader_parameter("detail", 0.0)
+	m.set_shader_parameter("bump", 0.0)
+	m.set_shader_parameter("roughness", roughness)
+	m.set_shader_parameter("use_tex", true)
+	m.set_shader_parameter("tex_a", Assets.tex(paint, "diffuse"))
+	m.set_shader_parameter("tex_n", Assets.tex(paint, "nor_gl"))
+	m.set_shader_parameter("tex_tile", tile)
+	m.set_shader_parameter("tex_strength", strength)
+	if wood != "":
+		m.set_shader_parameter("wood_by_color", true)
+		m.set_shader_parameter("wood_a", Assets.tex(wood, "diffuse"))
+		m.set_shader_parameter("wood_n", Assets.tex(wood, "nor_gl"))
 	_mats[key] = m
 	return m
 

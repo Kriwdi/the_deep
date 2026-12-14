@@ -11,18 +11,31 @@ var time_of_day := 0.3  # 0..1, 0.5 = noon
 var day_factor := 1.0
 var env := Environment.new()
 var sun := DirectionalLight3D.new()
-var _sky_mat := ProceduralSkyMaterial.new()
+var _sky_mat := PanoramaSkyMaterial.new()
+var horizon := Color(0.75, 0.85, 0.95)
 var _snow: GPUParticles3D
 
 
 func _ready() -> void:
+	# Photographed sky (CC0 HDRI, Poly Haven).
+	_sky_mat.panorama = load("res://assets/ph/hdri/kloofendal_48d_partly_cloudy_puresky.hdr")
 	var sky := Sky.new()
 	sky.sky_material = _sky_mat
+	sky.radiance_size = Sky.RADIANCE_SIZE_128
+	sky.process_mode = Sky.PROCESS_MODE_INCREMENTAL
 	env.sky = sky
-	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.tonemap_mode = Environment.TONE_MAPPER_ACES
+	env.tonemap_exposure = 1.1
+	env.tonemap_white = 6.0
 	env.glow_enabled = true
-	env.glow_intensity = 0.7
-	env.glow_bloom = 0.05
+	env.glow_intensity = 0.6
+	env.glow_strength = 1.0
+	env.glow_bloom = 0.08
+	env.glow_hdr_threshold = 0.9
+	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
+	env.adjustment_enabled = true
+	env.adjustment_contrast = 1.08
+	env.adjustment_saturation = 1.08
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.fog_enabled = true
 	var we := WorldEnvironment.new()
@@ -41,6 +54,10 @@ func apply_quality() -> void:
 	env.ssao_enabled = high
 	env.ssao_radius = 1.2
 	env.ssao_intensity = 1.6
+	env.ssil_enabled = high
+	env.ssil_radius = 4.0
+	env.ssil_intensity = 0.8
+	env.ssr_enabled = false
 	env.volumetric_fog_enabled = false
 	env.set_meta("allow_volumetric", high)
 	sun.shadow_enabled = true
@@ -105,15 +122,13 @@ func update_for(cam_pos: Vector3, zone: Zone, delta: float) -> void:
 	sun.rotation = Vector3(-deg_to_rad(elev), deg_to_rad(30.0 + time_of_day * 120.0), 0)
 	sun.light_color = Color(1.0, 0.6, 0.35).lerp(Color(1.0, 0.97, 0.9), smoothstep(0.0, 0.4, s))
 
-	var day_sky := Color(0.25, 0.55, 0.95)
-	var night_sky := Color(0.02, 0.03, 0.08)
-	_sky_mat.sky_top_color = night_sky.lerp(day_sky, day_factor)
 	var sunset := clampf(1.0 - absf(s - 0.1) * 4.0, 0.0, 1.0) * 0.5
-	_sky_mat.sky_horizon_color = Color(0.05, 0.06, 0.12).lerp(Color(0.75, 0.85, 0.95), day_factor) \
-			.lerp(Color(1.0, 0.6, 0.4), sunset)
-	_sky_mat.ground_horizon_color = _sky_mat.sky_horizon_color
-	_sky_mat.ground_bottom_color = Color(0.05, 0.2, 0.3) * (0.2 + day_factor)
-
+	horizon = Color(0.05, 0.06, 0.12).lerp(Color(0.75, 0.85, 0.95), day_factor).lerp(Color(1.0, 0.6, 0.4), sunset)
+	# Only touch the sky when its brightness really changes: every change
+	# re-filters the radiance map.
+	var sky_e := snappedf(0.04 + 0.96 * day_factor, 0.05)
+	if not is_equal_approx(sky_e, _sky_mat.energy_multiplier):
+		_sky_mat.energy_multiplier = sky_e
 	var light := 0.15 + 0.85 * day_factor
 	var depth := maxf(0.0, Zone.SEA_LEVEL - cam_pos.y)
 	var d01 := clampf(depth / 70.0, 0.0, 1.0)
@@ -136,8 +151,9 @@ func update_for(cam_pos: Vector3, zone: Zone, delta: float) -> void:
 		env.fog_light_energy = 1.0
 		env.fog_density = 0.03 + d01 * 0.045
 		env.fog_sky_affect = 1.0
+		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 		env.ambient_light_color = Color(0.5, 0.85, 0.95).lerp(Color(0.12, 0.2, 0.4), d01)
-		env.ambient_light_energy = light * (1.0 - d01 * 0.9) * 0.55 + 0.03
+		env.ambient_light_energy = light * (1.0 - d01 * 0.85) * 0.7 + 0.05
 		sun.light_energy = day_factor * pow(1.0 - d01, 2.5) * 0.85
 		env.volumetric_fog_density = 0.012 + d01 * 0.02
 		env.volumetric_fog_albedo = fc.lightened(0.3)
@@ -152,14 +168,16 @@ func update_for(cam_pos: Vector3, zone: Zone, delta: float) -> void:
 		env.background_color = Color(0.02, 0.03, 0.05)
 		env.fog_density = 0.01
 		env.fog_light_color = Color(0.05, 0.07, 0.1)
+		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 		env.ambient_light_color = Color(0.5, 0.55, 0.65)
 		env.ambient_light_energy = 0.25
 		sun.light_energy = 0.0
 	else:
 		env.background_mode = Environment.BG_SKY
 		env.fog_density = 0.002
-		env.fog_light_color = _sky_mat.sky_horizon_color
+		env.fog_light_color = horizon
 		env.fog_sky_affect = 0.0
-		env.ambient_light_color = Color(0.7, 0.8, 0.9)
-		env.ambient_light_energy = 0.12 + 0.4 * day_factor
-		sun.light_energy = day_factor * 1.0
+		env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+		env.ambient_light_sky_contribution = 1.0
+		env.ambient_light_energy = 0.3 + 0.7 * day_factor
+		sun.light_energy = day_factor * 1.6

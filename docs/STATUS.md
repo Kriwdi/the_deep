@@ -2,6 +2,16 @@
 
 What exists in the game today, mapped to the GDD. Update this file with every feature.
 
+## v0.4 – semi-realistic look (CC0 scanned assets)
+
+- **Scanned assets from Poly Haven (CC0)** in `assets/ph/`, fetched by `tools/fetch_assets.py` and listed in `docs/ASSET_LICENSES.md`: PBR textures, rocks and boulders, a sunken sailing ship, crates, barrels, cannons, a treasure chest, a buoy, conch shells, station props and a photographed sky.
+- **Terrain:** twice the mesh resolution, smooth normals, new `shaders/terrain.gdshader` blending scanned sand, coral gravel, rock face and mossy rock by slope, depth and noise (triplanar on the walls), with caustics.
+- **Lighting:** HDRI sky, ACES tonemapping, soft-light bloom, colour adjustment, SSIL on High.
+- **Wreck:** a sunken three-master heeled over on the canyon floor (sails gone, darkened), with spilled cargo; loot lies beside it.
+- **Props and items:** scanned buoy, safe room furniture (generator, radio, tool chest, gas bottles, caged lamps, pipe bundles) on concrete and steel; pickups use scanned models with a soft glow.
+- **Detail shading:** procedural meshes (boat, station, corals, diver suits) get scanned texture detail and normal maps through the shared world shader.
+- **Hungarian text rewritten** to read naturally.
+
 ## v0.3 – detailed art pass
 
 - **Diver character rebuilt** (`scripts/player/diver_parts.gd`): smooth lofted body with two-tone suit panels, front zip and collar; buoyancy vest with pockets, shoulder straps, chest strap and inflator hose; weight belt with lead blocks; tank with bands, label, valve and first stage; primary hose to the mouth, yellow spare regulator on the chest, pressure gauge on the hip; dive knife on the right thigh; hood with crest, full-face mask with frame, strap and regulator; a face with eyes behind the glass; gloves with fingers and thumbs; booties, foot pockets and blade fins with rails; wrist torch and dive computer.

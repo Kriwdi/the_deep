@@ -1,0 +1,337 @@
+{
+ "Barrel_01": {
+  "authors": [
+   "Jorge Camacho"
+  ],
+  "license": "CC0 1.0",
+  "name": "Barrel_01",
+  "source": "https://polyhaven.com/a/Barrel_01",
+  "type": "model"
+ },
+ "barrel_03": {
+  "authors": [
+   "Serhii Khromov"
+  ],
+  "license": "CC0 1.0",
+  "name": "Barrel 03",
+  "source": "https://polyhaven.com/a/barrel_03",
+  "type": "model"
+ },
+ "boulder_01": {
+  "authors": [
+   "Rico Cilliers"
+  ],
+  "license": "CC0 1.0",
+  "name": "Boulder 01",
+  "source": "https://polyhaven.com/a/boulder_01",
+  "type": "model"
+ },
+ "caged_hanging_light": {
+  "authors": [
+   "Ulan Cabanilla"
+  ],
+  "license": "CC0 1.0",
+  "name": "Caged Hanging Light",
+  "source": "https://polyhaven.com/a/caged_hanging_light",
+  "type": "model"
+ },
+ "cannon_01": {
+  "authors": [
+   "James Ray Cock",
+   "Yann Kervran"
+  ],
+  "license": "CC0 1.0",
+  "name": "Cannon 01",
+  "source": "https://polyhaven.com/a/cannon_01",
+  "type": "model"
+ },
+ "coast_sand_01": {
+  "authors": [
+   "Rob Tuytel"
+  ],
+  "license": "CC0 1.0",
+  "name": "Coast Sand 01",
+  "source": "https://polyhaven.com/a/coast_sand_01",
+  "type": "texture"
+ },
+ "concrete_wall_008": {
+  "authors": [
+   "Charlotte Baglioni",
+   "Dario Barresi"
+  ],
+  "license": "CC0 1.0",
+  "name": "Concrete Wall 008",
+  "source": "https://polyhaven.com/a/concrete_wall_008",
+  "type": "texture"
+ },
+ "coral_gravel": {
+  "authors": [
+   "Rob Tuytel"
+  ],
+  "license": "CC0 1.0",
+  "name": "Coral Gravel",
+  "source": "https://polyhaven.com/a/coral_gravel",
+  "type": "texture"
+ },
+ "denim_fabric": {
+  "authors": [
+   "Rob Tuytel"
+  ],
+  "license": "CC0 1.0",
+  "name": "Denim Fabric",
+  "source": "https://polyhaven.com/a/denim_fabric",
+  "type": "texture"
+ },
+ "dutch_ship_large_01": {
+  "authors": [
+   "James Ray Cock",
+   "Nicol\u00f2 Zubbini",
+   "Rico Cilliers"
+  ],
+  "license": "CC0 1.0",
+  "name": "Dutch Ship Large 01",
+  "source": "https://polyhaven.com/a/dutch_ship_large_01",
+  "type": "model"
+ },
+ "kloofendal_48d_partly_cloudy_puresky": {
+  "authors": [
+   "Greg Zaal",
+   "Jarod Guest"
+  ],
+  "license": "CC0 1.0",
+  "name": "Kloofendal 48d Partly Cloudy (Pure Sky)",
+  "source": "https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky",
+  "type": "hdri"
+ },
+ "lambis_shell": {
+  "authors": [
+   "Kuutti Siitonen"
+  ],
+  "license": "CC0 1.0",
+  "name": "Lambis Shell",
+  "source": "https://polyhaven.com/a/lambis_shell",
+  "type": "model"
+ },
+ "lifebuoy": {
+  "authors": [
+   "Hank Kaamura"
+  ],
+  "license": "CC0 1.0",
+  "name": "Lifebuoy",
+  "source": "https://polyhaven.com/a/lifebuoy",
+  "type": "model"
+ },
+ "medical_box": {
+  "authors": [
+   "Ulan Cabanilla"
+  ],
+  "license": "CC0 1.0",
+  "name": "Medical Box",
+  "source": "https://polyhaven.com/a/medical_box",
+  "type": "model"
+ },
+ "metal_plate": {
+  "authors": [
+   "Rob Tuytel"
+  ],
+  "license": "CC0 1.0",
+  "name": "Metal Plate",
+  "source": "https://polyhaven.com/a/metal_plate",
+  "type": "texture"
+ },
+ "metal_tool_chest": {
+  "authors": [
+   "John Hutcheson",
+   "Yann Kervran"
+  ],
+  "license": "CC0 1.0",
+  "name": "Metal Tool Chest",
+  "source": "https://polyhaven.com/a/metal_tool_chest",
+  "type": "model"
+ },
+ "modular_industrial_pipes_01": {
+  "authors": [
+   "Jorge Camacho"
+  ],
+  "license": "CC0 1.0",
+  "name": "Modular Industrial Pipes 01",
+  "source": "https://polyhaven.com/a/modular_industrial_pipes_01",
+  "type": "model"
+ },
+ "mossy_rock": {
+  "authors": [
+   "Rob Tuytel"
+  ],
+  "license": "CC0 1.0",
+  "name": "Mossy Rock",
+  "source": "https://polyhaven.com/a/mossy_rock",
+  "type": "texture"
+ },
+ "namaqualand_boulder_02": {
+  "authors": [
+   "Greg Zaal",
+   "Rico Cilliers"
+  ],
+  "license": "CC0 1.0",
+  "name": "Namaqualand Boulder 02",
+  "source": "https://polyhaven.com/a/namaqualand_boulder_02",
+  "type": "model"
+ },
+ "ocean_buoy": {
+  "authors": [
+   "Mateusz Sadek"
+  ],
+  "license": "CC0 1.0",
+  "name": "Ocean Buoy",
+  "source": "https://polyhaven.com/a/ocean_buoy",
+  "type": "model"
+ },
+ "old_military_crate": {
+  "authors": [
+   "Jack Mava"
+  ],
+  "license": "CC0 1.0",
+  "name": "Old Military Crate",
+  "source": "https://polyhaven.com/a/old_military_crate",
+  "type": "model"
+ },
+ "painted_metal_shutter": {
+  "authors": [
+   "Charlotte Baglioni",
+   "Dario Barresi",
+   "Rico Cilliers"
+  ],
+  "license": "CC0 1.0",
+  "name": "Painted Metal Shutter",
+  "source": "https://polyhaven.com/a/painted_metal_shutter",
+  "type": "texture"
+ },
+ "portable_generator": {
+  "authors": [
+   "James Ray Cock"
+  ],
+  "license": "CC0 1.0",
+  "name": "Portable Generator",
+  "source": "https://polyhaven.com/a/portable_generator",
+  "type": "model"
+ },
+ "rock_07": {
+  "authors": [
+   "Jenelle van Heerden"
+  ],
+  "license": "CC0 1.0",
+  "name": "Rock 07",
+  "source": "https://polyhaven.com/a/rock_07",
+  "type": "model"
+ },
+ "rock_face_03": {
+  "authors": [
+   "Dario Barresi",
+   "Rico Cilliers"
+  ],
+  "license": "CC0 1.0",
+  "name": "Rock Face 03",
+  "source": "https://polyhaven.com/a/rock_face_03",
+  "type": "texture"
+ },
+ "rock_moss_set_01": {
+  "authors": [
+   "Kless Gyzen"
+  ],
+  "license": "CC0 1.0",
+  "name": "Rock Moss Set 01",
+  "source": "https://polyhaven.com/a/rock_moss_set_01",
+  "type": "model"
+ },
+ "rock_moss_set_02": {
+  "authors": [
+   "Kless Gyzen"
+  ],
+  "license": "CC0 1.0",
+  "name": "Rock Moss Set 02",
+  "source": "https://polyhaven.com/a/rock_moss_set_02",
+  "type": "model"
+ },
+ "rusty_metal_02": {
+  "authors": [
+   "Rob Tuytel"
+  ],
+  "license": "CC0 1.0",
+  "name": "Rusty Metal 02",
+  "source": "https://polyhaven.com/a/rusty_metal_02",
+  "type": "texture"
+ },
+ "signal_flashlight": {
+  "authors": [
+   "Ji\u0159\u00ed Pt\u00e1\u010dek"
+  ],
+  "license": "CC0 1.0",
+  "name": "Signal Flashlight",
+  "source": "https://polyhaven.com/a/signal_flashlight",
+  "type": "model"
+ },
+ "small_lpg_tank": {
+  "authors": [
+   "Ulan Cabanilla"
+  ],
+  "license": "CC0 1.0",
+  "name": "Small Lpg Tank",
+  "source": "https://polyhaven.com/a/small_lpg_tank",
+  "type": "model"
+ },
+ "steel_frame_shelves_01": {
+  "authors": [
+   "James Ray Cock"
+  ],
+  "license": "CC0 1.0",
+  "name": "Steel Frame Shelves 01",
+  "source": "https://polyhaven.com/a/steel_frame_shelves_01",
+  "type": "model"
+ },
+ "stone_01": {
+  "authors": [
+   "Dario Barresi",
+   "Rico Cilliers"
+  ],
+  "license": "CC0 1.0",
+  "name": "Stone 01",
+  "source": "https://polyhaven.com/a/stone_01",
+  "type": "model"
+ },
+ "treasure_chest": {
+  "authors": [
+   "Rico Cilliers"
+  ],
+  "license": "CC0 1.0",
+  "name": "Treasure Chest",
+  "source": "https://polyhaven.com/a/treasure_chest",
+  "type": "model"
+ },
+ "vintage_radio_transceiver": {
+  "authors": [
+   "Mateusz Sadek"
+  ],
+  "license": "CC0 1.0",
+  "name": "Vintage Radio Transceiver",
+  "source": "https://polyhaven.com/a/vintage_radio_transceiver",
+  "type": "model"
+ },
+ "wood_floor_deck": {
+  "authors": [
+   "Dimitrios Savva"
+  ],
+  "license": "CC0 1.0",
+  "name": "Wood Floor Deck",
+  "source": "https://polyhaven.com/a/wood_floor_deck",
+  "type": "texture"
+ },
+ "wooden_crate_01": {
+  "authors": [
+   "James Ray Cock"
+  ],
+  "license": "CC0 1.0",
+  "name": "Wooden Crate 01",
+  "source": "https://polyhaven.com/a/wooden_crate_01",
+  "type": "model"
+ }
+}

@@ -12,7 +12,7 @@ const SEA_LEVEL := 0.0
 const Z_START := 40.0
 const Z_END := -400.0
 const X_HALF := 75.0
-const STEP := 2.5
+const STEP := 1.25
 const CANYON_LEN := 380.0
 const MAX_DEPTH := 62.0
 
@@ -127,78 +127,84 @@ func _build_terrain() -> void:
 	for iz in nz:
 		for ix in nx:
 			hts[iz * nx + ix] = floor_height(-X_HALF + ix * STEP, Z_START - iz * STEP)
-
 	var verts := PackedVector3Array()
 	var normals := PackedVector3Array()
 	var colors := PackedColorArray()
+	verts.resize(nx * nz)
+	normals.resize(nx * nz)
+	colors.resize(nx * nz)
+	for iz in nz:
+		for ix in nx:
+			var k := iz * nx + ix
+			var p := Vector3(-X_HALF + ix * STEP, hts[k], Z_START - iz * STEP)
+			var hl := hts[iz * nx + maxi(ix - 1, 0)]
+			var hr := hts[iz * nx + mini(ix + 1, nx - 1)]
+			var hf := hts[maxi(iz - 1, 0) * nx + ix]
+			var hb := hts[mini(iz + 1, nz - 1) * nx + ix]
+			# z decreases with iz, so "forward" (iz-1) is +z.
+			var n := Vector3(hl - hr, 2.0 * STEP, hb - hf).normalized()
+			verts[k] = p
+			normals[k] = n
+			colors[k] = _terrain_tint(p)
+	var idx := PackedInt32Array()
+	var faces := PackedVector3Array()
 	for iz in nz - 1:
 		for ix in nx - 1:
-			var x0 := -X_HALF + ix * STEP
-			var z0 := Z_START - iz * STEP
-			var p00 := Vector3(x0, hts[iz * nx + ix], z0)
-			var p10 := Vector3(x0 + STEP, hts[iz * nx + ix + 1], z0)
-			var p01 := Vector3(x0, hts[(iz + 1) * nx + ix], z0 - STEP)
-			var p11 := Vector3(x0 + STEP, hts[(iz + 1) * nx + ix + 1], z0 - STEP)
-			_tri(verts, normals, colors, p00, p11, p10)
-			_tri(verts, normals, colors, p00, p01, p11)
-
+			var a := iz * nx + ix
+			var b := a + 1
+			var c := a + nx
+			var d := c + 1
+			idx.append_array([a, d, b, a, c, d])
+			faces.append_array([verts[a], verts[d], verts[b], verts[a], verts[c], verts[d]])
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = verts
 	arrays[Mesh.ARRAY_NORMAL] = normals
 	arrays[Mesh.ARRAY_COLOR] = colors
+	arrays[Mesh.ARRAY_INDEX] = idx
 	var am := ArrayMesh.new()
 	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	var m := ShaderMaterial.new()
-	m.shader = preload("res://shaders/world.gdshader")
-	m.set_shader_parameter("use_vertex_color", true)
-	m.set_shader_parameter("detail", 1.0)
-	m.set_shader_parameter("bump", 1.2)
-	m.set_shader_parameter("ripples", 1.0)
-	m.set_shader_parameter("roughness", 0.95)
-
 	var body := StaticBody3D.new()
 	body.name = "Terrain"
 	add_child(body)
 	var mi := MeshInstance3D.new()
 	mi.mesh = am
-	mi.material_override = m
+	mi.material_override = terrain_material()
 	body.add_child(mi)
 	var shape := ConcavePolygonShape3D.new()
 	shape.backface_collision = true
-	shape.set_faces(verts)
+	shape.set_faces(faces)
 	var cs := CollisionShape3D.new()
 	cs.shape = shape
 	body.add_child(cs)
 
 
-func _tri(verts: PackedVector3Array, normals: PackedVector3Array, colors: PackedColorArray,
-		a: Vector3, b: Vector3, c: Vector3) -> void:
-	var n := (b - a).cross(c - a).normalized()
-	if n.y < 0.0:
-		n = -n
-	var col := _terrain_color((a + b + c) / 3.0, n)
-	for p in [a, b, c]:
-		verts.append(p)
-		normals.append(n)
-		colors.append(col)
+static var _terrain_mat: ShaderMaterial
 
 
-func _terrain_color(c: Vector3, n: Vector3) -> Color:
-	var depth := clampf(-c.y / MAX_DEPTH, 0.0, 1.0)
-	var sand := Color(0.86, 0.74, 0.5).lerp(Color(0.36, 0.42, 0.55), depth)
-	var rock := Color(0.66, 0.52, 0.42).lerp(Color(0.24, 0.27, 0.36), depth)
-	var col := sand.lerp(rock, 1.0 - smoothstep(0.6, 0.85, n.y))
-	if c.y > 0.4:
-		col = Color(0.98, 0.9, 0.66) if n.y > 0.8 else Color(0.72, 0.6, 0.48)
-		if c.y > 1.8 and n.y > 0.85:
-			col = Color(0.45, 0.72, 0.32)
-	var patch := _noise.get_noise_2d(c.x * 2.0 + 50.0, c.z * 2.0)
-	if depth < 0.45 and patch > 0.3 and c.y < 0.0:
-		col = col.lerp(Color(1.0, 0.45, 0.55), 0.35)
-	elif depth > 0.55 and patch > 0.4:
-		col = col.lerp(Color(0.2, 0.5, 0.6), 0.3)
-	return col * (0.93 + _rng.randf() * 0.1)
+## Scanned sand / gravel / rock / moss layers (shared by every zone).
+static func terrain_material() -> ShaderMaterial:
+	if _terrain_mat:
+		return _terrain_mat
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://shaders/terrain.gdshader")
+	for layer in [["sand", "coast_sand_01"], ["gravel", "coral_gravel"], ["rock", "rock_face_03"], ["moss", "mossy_rock"]]:
+		m.set_shader_parameter(layer[0] + "_albedo", Assets.tex(layer[1], "diffuse"))
+		m.set_shader_parameter(layer[0] + "_normal", Assets.tex(layer[1], "nor_gl"))
+		m.set_shader_parameter(layer[0] + "_arm", Assets.tex(layer[1], "arm"))
+	_terrain_mat = m
+	return m
+
+
+## Vertex tint: neutral in the shallows, cooler and darker with depth,
+## bleached on the dry shore.
+func _terrain_tint(p: Vector3) -> Color:
+	var depth := clampf(-p.y / MAX_DEPTH, 0.0, 1.0)
+	var c := Color(1.0, 0.98, 0.94).lerp(Color(0.62, 0.7, 0.82), depth)
+	if p.y > 0.3:
+		c = Color(1.12, 1.08, 1.0)
+	var v := 0.94 + _noise.get_noise_2d(p.x * 0.7 + 90.0, p.z * 0.7) * 0.12
+	return Color(c.r * v, c.g * v, c.b * v)
 
 
 func _build_sea_surface() -> void:
@@ -248,11 +254,10 @@ func _build_spawn_area() -> void:
 	var buoy := Node3D.new()
 	buoy.position = Vector3(cx + 6.0, SEA_LEVEL, z - 4.0)
 	add_child(buoy)
-	BuildKit.mesh(buoy, BuildKit.low_poly_sphere(0.6, 8, 4), Vector3(0, 0.1, 0), BuildKit.mat(Color(1.0, 0.5, 0.1), 0.3))
-	BuildKit.mesh(buoy, BuildKit.cylinder(0.05, 0.05, 1.8, 5), Vector3(0, 1.2, 0), BuildKit.mat(Color(0.2, 0.2, 0.2)))
-	var flag := BoxMesh.new()
-	flag.size = Vector3(0.7, 0.45, 0.03)
-	BuildKit.mesh(buoy, flag, Vector3(0.38, 1.8, 0), BuildKit.mat(Color(0.95, 0.15, 0.15)))
+	var buoy_model := Assets.model("ocean_buoy")
+	buoy_model.scale = Vector3.ONE * 1.3
+	buoy_model.position = Vector3(0, -0.15, 0)
+	buoy.add_child(buoy_model)
 	var rope_len := SEA_LEVEL - floor_height(buoy.position.x, buoy.position.z)
 	BuildKit.mesh(buoy, BuildKit.cylinder(0.03, 0.03, rope_len, 4), Vector3(0, -rope_len * 0.5, 0), BuildKit.mat(Color(0.9, 0.85, 0.6)))
 
@@ -290,12 +295,16 @@ func _chamber(pos2: Vector2, size: Vector3, yaw: float, water_off: float,
 	BuildKit.box(pk, Vector3(-(gap_w + side) * 0.5, mid, fz), Vector3(side, h, t), col)
 	BuildKit.box(pk, Vector3((gap_w + side) * 0.5, mid, fz), Vector3(side, h, t), col)
 	BuildKit.box(pk, Vector3(0, (gap_top + size.y) * 0.5, fz), Vector3(gap_w, size.y - gap_top, t), col)
+	# Scanned rock texture on the shell (the safe room re-skins its own).
+	var rock_surface := Assets.surface("rock_face_03", 5.0, col.lightened(0.4))
+	for n in pk.find_children("*", "MeshInstance3D", true, false):
+		(n as MeshInstance3D).material_override = rock_surface
 	# Rough rocks on top so it reads as a natural dome from outside.
 	for i in 6:
 		var r := _rng.randf_range(1.5, 3.0)
 		BuildKit.mesh(pk, BuildKit.low_poly_sphere(r, 6, 4),
 				Vector3(_rng.randf_range(-size.x, size.x) * 0.4, size.y + t + r * 0.55, _rng.randf_range(-size.z, size.z) * 0.4),
-				BuildKit.mat(col.darkened(0.1)))
+				rock_surface)
 	# Dry ledge at the back, its top just above the water line.
 	var ledge_top := water_off + 0.2
 	BuildKit.box(pk, Vector3(0, (bottom + ledge_top) * 0.5, -size.z * 0.5 + ledge_depth * 0.5),
@@ -344,21 +353,55 @@ func _build_air_pocket(z: float) -> void:
 func _build_wreck(z: float) -> void:
 	var w := canyon_half_width(z)
 	var x := canyon_center(z) + _rng.randf_range(-0.4, 0.4) * w
-	var wreck := Vessels.wreck(seed_value)
-	wreck.position = Vector3(x, floor_height(x, z) + 0.6, z)
-	wreck.rotation = Vector3(deg_to_rad(4), _rng.randf() * TAU, deg_to_rad(16))
+	var wreck := Node3D.new()
+	wreck.name = "HarborWreck"
+	var yaw := _rng.randf_range(-0.5, 0.5) + (PI if _rng.randf() < 0.5 else 0.0)
+	wreck.position = Vector3(x, floor_height(x, z) - 1.2, z)
+	# Lies along the canyon, heeled over onto its side.
+	wreck.rotation = Vector3(0, PI * 0.5 + yaw, 0)
 	add_child(wreck)
-	# Better loot inside the torn stern and on the deck (side route, GDD 4).
-	_add_pickup(wreck.to_global(Vector3(0.6, -0.6, 4.0)), "relic")
-	_add_pickup(wreck.to_global(Vector3(-0.8, -0.7, 5.5)), "medkit")
-	_add_pickup(wreck.to_global(Vector3(0.0, 1.7, -3.1)), "battery")
-	_add_pickup(wreck.to_global(Vector3(-1.2, -0.6, 2.8)), "pearl")
+	var hulk := Node3D.new()
+	hulk.rotation = Vector3(deg_to_rad(38), 0, deg_to_rad(3))
+	hulk.scale = Vector3.ONE * 0.62
+	wreck.add_child(hulk)
+	var ship := Assets.model("dutch_ship_large_01", Color(0.5, 0.56, 0.5))
+	ship.position = Vector3(-3.3, 0, 0)  # model origin is off-centre
+	hulk.add_child(ship)
+	for mi in ship.find_children("*", "MeshInstance3D", true, false):
+		if String(mi.name).ends_with("sails"):
+			mi.visible = false
+		elif String(mi.name).ends_with("hull"):
+			var body := StaticBody3D.new()
+			mi.add_child(body)
+			var cs := CollisionShape3D.new()
+			cs.shape = (mi as MeshInstance3D).mesh.create_trimesh_shape()
+			body.add_child(cs)
+	# Cargo spilled around the hull: crates, barrels, cannons (GDD 4 side route).
+	var debris := [["wooden_crate_01", 1.6], ["wooden_crate_01", 1.6], ["Barrel_01", 1.3], ["barrel_03", 1.3],
+			["barrel_03", 1.3], ["cannon_01", 1.0], ["cannon_01", 1.0], ["old_military_crate", 1.0], ["treasure_chest", 1.0]]
+	var spots: Array[Vector3] = []
+	for k in debris.size():
+		# Along the ship (local x) and off to either side (local z), never inside the hull.
+		var side := 1.0 if k % 2 == 0 else -1.0
+		var off := Vector3(_rng.randf_range(-9.0, 9.0), 0, side * _rng.randf_range(4.5, 9.0))
+		var q := wreck.position + off.rotated(Vector3.UP, wreck.rotation.y)
+		q.y = floor_height(q.x, q.z) - 0.05
+		var prop := Assets.model(debris[k][0], Color(0.62, 0.66, 0.6))
+		prop.position = q
+		prop.rotation = Vector3(_rng.randf_range(-0.25, 0.25), _rng.randf() * TAU, _rng.randf_range(-0.25, 0.25))
+		prop.scale = Vector3.ONE * float(debris[k][1])
+		add_child(prop)
+		spots.append(q)
+	# Better loot by the wreck (side route, GDD 4).
+	var loot := ["relic", "medkit", "battery", "pearl"]
+	for k in loot.size():
+		_add_pickup(spots[(k * 2 + 1) % spots.size()] + Vector3(0, 0.9, 0), loot[k])
 	for i in 2:
 		var school := FishSchool.new()
 		school.kind = ["yellow", "sardine"][i]
 		school.count = [18, 60][i]
 		school.seed_value = seed_value + i
-		school.position = wreck.position + Vector3(0, 3.5 + i * 2.5, 0)
+		school.position = wreck.position + Vector3(0, 6.0 + i * 3.0, 0)
 		school.radius = 5.0 + i * 3.0
 		add_child(school)
 	var lurker := Wanderer.new()
@@ -366,7 +409,7 @@ func _build_wreck(z: float) -> void:
 	lurker.span = Vector3(5, 0.6, 3)
 	lurker.period = 45.0
 	lurker.phase = _rng.randf() * TAU
-	lurker.position = wreck.position + Vector3(0, 0.5, 0)
+	lurker.position = wreck.position + Vector3(0, 2.5, 0)
 	add_child(lurker)
 
 
@@ -498,7 +541,7 @@ func _scatter_decor() -> void:
 				2:
 					place.call(SeaLife.brain_coral_mesh(_rng.randi() % 3, col.lerp(Color(0.8, 0.7, 0.4), 0.4)), reef, p, _rng.randf_range(0.4, 0.9))
 				3:
-					place.call(SeaLife.table_coral_mesh(col), reef, p, _rng.randf_range(0.7, 1.3), 0.08)
+					place.call(SeaLife.staghorn_mesh(_rng.randi() % 5, col), reef, p, _rng.randf_range(0.8, 1.4))
 				4:
 					var fan: MeshInstance3D = place.call(SeaLife.sea_fan_mesh(_rng.randi() % 4, col.darkened(0.1)),
 							SeaLife.creature_mat(2, {"amp": 0.04, "speed": 1.2, "height": 1.2, "sheen": 0.1}), p, _rng.randf_range(0.9, 1.6), 0.05)
@@ -544,31 +587,69 @@ func _scatter_decor() -> void:
 				continue
 			var k: MeshInstance3D = place.call(SeaLife.kelp_mesh(_rng.randi() % 4, snappedf(h, 1.0)), kelp_mat, Vector3(x, floor_height(x, z) - 0.1, z), 1.0, 0.05)
 			k.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	# Rocks everywhere (faceted, mossy on top).
-	for i in 130:
+	# Scanned rocks and boulders (CC0), sunk into the floor, with collision.
+	var rock_meshes: Array = []
+	for set_name in ["rock_moss_set_01", "rock_moss_set_02", "boulder_01", "namaqualand_boulder_02"]:
+		rock_meshes.append_array(Assets.meshes(set_name))
+	for i in 150:
 		var p := _random_floor_point(-0.05, 1.0, 1.0)
-		var r := _rng.randf_range(0.5, 2.2)
-		var depth := clampf(-p.y / MAX_DEPTH, 0.0, 1.0)
-		var col := Color(0.58, 0.54, 0.5).lerp(Color(0.25, 0.28, 0.35), depth)
-		var moss := Color(0.35, 0.55, 0.3).lerp(Color(0.2, 0.35, 0.4), depth)
+		var info: Dictionary = rock_meshes[_rng.randi() % rock_meshes.size()]
+		var aabb: AABB = info.aabb
+		var target := _rng.randf_range(0.8, 3.2) * (1.6 if _rng.randf() < 0.15 else 1.0)
+		var sc := target / maxf(aabb.size.x, aabb.size.z)
 		var rock := StaticBody3D.new()
-		rock.position = p + Vector3(0, -r * 0.3, 0)
-		rock.rotation.y = _rng.randf() * TAU
+		rock.position = p
+		rock.rotation = Vector3(_rng.randf_range(-0.15, 0.15), _rng.randf() * TAU, _rng.randf_range(-0.15, 0.15))
 		decor.add_child(rock)
 		var mi := MeshInstance3D.new()
-		mi.mesh = MeshLib.rock(_rng.randi() % 8, col, moss)
-		mi.material_override = SeaLife.reef_mat(1.0)
-		mi.scale = Vector3.ONE * r * 0.5
+		mi.mesh = info.mesh
+		mi.scale = Vector3.ONE * sc
+		mi.visibility_range_end = 120.0 if target > 2.0 else 70.0
+		if target < 1.5:
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		# Bottom centre of the mesh at the pivot, sunk a quarter into the sand.
+		var c := aabb.get_center()
+		mi.position = -Vector3(c.x, aabb.position.y + aabb.size.y * 0.25, c.z) * sc
 		rock.add_child(mi)
 		var cs := CollisionShape3D.new()
-		var sh := SphereShape3D.new()
-		sh.radius = r * 0.75
+		var sh := BoxShape3D.new()
+		sh.size = aabb.size * sc * Vector3(0.8, 0.75, 0.8)
 		cs.shape = sh
+		cs.position = Vector3(0, aabb.size.y * sc * 0.25, 0)
 		rock.add_child(cs)
 		# Starfish and anemones like rocks.
 		if _rng.randf() < 0.3 and p.y > -40.0:
-			var top := p + Vector3(_rng.randf_range(-0.3, 0.3) * r, r * 0.45, _rng.randf_range(-0.3, 0.3) * r)
+			var top := p + Vector3(_rng.randf_range(-0.2, 0.2) * target, aabb.size.y * sc * 0.7, _rng.randf_range(-0.2, 0.2) * target)
 			place.call(SeaLife.starfish_mesh(_rng.randi() % 4), SeaLife.reef_mat(0.3), top, _rng.randf_range(0.8, 1.3), 0.3)
+	# Pebbles: low-poly stones with the scanned rock texture (multimesh).
+	var pebble_mat := SeaLife.textured_mat("rock_face_03", "", 0.25, 0.85)
+	for v in 4:
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = MeshLib.rock(v, Color(0.42, 0.4, 0.37), Color(0.36, 0.4, 0.33))
+		mm.instance_count = 220
+		for i in 220:
+			var q := _random_floor_point(-0.04, 0.95, 0.95)
+			var b := Basis.from_euler(Vector3(_rng.randf_range(-0.4, 0.4), _rng.randf() * TAU, _rng.randf_range(-0.4, 0.4)))
+			b = b.scaled(Vector3(1.0, _rng.randf_range(0.5, 0.9), 1.0) * _rng.randf_range(0.025, 0.09))
+			mm.set_instance_transform(i, Transform3D(b, q))
+		var mmi := MultiMeshInstance3D.new()
+		mmi.multimesh = mm
+		mmi.material_override = pebble_mat
+		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		decor.add_child(mmi)
+	# Conch shells (scanned, auto-LOD, only drawn up close).
+	var shell_mesh: Mesh = Assets.meshes("lambis_shell")[0].mesh
+	for i in 45:
+		var q := _random_floor_point(-0.04, 0.7, 0.9)
+		var sh_mi := MeshInstance3D.new()
+		sh_mi.mesh = shell_mesh
+		sh_mi.position = q
+		sh_mi.rotation = Vector3(_rng.randf_range(-0.2, 0.2), _rng.randf() * TAU, _rng.randf_range(-0.2, 0.2))
+		sh_mi.scale = Vector3.ONE * _rng.randf_range(1.5, 2.5)
+		sh_mi.visibility_range_end = 30.0
+		sh_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		decor.add_child(sh_mi)
 	# Starfish on the sand.
 	for i in 40:
 		var p := _random_floor_point(0.0, 0.7, 0.9)

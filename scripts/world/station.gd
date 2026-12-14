@@ -14,6 +14,20 @@ const YELLOW := Color(1.0, 0.78, 0.1)
 
 ## size: inner chamber size; fy: dry floor height; floor_z1: pool edge (local z).
 static func dress_safe_room(pk: Node3D, size: Vector3, fy: float, floor_z1: float) -> void:
+	# Scanned surfaces (CC0) on the structure: concrete shell, steel floor.
+	var concrete := Assets.surface("concrete_wall_008", 3.0, Color(0.85, 0.88, 0.9))
+	for n in pk.find_children("*", "MeshInstance3D", true, false):
+		var bm := (n as MeshInstance3D).mesh as BoxMesh
+		if bm and minf(bm.size.x, minf(bm.size.y, bm.size.z)) >= 1.1:
+			(n as MeshInstance3D).material_override = concrete
+	var floor_mesh := PlaneMesh.new()
+	floor_mesh.size = Vector2(size.x, floor_z1 + size.z * 0.5)
+	var floor := MeshInstance3D.new()
+	floor.mesh = floor_mesh
+	floor.material_override = Assets.surface("metal_plate", 2.0, Color(0.8, 0.8, 0.8))
+	floor.position = Vector3(0, fy + 0.003, (-size.z * 0.5 + floor_z1) * 0.5)
+	pk.add_child(floor)
+	_props(pk, size, fy, floor_z1)
 	var st := MeshLib.begin()  # smooth parts (pipes, tanks)
 	var hd := MeshLib.begin()  # hard parts (panels, beams, crates)
 	var hx := size.x * 0.5
@@ -119,7 +133,7 @@ static func dress_safe_room(pk: Node3D, size: Vector3, fy: float, floor_z1: floa
 	var mi := MeshInstance3D.new()
 	mi.name = "StationDressing"
 	mi.mesh = mesh
-	mi.material_override = SeaLife.reef_mat(0.25)
+	mi.material_override = SeaLife.textured_mat("metal_plate", "", 1.5, 0.55)
 	pk.add_child(mi)
 	# Crates (solid) stacked in the corner.
 	for c in [[Vector3(hx - 1.0, fy, 1.2), 0.5, 0.1], [Vector3(hx - 1.2, fy, 2.3), 0.45, -0.2],
@@ -166,3 +180,39 @@ static func _crate(parent: Node3D, base: Vector3, half: float, yaw: float) -> vo
 	sh.size = Vector3.ONE * half * 2.0
 	cs.shape = sh
 	body.add_child(cs)
+
+
+## Scanned props (CC0): generator, radio, tool chest, gas tanks, lamps, pipes.
+static func _props(pk: Node3D, size: Vector3, fy: float, floor_z1: float) -> void:
+	var hx := size.x * 0.5
+	var bz := -size.z * 0.5
+	var items := [
+		["portable_generator", Vector3(-5.6, fy, bz + 0.6), 0.2, 1.3],
+		["metal_tool_chest", Vector3(-hx + 0.6, fy, -1.0), PI * 0.5, 1.2],
+		["vintage_radio_transceiver", Vector3(2.5, fy + 0.5, -2.0), PI, 1.0],
+		["small_lpg_tank", Vector3(6.2, fy, bz + 0.5), 0.0, 1.0],
+		["small_lpg_tank", Vector3(5.6, fy, bz + 0.55), 0.6, 1.0],
+		["wooden_crate_01", Vector3(-2.5, fy + 0.5, -2.0), 0.3, 1.0],
+		["old_military_crate", Vector3(-hx + 1.4, fy, 1.6), 1.2, 1.0],
+		["Barrel_01", Vector3(hx - 0.7, fy, -5.0), 0.0, 1.2],
+		["barrel_03", Vector3(hx - 1.4, fy, -5.4), 0.5, 1.2],
+		["medical_box", Vector3(-2.0, fy + 0.5, -2.1), -0.2, 1.0],
+	]
+	for it in items:
+		var m := Assets.model(it[0])
+		m.position = it[1]
+		m.rotation.y = it[2]
+		m.scale = Vector3.ONE * float(it[3])
+		pk.add_child(m)
+	for lx in [-6.0, 0.0, 6.0]:
+		for lz in [-5.0, 0.5]:
+			var lamp := Assets.model("caged_hanging_light")
+			lamp.position = Vector3(lx, size.y - 0.3, lz)
+			lamp.scale = Vector3.ONE * 1.2
+			pk.add_child(lamp)
+	for px in [-hx + 0.25, hx - 0.25]:
+		var pipes := Assets.model("modular_industrial_pipes_01")
+		pipes.position = Vector3(px, fy + 2.6, -3.0)
+		pipes.rotation.y = PI * 0.5 * signf(-px)
+		pipes.scale = Vector3.ONE * 1.6
+		pk.add_child(pipes)

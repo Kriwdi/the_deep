@@ -22,6 +22,23 @@ func _ready() -> void:
 	_visual = Node3D.new()
 	add_child(_visual)
 	var c: Color = DEFS[kind].color
+	# Scanned models (CC0) for the items that have one; a soft glow makes
+	# loot readable in murky water.
+	var models := {"oxygen": ["small_lpg_tank", 0.75, -0.24], "battery": ["signal_flashlight", 2.6, -0.2],
+			"medkit": ["medical_box", 1.0, -0.05], "relic": ["treasure_chest", 0.5, -0.15]}
+	var glow := OmniLight3D.new()
+	glow.light_color = c
+	glow.light_energy = 0.8
+	glow.omni_range = 2.2
+	glow.shadow_enabled = false
+	add_child(glow)
+	if models.has(kind):
+		var m: Array = models[kind]
+		var node := Assets.model(m[0])
+		node.scale = Vector3.ONE * float(m[1])
+		node.position.y = m[2]
+		_visual.add_child(node)
+		return
 	match kind:
 		"oxygen":
 			BuildKit.mesh(_visual, BuildKit.cylinder(0.14, 0.14, 0.6), Vector3.ZERO, BuildKit.mat(c, 0.8))

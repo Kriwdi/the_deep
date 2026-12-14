@@ -9,7 +9,20 @@ uniform float detail = 0.6;
 uniform float bump = 0.6;
 uniform float ripples = 0.0;
 uniform float roughness = 0.9;
+// Optional scanned detail (CC0): texture luminance modulates the colour,
+// its normal map adds real surface structure. Brown vertex colours pick
+// the second ("wood") set. Object-space triplanar so it sticks to props.
+uniform bool use_tex = false;
+uniform bool wood_by_color = false;
+uniform sampler2D tex_a : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D tex_n : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D wood_a : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D wood_n : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform float tex_tile = 1.5;
+uniform float tex_strength = 0.8;
 global uniform float caustic_strength;
+varying vec3 opos;
+varying vec3 onorm;
 
 varying vec3 wpos;
 varying vec3 wnorm;
@@ -17,6 +30,31 @@ varying vec3 wnorm;
 void vertex() {
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	wnorm = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+	opos = VERTEX;
+	onorm = NORMAL;
+}
+
+vec3 unpack_n(vec4 t) {
+	vec2 xy = t.xy * 2.0 - 1.0;
+	return vec3(xy, sqrt(max(0.0, 1.0 - dot(xy, xy))));
+}
+
+// Triplanar albedo luminance (x) and object-space normal (yzw).
+vec4 tri_detail(sampler2D a, sampler2D nm, vec3 p, vec3 n) {
+	vec3 w = pow(abs(n), vec3(4.0));
+	w /= (w.x + w.y + w.z);
+	vec2 ux = p.zy / tex_tile;
+	vec2 uy = p.xz / tex_tile;
+	vec2 uz = p.xy / tex_tile;
+	vec3 al = texture(a, ux).rgb * w.x + texture(a, uy).rgb * w.y + texture(a, uz).rgb * w.z;
+	vec3 tx = unpack_n(texture(nm, ux));
+	vec3 ty = unpack_n(texture(nm, uy));
+	vec3 tz = unpack_n(texture(nm, uz));
+	tx = vec3(tx.xy + n.zy, abs(tx.z) * n.x);
+	ty = vec3(ty.xy + n.xz, abs(ty.z) * n.y);
+	tz = vec3(tz.xy + n.xy, abs(tz.z) * n.z);
+	vec3 nn = normalize(tx.zyx * w.x + ty.xzy * w.y + tz.xyz * w.z);
+	return vec4(dot(al, vec3(0.299, 0.587, 0.114)), nn);
 }
 
 float hash3(vec3 p) {
@@ -99,6 +137,19 @@ void fragment() {
 	vec3 grad = sign(det) * (dFdx(hb) * r1 + dFdy(hb) * r2);
 	NORMAL = normalize(abs(det) * NORMAL - grad);
 
+	if (use_tex) {
+		vec3 on = normalize(onorm);
+		vec4 d = tri_detail(tex_a, tex_n, opos, on);
+		if (wood_by_color && base.r > base.b * 1.35 && base.r > 0.25) {
+			vec4 dw = tri_detail(wood_a, wood_n, opos * vec3(1.0, 1.0, 0.35), on);
+			col = base * mix(1.0, dw.x * 2.0, tex_strength);
+			d.yzw = dw.yzw;
+		} else {
+			col = base * mix(1.0, d.x * 1.9, tex_strength * 0.6);
+		}
+		vec3 wn = normalize((MODEL_MATRIX * vec4(d.yzw, 0.0)).xyz);
+		NORMAL = normalize((VIEW_MATRIX * vec4(wn, 0.0)).xyz);
+	}
 	ALBEDO = col;
 	ROUGHNESS = roughness;
 
