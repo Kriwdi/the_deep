@@ -2,7 +2,7 @@ extends Node
 ## Can a diver get stuck anywhere? A bot swims both routes and both cave
 ## tunnels, is pushed into walls at random spots, and is wedged on purpose
 ## to check that the unstuck logic frees it. Run headless:
-##   godot --headless --path . res://tests/stuck_test.tscn [-- <seed>]
+##   godot --headless --path . res://tests/stuck_test.tscn [-- <seed> [wedge]]
 ## Exits with code 0 when every check passes.
 
 var main: Node
@@ -55,9 +55,23 @@ func follow(points: Array, speed_time: float = 1.0) -> int:
 		if not reached:
 			d.move_override = Vector3.ZERO
 			print("    stuck near ", d.global_position, " heading to waypoint ", i, " ", target)
+			_report_blockers()
 			return i
 	d.move_override = Vector3.ZERO
 	return -1
+
+
+## Lists what is touching the diver, to tell rocks, crates and terrain apart.
+func _report_blockers() -> void:
+	var q := PhysicsShapeQueryParameters3D.new()
+	var s := SphereShape3D.new()
+	s.radius = 1.6
+	q.shape = s
+	q.transform = Transform3D(Basis(), d.global_position)
+	q.exclude = [d.get_rid()]
+	for hit in d.get_world_3d().direct_space_state.intersect_shape(q, 12):
+		var c: Object = hit.collider
+		print("      touching ", c.get_path() if c is Node else c)
 
 
 func _run() -> void:
@@ -78,71 +92,73 @@ func _run() -> void:
 			unstuck_count += 1)
 	var lay := z.layout
 	print("seed ", GameState.dive_seed)
+	var only: String = args[1] if args.size() > 1 else ""  # "wedge": only the last check
 
-	# 1) Both routes from the lagoon to the wreck basin, then to the sinkhole floor.
-	for id in ["terraces", "kelp"]:
-		var pts: Array = []
-		var lag: Vector2 = lay.basin("lagoon").c
-		d.global_position = Vector3(lag.x, -3.0, lag.y)
-		d.velocity = Vector3.ZERO
-		for s in lay.samples:
-			if s.id == id:
-				pts.append(Vector3(s.p.x, z.floor_height(s.p.x, s.p.y) + 3.0, s.p.y))
-		var wb: Vector2 = lay.basin("wreck_basin").c
-		pts.append(Vector3(wb.x, -20.0, wb.y))
-		for s in lay.samples:
-			if s.id == "to_sink":
-				pts.append(Vector3(s.p.x, z.floor_height(s.p.x, s.p.y) + 3.0, s.p.y))
-		var sc: Vector2 = lay.sink.c
-		pts.append(Vector3(sc.x, -40.0, sc.y))
-		pts.append(Vector3(sc.x, -52.0, sc.y))
-		unstuck_count = 0
-		var failed := await follow(pts)
-		check(failed < 0, "bot swims the %s route down to the sinkhole floor" % id)
-		check(unstuck_count == 0, "no unstuck needed on the %s route (%d)" % [id, unstuck_count])
+	if only == "":
+		# 1) Both routes from the lagoon to the wreck basin, then to the sinkhole floor.
+		for id in ["terraces", "kelp"]:
+			var pts: Array = []
+			var lag: Vector2 = lay.basin("lagoon").c
+			d.global_position = Vector3(lag.x, -3.0, lag.y)
+			d.velocity = Vector3.ZERO
+			for s in lay.samples:
+				if s.id == id:
+					pts.append(Vector3(s.p.x, z.floor_height(s.p.x, s.p.y) + 3.0, s.p.y))
+			var wb: Vector2 = lay.basin("wreck_basin").c
+			pts.append(Vector3(wb.x, -20.0, wb.y))
+			for s in lay.samples:
+				if s.id == "to_sink":
+					pts.append(Vector3(s.p.x, z.floor_height(s.p.x, s.p.y) + 3.0, s.p.y))
+			var sc: Vector2 = lay.sink.c
+			pts.append(Vector3(sc.x, -40.0, sc.y))
+			pts.append(Vector3(sc.x, -52.0, sc.y))
+			unstuck_count = 0
+			var failed := await follow(pts)
+			check(failed < 0, "bot swims the %s route down to the sinkhole floor" % id)
+			check(unstuck_count == 0, "no unstuck needed on the %s route (%d)" % [id, unstuck_count])
 
-	# 2) Both tunnels, sinkhole -> cenote, along the cave line.
-	for ti in z.caves.tubes.size():
-		var tpts: PackedVector3Array = z.caves.tubes[ti].pts
-		var wps: Array = []
-		for i in range(0, tpts.size(), 4):
-			wps.append(tpts[i] + Vector3.DOWN * 0.3)
-		wps.append(tpts[tpts.size() - 1])
-		d.global_position = tpts[0] + Vector3.DOWN * 0.3
-		d.velocity = Vector3.ZERO
-		unstuck_count = 0
-		var failed := await follow(wps, 3.0)
-		check(failed < 0, "bot swims through tunnel %d to the cenote" % ti)
-		check(unstuck_count == 0, "no unstuck needed in tunnel %d (%d)" % [ti, unstuck_count])
+		# 2) Both tunnels, sinkhole -> cenote, along the cave line.
+		for ti in z.caves.tubes.size():
+			var tpts: PackedVector3Array = z.caves.tubes[ti].pts
+			var wps: Array = []
+			for i in range(0, tpts.size(), 4):
+				wps.append(tpts[i] + Vector3.DOWN * 0.3)
+			wps.append(tpts[tpts.size() - 1])
+			d.global_position = tpts[0] + Vector3.DOWN * 0.3
+			d.velocity = Vector3.ZERO
+			unstuck_count = 0
+			var failed := await follow(wps, 3.0)
+			check(failed < 0, "bot swims through tunnel %d to the cenote" % ti)
+			check(unstuck_count == 0, "no unstuck needed in tunnel %d (%d)" % [ti, unstuck_count])
 
-	# 3) Push into walls and rocks at random spots, then swim away.
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 99
-	var free_ok := 0
-	var tries := 30
-	for k in tries:
-		var s: Dictionary = lay.samples[rng.randi() % lay.samples.size()]
-		var start := Vector3(s.p.x, z.floor_height(s.p.x, s.p.y) + rng.randf_range(0.8, 2.5), s.p.y)
-		var a := rng.randf() * TAU
-		var into := Vector3(cos(a), rng.randf_range(-0.6, 0.1), sin(a)).normalized()
-		d.global_position = start
-		d.velocity = Vector3.ZERO
-		for f in 150:
-			keep_alive()
-			d.move_override = into
-			await get_tree().physics_frame
-		var p0 := d.global_position
-		var away := (Vector3(s.p.x, -2.0, s.p.y) - p0).normalized()
-		for f in 200:
-			keep_alive()
-			d.move_override = (away + Vector3.UP * 0.3).normalized()
-			await get_tree().physics_frame
-		d.move_override = Vector3.ZERO
-		if d.global_position.distance_to(p0) > 2.0:
-			free_ok += 1
-		else:
-			print("    could not swim away from ", p0)
-	check(free_ok == tries, "diver swims free after pushing into walls (%d/%d)" % [free_ok, tries])
+		# 3) Push into walls and rocks at random spots, then swim away.
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 99
+		var free_ok := 0
+		var tries := 30
+		for k in tries:
+			var s: Dictionary = lay.samples[rng.randi() % lay.samples.size()]
+			var start := Vector3(s.p.x, z.floor_height(s.p.x, s.p.y) + rng.randf_range(0.8, 2.5), s.p.y)
+			var a := rng.randf() * TAU
+			var into := Vector3(cos(a), rng.randf_range(-0.6, 0.1), sin(a)).normalized()
+			d.global_position = start
+			d.velocity = Vector3.ZERO
+			for f in 150:
+				keep_alive()
+				d.move_override = into
+				await get_tree().physics_frame
+			var p0 := d.global_position
+			var away := (Vector3(s.p.x, -2.0, s.p.y) - p0).normalized()
+			for f in 200:
+				keep_alive()
+				d.move_override = (away + Vector3.UP * 0.3).normalized()
+				await get_tree().physics_frame
+			d.move_override = Vector3.ZERO
+			if d.global_position.distance_to(p0) > 2.0:
+				free_ok += 1
+			else:
+				print("    could not swim away from ", p0)
+		check(free_ok == tries, "diver swims free after pushing into walls (%d/%d)" % [free_ok, tries])
 
 	# 4) A diver wedged on purpose (closed box around it) is put back.
 	var safe := z.route_point(0.1)
@@ -170,6 +186,9 @@ func _run() -> void:
 		if unstuck_count > 0:
 			break
 	d.move_override = Vector3.ZERO
+	if unstuck_count == 0 or d.global_position.distance_to(trap_at) <= 1.0:
+		print("    wedge: unstuck %d, at %s, trap %s, mode %d, safe spots %d, escape %s" % [unstuck_count,
+				d.global_position, trap_at, d.mode, d._safe_spots.size(), d.escape_direction()])
 	check(unstuck_count > 0 and d.global_position.distance_to(trap_at) > 1.0, "a wedged diver is put back on a safe spot")
 	trap.queue_free()
 

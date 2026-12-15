@@ -21,7 +21,9 @@ var _h := 0
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	# Already in the tree here: plain set_anchors_preset would keep the zero
+	# size it was created with.
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var shade := ColorRect.new()
 	shade.color = Color(0, 0.03, 0.05, 0.55)
 	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -113,6 +115,12 @@ func track(delta: float) -> void:
 func _process(_delta: float) -> void:
 	if visible:
 		_dots.queue_redraw()
+
+
+## True once a diver has charted the water around the safe room.
+func knows_safe_room() -> bool:
+	var sr := _to_px(zone.safe_room.global_position)
+	return sr.x >= 0 and sr.x < _w and sr.y >= 0 and sr.y < _h and _shown.get_pixel(sr.x, sr.y).a > 0.5
 
 
 func _draw_dots() -> void:

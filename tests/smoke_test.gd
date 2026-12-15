@@ -104,6 +104,22 @@ func _run() -> void:
 	await wait(1.0)
 	check(d.warmth > 45.0 and d.health > 52.0, "safe room warms and heals")
 
+	# Loot crates: plenty of them; opening one pops its contents out.
+	var crates := z.get_children().filter(func(n: Node) -> bool: return n is LootCrate)
+	check(crates.size() >= 20, "supplies are in crates (%d)" % crates.size())
+	var crate: LootCrate = crates[0]
+	var n_items := crate.contents.size()
+	var drops_before := z.get_children().filter(func(n: Node) -> bool: return n is Pickup).size()
+	d.global_position = crate.global_position + crate.global_basis * Vector3(0, 0.9, 1.4)
+	d.cam_pitch.rotation.x = -0.5
+	await wait(0.3)
+	check(crate.get_prompt() != "", "a closed crate can be opened")
+	crate.interact(d)
+	await wait(0.4)
+	var drops_after := z.get_children().filter(func(n: Node) -> bool: return n is Pickup).size()
+	check(crate.opened and drops_after == drops_before + n_items, "opening a crate pops out its %d items" % n_items)
+	check(crate.get_prompt() == "" and not crate.is_in_group("interactable"), "an open crate is empty")
+
 	# Pickup interaction.
 	var pu := Pickup.new()
 	pu.kind = "battery"
@@ -144,12 +160,14 @@ func _run() -> void:
 	# Sonar map: reveals only explored water.
 	var dm: DiveMap = dv.hud._map
 	check(dm != null, "the HUD has a sonar map")
+	var vp_size := dm.get_viewport_rect().size
+	check(dm.size.is_equal_approx(vp_size) and dm._rect.size.x > 0.0, "the sonar map fills the screen (%s of %s)" % [dm.size, vp_size])
 	if dm:
-		var before_px := dm._shown.get_pixelv(dm._to_px(z.route_point(0.5))).a
-		d.global_position = z.route_point(0.5)
+		var before_px := dm._shown.get_pixelv(dm._to_px(z.route_point(0.75))).a
+		d.global_position = z.route_point(0.75)
 		dm._timer = 0.0
 		dm.track(0.0)
-		check(before_px < 0.5 and dm._shown.get_pixelv(dm._to_px(z.route_point(0.5))).a > 0.5,
+		check(before_px < 0.5 and dm._shown.get_pixelv(dm._to_px(z.route_point(0.75))).a > 0.5,
 				"the sonar map charts where a diver has been")
 		d.global_position = z.safe_room.to_global(Vector3(0, 4.5, -4))
 		await wait(0.3)
@@ -187,6 +205,14 @@ func _run() -> void:
 	d.health = 10.0
 	await wait(2.0)
 	check(died[0] and d.dead, "running out of oxygen drowns the diver")
+	check(z.get_children().any(func(n: Node) -> bool: return n is Remains), "remains are left where the diver died")
+	check(d.total_items() == 0, "the fallen diver's items scatter")
+	check(not d.ghost.visible and not d.fps_view, "a fallen diver watches as a spirit (orbit camera)")
+	var pod: ReviveStation = z.revive_station
+	check(pod != null and z.safe_room.contains(pod.spawn_point(0)), "the safe room has a recall pod")
+	d.net_revive("Test", pod.spawn_point(0))
+	await wait(0.2)
+	check(not d.dead and d.fps_view and d.oxygen >= 99.0, "the recall pod brings a diver back in first person")
 	await wait(0.3)
 	check(dv.wiped, "solo death counts as a team wipe")
 	main.leave_to_menu()

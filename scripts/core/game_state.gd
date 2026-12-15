@@ -17,7 +17,6 @@ var settings := {
 	"language": "",
 	"difficulty": "normal",
 	"mouse_sensitivity": 0.0025,
-	"fps_view": false,
 	"volume": 0.8,
 	"graphics": "high",
 	"player_name": "",

@@ -1,6 +1,7 @@
 extends Node
 ## Renders a set of screenshots for visual review (needs a display/GPU).
-##   godot --path . res://tests/screenshots.tscn -- <output_dir>
+##   godot --path . res://tests/screenshots.tscn -- <output_dir> [spirit]
+## "spirit" renders only the death set: mermaid spirit, remains, recall pod.
 
 var main: Node
 var out_dir := "user://screens"
@@ -14,7 +15,12 @@ func _ready() -> void:
 	Loc.set_language("en")
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
-	_run()
+	if args.size() > 1 and args[1] == "spirit":
+		_run_spirit()
+	elif args.size() > 1 and args[1] == "bubbles":
+		_run_bubbles()
+	else:
+		_run()
 
 
 func frames(n: int) -> void:
@@ -195,4 +201,161 @@ func _run() -> void:
 	await shot("24_sonar_map", 6)
 	dm.visible = false
 	Loc.set_language("en")
+	get_tree().quit()
+
+
+## Quick check of the first-person breathing bubbles.
+func _run_bubbles() -> void:
+	await frames(10)
+	main._start_solo()
+	await frames(5)
+	var dv: Dive = main.dive
+	var d: Diver = dv.local_diver
+	dv.hud._help.visible = false
+	var bp := dv.zone.route_point(0.3)
+	place(d, bp, 0.4, 0.05)
+	d.mode = Diver.Mode.SWIM
+	await hold(d, bp, Vector3.ZERO, 30)
+	for k in 3:
+		await hold(d, bp, Vector3.ZERO, 20)
+		var fb: GPUParticles3D = d._fp_bubbles[0]
+		print("emit ", fb.emitting, " vis ", fb.is_visible_in_tree(), " pos ", fb.global_position, " cam ", get_viewport().get_camera_3d().global_position, " layers ", fb.layers, " mask ", get_viewport().get_camera_3d().cull_mask, " breath ", Sfx.breath_time())
+		await shot("bub_%d" % k, 1)
+	# Under the software renderer the audio clock races ahead of the frames,
+	# so hold an exhale on purpose for the picture.
+	d.set_process(false)
+	for fb in d._fp_bubbles:
+		fb.emitting = true
+	await hold(d, bp, Vector3.ZERO, 50)
+	await shot("bub_forced", 1)
+	get_tree().quit()
+
+
+func lag3(lay: ZoneLayout) -> Vector3:
+	var c: Vector2 = lay.basin("lagoon").c
+	return Vector3(c.x, 0.0, c.y)
+
+
+func _run_spirit() -> void:
+	await frames(10)
+	main._start_solo()
+	await frames(5)
+	var dv: Dive = main.dive
+	var d: Diver = dv.local_diver
+	var z: Zone = dv.zone
+	dv.hud._help.visible = false
+	dv.atmosphere.time_of_day = 0.42
+	# A fallen teammate (remote copy) whose spirit follows us.
+	var mate := Diver.new()
+	mate.name = "D2"
+	mate.peer_id = 2
+	mate.display_name = "Bubbles"
+	mate.suit_color = Net.COLORS[1]
+	mate.zone = z
+	mate.set_multiplayer_authority(2)
+	dv.divers_root.add_child(mate)
+	var p := z.route_point(0.1)
+	place(d, p, 0.0, 0.0)
+	d.mode = Diver.Mode.SWIM
+	mate._net_has = true
+	mate.dead = true
+	mate._shape.disabled = true
+	mate.rig.visible = false
+	mate._net_pos = p
+	mate._net_vel = Vector3.ZERO
+	mate.global_position = p
+	mate.cam_yaw.rotation.y = PI + 0.5  # the spirit looks at us from the front left
+	mate.cam_pitch.rotation.x = -0.15
+	await hold(d, p, Vector3.ZERO, 60)
+	var g := mate.ghost.global_position
+	var to := g - (d.global_position + Vector3.UP * 0.6)
+	place(d, p, atan2(-to.x, -to.z), atan2(to.y, Vector2(to.x, to.z).length()))
+	await hold(d, p, Vector3.ZERO, 20)
+	await shot("25_spirit_fps", 1)
+	var cam := Camera3D.new()
+	cam.fov = 45.0
+	dv.add_child(cam)
+	cam.global_position = g + mate.ghost.global_basis * Vector3(2.2, 0.5, 0.4)
+	cam.look_at(g)
+	cam.current = true
+	await hold(d, p, Vector3.ZERO, 10)
+	await shot("26_spirit_close", 1)
+	# Remains on the floor of the gorge.
+	var fp := z.route_point(0.16)
+	var space := d.get_world_3d().direct_space_state
+	var q := PhysicsRayQueryParameters3D.create(fp, fp + Vector3.DOWN * 60.0)
+	q.exclude = [d.get_rid()]
+	var hit := space.intersect_ray(q)
+	var floor_p: Vector3 = hit.position if not hit.is_empty() else fp
+	dv._rpc_remains(2, floor_p + Vector3.UP * 0.5, 0.7)
+	await frames(2)
+	cam.global_position = floor_p + Vector3(1.6, 1.4, 1.2)
+	cam.look_at(floor_p + Vector3(0, 0.1, 0))
+	await hold(d, p, Vector3.ZERO, 10)
+	await shot("27_remains", 1)
+	cam.current = false
+	# The recall pod in the safe room, calling.
+	var sr: AirPocket = z.safe_room
+	var pod: ReviveStation = z.revive_station
+	var at := sr.to_global(Vector3(2.2, 4.8, 0.5))
+	var tp := pod.global_position - (at + Vector3.UP * 0.6)
+	place(d, at, atan2(-tp.x, -tp.z), atan2(tp.y, Vector2(tp.x, tp.z).length()))
+	d.mode = Diver.Mode.LAND
+	await hold(d, at, Vector3.ZERO, 30)
+	await shot("28_recall_pod", 1)
+	pod.play_charge()
+	await hold(d, at, Vector3.ZERO, 3)
+	await shot("29_recall_pod_calling", 1)
+	# The map has no edge: hills all around, and the sonar map.
+	var lay: ZoneLayout = z.layout
+	var lag: Vector2 = lay.basin("lagoon").c
+	cam.global_position = Vector3(lag.x, 70.0, lag.y + 60.0)
+	cam.look_at(Vector3(lag.x, -10.0, lag.y - 160.0))
+	cam.current = true
+	await shot("30_aerial_hills", 6)
+	cam.global_position = Vector3(lag.x + 30.0, 4.0, lag.y + 20.0)
+	cam.look_at(Vector3(lag.x + 160.0, 10.0, lag.y + 90.0))
+	await shot("31_edge_hills", 6)
+	# A loot crate, shut and then opened.
+	var crates := z.find_children("*", "LootCrate", true, false)
+	var crate: LootCrate = null
+	for c in crates:
+		if crate == null or c.global_position.distance_to(lag3(lay)) < crate.global_position.distance_to(lag3(lay)):
+			crate = c
+	if crate:
+		var cp := crate.global_position
+		var side := crate.global_basis.z
+		cam.global_position = cp + side * 1.5 + crate.global_basis.x * 0.6 + Vector3.UP * 1.9
+		cam.look_at(cp + Vector3.UP * 0.25)
+		await shot("33_crate", 8)
+		crate.open(true)
+		await shot("34_crate_open", 70)
+	# The sinkhole tunnel mouths.
+	var tp0: PackedVector3Array = z.caves.tubes[0].pts
+	var mouth := tp0[0]
+	cam.global_position = Vector3(lay.sink.c.x, mouth.y + 9.0, lay.sink.c.y) + (Vector3(lay.sink.c.x, 0, lay.sink.c.y) - Vector3(mouth.x, 0, mouth.z)).normalized() * 6.0
+	cam.look_at(mouth + Vector3.DOWN * 2.0)
+	await shot("35_tunnel_mouth", 6)
+	cam.current = false
+	# First person, breathing out: the HUD and the bubbles.
+	var bp := z.route_point(0.3)
+	place(d, bp, 0.4, 0.05)
+	d.mode = Diver.Mode.SWIM
+	await hold(d, bp, Vector3.ZERO, 30)
+	# The software renderer's frames lag the audio clock that times the
+	# breaths, so hold one exhale on purpose for the picture.
+	d.set_process(false)
+	for fb in d._fp_bubbles:
+		fb.emitting = true
+	await hold(d, bp, Vector3.ZERO, 50)
+	await shot("36_hud_bubbles", 1)
+	d.set_process(true)
+	var dm: DiveMap = dv.hud._map
+	for i in 60:
+		d.global_position = z.route_point(i / 60.0)
+		dm._timer = 0.0
+		dm.track(0.0)
+	place(d, z.route_point(0.45), 0.3, -0.2)
+	dm.visible = true
+	await shot("32_sonar_map", 6)
 	get_tree().quit()

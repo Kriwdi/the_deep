@@ -11,7 +11,6 @@ const BINDINGS := {
 	"sprint": [KEY_SHIFT],
 	"interact": [KEY_E],
 	"flashlight": [KEY_F],
-	"toggle_view": [KEY_V],
 	"slot_1": [KEY_1],
 	"slot_2": [KEY_2],
 	"slot_3": [KEY_3],

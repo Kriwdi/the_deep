@@ -76,6 +76,42 @@ func generate(seed_value: int) -> void:
 		_stamp_basin(b)
 	for p in paths:
 		_stamp_path(p)
+	_open_tunnel_ends()
+
+
+## Each tunnel end gets one more point, out into the basin and up, so the
+## whole mouth opens into water above the floor. A mouth that dips under the
+## floor would let divers swim out of the cave into the void under the map.
+func _open_tunnel_ends() -> void:
+	for t in tunnels:
+		var pts: Array[Vector3] = t.pts
+		var reach: float = float(t.r) * 1.55 + 1.2
+		var a := _mouth_point(pts[1], pts[0], reach)
+		var b := _mouth_point(pts[-2], pts[-1], reach)
+		pts.push_front(a)
+		pts.push_back(b)
+
+
+## Goes on out of the tunnel until the mouth (its full flared ring) can sit
+## above the floor without a steep climb; takes the gentlest spot found.
+func _mouth_point(inner: Vector3, end: Vector3, reach: float) -> Vector3:
+	var dir := Vector3(end.x - inner.x, 0.0, end.z - inner.z).normalized()
+	var best := Vector3.ZERO
+	var best_slope := INF
+	for step in [4.5, 7.0, 9.5, 12.0, 15.0]:
+		var q: Vector3 = end + dir * float(step)
+		var fl := floor_height(q.x, q.z)
+		for k in 8:
+			var a := TAU * k / 8.0
+			fl = maxf(fl, floor_height(q.x + cos(a) * reach, q.z + sin(a) * reach))
+		q.y = maxf(end.y + 1.0, fl + reach)
+		var slope: float = (q.y - end.y) / float(step)
+		if slope < best_slope:
+			best_slope = slope
+			best = q
+		if slope < 0.6:
+			break
+	return best
 
 
 # ---------------------------------------------------------------- the map

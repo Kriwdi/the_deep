@@ -6,7 +6,7 @@ Working title: DEEP · Concept: Kriwdi · Drafted with Claude · v0.1 15 Novembe
 
 The project owner has no prior game-development experience, so all implementation is intended to be done by Claude. No development roadmap is included on purpose.
 
-**Changes in v0.2:** engine (Godot 4) and camera (third person with optional first person) are now decided; see sections 14 and 17. What is already built is tracked in `docs/STATUS.md`, not here.
+**Changes in v0.2:** engine (Godot 4) and camera are now decided; see sections 14 and 17. **v0.6:** the camera is first person only while alive; fallen divers watch as spirits (see section 3). What is already built is tracked in `docs/STATUS.md`, not here.
 
 ## 1. Vision
 
@@ -46,7 +46,7 @@ A dive (run) is one continuous attempt to descend through five zones. If the tea
 - If a player dies, they become a spectator and can watch their teammates, like in PEAK.
 - If the whole team dies, the dive restarts from the beginning (Zone 1).
 - A rare checkpoint item can be found and used. If the team wipes, they can restart from the checkpoint instead of the beginning. [Proposed]: the checkpoint item is single-use, expensive or rare, and is placed at the start of a safe room.
-- [Proposed] revive: a dead player can be revived by a teammate with a special consumable or at a safe room.
+- [Decided, v0.6] A fallen diver leaves remains (a skeleton with gear) where they died, and their items scatter around it. Their spirit follows a living teammate with a third-person orbit camera (left click: next teammate) and is seen by the others as a translucent mermaid floating where the spirit's view comes from, facing the teammate. Every phase ends in a safe room with a **recall pod**, where the living call every fallen teammate back.
 
 ## 4. Zones and Maps
 
@@ -125,7 +125,7 @@ Health drops from creature attacks, hazards and impacts. Bandages and medkits he
 - Checkpoint item [Decided]: see section 3.
 - Chaos items [Proposed]: silly items in the PEAK spirit (inflatable duck, bubble gum, banana peel, sticky goo) that cause fun accidents.
 
-Loot rules [Decided]: both random loot found in the level and a pre-dive loadout chosen in the lobby. [Proposed]: the loadout is small and cheap; the real power comes from loot found in the zones. Deeper zones have better loot, and some of it is disguised (see section 8).
+Loot rules [Decided]: both random loot found in the level and a pre-dive loadout chosen in the lobby. [Decided, v0.6] Level loot sits in containers (sunken wooden crates, rusty steel lockers) that leak a visible trickle of air, so finding supplies is about reaching them, not searching the floor; opening one pops its items out for the team to share. [Proposed]: the loadout is small and cheap; the real power comes from loot found in the zones. Deeper zones have better loot, and some of it is disguised (see section 8).
 
 Gear levels and upgrades [Decided]: every upgradable piece of gear has levels 0 to 3 (for example, the oxygen mask is level 0, 1, 2 or 3). All players start at level 0. Upgrading from level 0 to 1 can be done with XP; levels beyond 1 are bought with money found during dives. Prices should be set so that there is a sense of steady progression.
 
@@ -229,7 +229,7 @@ The final goal is one epic scene in which the team discovers a lost civilization
 
 These are requirements, not a roadmap.
 
-- Windows PC, 3D. Camera [Decided, v0.2]: third person by default, with an optional first-person view (toggle).
+- Windows PC, 3D. Camera [Decided, v0.6]: first person while alive; third-person orbit only for fallen divers' spirits.
 - 1–6 player online co-op plus full single-player mode; host-based sessions with invites.
 - Proximity voice chat (optional toggle).
 - Procedural level assembly from handcrafted modules, seed-based so a layout can be reproduced.
@@ -259,7 +259,7 @@ These are requirements, not a roadmap.
 ## 17. Open Decisions
 
 1. ~~Engine choice (Unity or Godot).~~ Decided: Godot 4.
-2. ~~Camera: third-person, first-person, or both.~~ Decided: third person, optional first person.
+2. ~~Camera: third-person, first-person, or both.~~ Decided (v0.6): first person; third person only when spectating as a spirit.
 3. How maps are selected for a run: random, host-chosen or voted.
 4. Exact number of maps per zone (3–4) and which ones are available from the start.
 5. Final game name (name clearance) and any subtitle.

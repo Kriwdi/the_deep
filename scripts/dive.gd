@@ -16,8 +16,10 @@ var finished := false
 var wiped := false
 var taken: Array = []
 var cells_in := 0  # power cells installed in the safe-room hatch (team-wide)
-var _spectate: Diver = null
+var _spectate: Diver = null  # the teammate a fallen local diver's spirit follows
 var _banked := false
+var _reviving := false
+var _remains_count := 0
 
 
 func _ready() -> void:
@@ -34,7 +36,9 @@ func _ready() -> void:
 	add_child(zone)
 	for pname in taken:
 		var p := zone.get_node_or_null(NodePath(pname))
-		if p:
+		if p is LootCrate:
+			(p as LootCrate).open(false)  # opened before we joined
+		elif p:
 			p.free()
 	zone.exit_reached.connect(_on_exit_reached)
 
@@ -118,6 +122,7 @@ func _process(delta: float) -> void:
 	if local_diver and local_diver.dead and not wiped:
 		if _spectate == null or not is_instance_valid(_spectate) or _spectate.dead:
 			_next_spectate()
+		local_diver.spectate_target = _spectate
 	_check_wipe()
 
 
@@ -146,15 +151,15 @@ func _on_local_revived() -> void:
 	hud.hide_death()
 
 
+## The spirit's own orbit camera stays current; it just moves to the next
+## living teammate.
 func _next_spectate() -> void:
 	var alive := divers().filter(func(d: Diver) -> bool: return not d.dead and d != local_diver)
 	if alive.is_empty():
 		_spectate = null
-		local_diver.camera.current = true
 		return
 	var i := alive.find(_spectate)
 	_spectate = alive[(i + 1) % alive.size()]
-	_spectate.camera.current = true
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -172,6 +177,64 @@ func _bank(completed: bool) -> void:
 		p.coins += local_diver.money
 		p.zones_completed += 1
 	GameState.save_profile()
+
+
+# ---------------------------------------------------------------- death and recall
+
+## A diver died here: every peer puts its remains on the floor below.
+func announce_remains(peer: int, pos: Vector3, yaw: float) -> void:
+	_rpc_remains.rpc(peer, pos, yaw)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _rpc_remains(peer: int, pos: Vector3, yaw: float) -> void:
+	_remains_count += 1
+	var r := Remains.new()
+	r.name = "R%d_%d" % [peer, _remains_count]
+	r.suit_color = Net.color_of(peer)
+	r.display_name = Net.name_of(peer)
+	zone.add_child(r)
+	r.settle(pos, yaw)
+
+
+## A living diver started a recall pod: after the charge, the host brings
+## every fallen diver back inside it.
+func request_revive(station: NodePath, by_name: String) -> void:
+	_rpc_request_revive.rpc_id(1, station, by_name)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _rpc_request_revive(station: NodePath, by_name: String) -> void:
+	if not multiplayer.is_server() or _reviving:
+		return
+	var st := get_node_or_null(station) as ReviveStation
+	if st == null:
+		return
+	_reviving = true
+	_rpc_revive_fx.rpc(station)
+	await get_tree().create_timer(ReviveStation.CHARGE_TIME, false).timeout
+	_reviving = false
+	if wiped or not is_instance_valid(st):
+		return
+	var i := 0
+	for d in divers():
+		if d.dead:
+			d.net_revive.rpc_id(d.peer_id, by_name, st.spawn_point(i))
+			_rpc_revived_note.rpc(d.display_name)
+			i += 1
+
+
+@rpc("authority", "call_local", "reliable")
+func _rpc_revive_fx(station: NodePath) -> void:
+	var st := get_node_or_null(station) as ReviveStation
+	if st:
+		st.play_charge()
+
+
+@rpc("authority", "call_local", "reliable")
+func _rpc_revived_note(who: String) -> void:
+	if hud and local_diver and who != local_diver.display_name:
+		hud.show_message(Loc.t("msg_revived_other", [who]))
 
 
 # ---------------------------------------------------------------- host rules
@@ -205,6 +268,36 @@ func _rpc_remove_pickup(pname: String) -> void:
 		p.queue_free()
 	if not pname in taken:
 		taken.append(pname)
+
+
+## Opening a crate: the host marks it open everywhere and pops its contents
+## out above it as pickups.
+func request_open_crate(cname: String) -> void:
+	_rpc_request_open_crate.rpc_id(1, cname)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _rpc_request_open_crate(cname: String) -> void:
+	if not multiplayer.is_server():
+		return
+	var c := zone.get_node_or_null(NodePath(cname)) as LootCrate
+	if c == null or c.opened:
+		return
+	taken.append(cname)
+	_rpc_crate_opened.rpc(cname)
+	var n := c.contents.size()
+	for i in n:
+		_drop_count += 1
+		_rpc_spawn_drop.rpc("D%d" % _drop_count, str(c.contents[i]), c.drop_point(i, n))
+
+
+@rpc("authority", "call_local", "reliable")
+func _rpc_crate_opened(cname: String) -> void:
+	var c := zone.get_node_or_null(NodePath(cname)) as LootCrate
+	if c:
+		c.open(true)
+	if not cname in taken:
+		taken.append(cname)
 
 
 ## Dropped items become normal pickups; the host names them so every peer

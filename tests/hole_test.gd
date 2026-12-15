@@ -1,0 +1,114 @@
+extends Node
+## Looks for holes in the world: from points all over the open water and
+## inside the caves it casts rays downwards and sideways. Every such ray must
+## hit something (sea floor, cave wall, land); a ray that hits nothing has
+## found a gap a diver could swim through into empty water.
+##   godot --headless --path . res://tests/hole_test.tscn [-- <seed>]
+
+var main: Node
+var leaks: Array[Vector3] = []
+
+
+func _ready() -> void:
+	main = load("res://scenes/main.tscn").instantiate()
+	add_child(main)
+	_run()
+
+
+func _run() -> void:
+	var args := OS.get_cmdline_user_args()
+	await get_tree().process_frame
+	Net.start_solo()
+	GameState.new_seed()
+	if args.size() > 0:
+		GameState.dive_seed = int(args[0])
+	main._begin(main._new_data(GameState.dive_seed))
+	for i in 5:
+		await get_tree().physics_frame
+	var z: Zone = main.dive.zone
+	var space := z.get_world_3d().direct_space_state
+	var skip: Array[RID] = []
+	for d in get_tree().get_nodes_in_group("divers"):
+		skip.append(d.get_rid())
+	var dirs: Array[Vector3] = []
+	for k in 12:
+		var a := TAU * k / 12.0
+		dirs.append(Vector3(cos(a), 0.0, sin(a)))
+		dirs.append(Vector3(cos(a), -0.6, sin(a)).normalized())
+		dirs.append(Vector3(cos(a), -2.5, sin(a)).normalized())
+	dirs.append(Vector3.DOWN)
+	var origins: Array[Vector3] = []
+	# Open water on a grid.
+	var x := ZoneLayout.X_MIN + 3.0
+	while x < ZoneLayout.X_MAX:
+		var zz := ZoneLayout.Z_MIN + 3.0
+		while zz < ZoneLayout.Z_MAX:
+			# The real collision surface (the mesh can differ from
+			# floor_height on steep crags).
+			var qv := PhysicsRayQueryParameters3D.create(Vector3(x, 80.0, zz), Vector3(x, -120.0, zz))
+			qv.exclude = skip
+			var hv := space.intersect_ray(qv)
+			var fl: float = hv.position.y if not hv.is_empty() else z.floor_height(x, zz)
+			var y := fl + 1.5
+			while y < -1.0:
+				origins.append(Vector3(x, y, zz))
+				y += 7.0
+			zz += 5.0
+		x += 5.0
+	# Inside the caves (tubes and blobs).
+	for t in z.caves.tubes:
+		var pts: PackedVector3Array = t.pts
+		for i in pts.size():
+			origins.append(pts[i])
+	for b in z.caves.blobs:
+		origins.append(b.c)
+	var misses := 0
+	var info: Array[String] = []
+	for o in origins:
+		for dv in dirs:
+			var q := PhysicsRayQueryParameters3D.create(o, o + dv * 600.0)
+			q.exclude = skip
+			q.hit_back_faces = true
+			var hit := space.intersect_ray(q)
+			if hit.is_empty() and _escapes(space, skip, o, dv):
+				misses += 1
+				if _add_leak(o + dv * 4.0):
+					info.append("from %s dir %s inside_cave %s floor %.1f" % [o, dv, z.caves.inside(o), z.floor_height(o.x, o.z)])
+	print("seed ", GameState.dive_seed, ": ", origins.size(), " points, ", misses, " rays escaped")
+	for i in leaks.size():
+		print("    leak near ", leaks[i], "  (", _where(z, leaks[i]), ")  ", info[i])
+	print("\n%d failure(s)" % (1 if leaks.size() > 0 else 0))
+	get_tree().quit(1 if leaks.size() > 0 else 0)
+
+
+## A real hole lets nearby parallel rays through too; a single ray that
+## slips along a triangle edge does not count.
+func _escapes(space: PhysicsDirectSpaceState3D, skip: Array[RID], o: Vector3, dv: Vector3) -> bool:
+	var side := dv.cross(Vector3.UP if absf(dv.y) < 0.9 else Vector3.RIGHT).normalized()
+	var up := side.cross(dv).normalized()
+	for off in [side * 0.25, -side * 0.25, up * 0.25, -up * 0.25]:
+		var q := PhysicsRayQueryParameters3D.create(o + off, o + off + dv * 600.0)
+		q.exclude = skip
+		q.hit_back_faces = true
+		if not space.intersect_ray(q).is_empty():
+			return false
+	return true
+
+
+func _add_leak(p: Vector3) -> bool:
+	for l in leaks:
+		if l.distance_to(p) < 12.0:
+			return false
+	leaks.append(p)
+	return true
+
+
+func _where(z: Zone, p: Vector3) -> String:
+	var best := ""
+	var bd := INF
+	for s in z.layout.samples:
+		var d: float = (s.p as Vector2).distance_to(Vector2(p.x, p.z))
+		if d < bd:
+			bd = d
+			best = s.id
+	return "%s, %.0f m away" % [best, bd]

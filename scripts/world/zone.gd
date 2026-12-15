@@ -15,12 +15,16 @@ const STEP := 1.25
 const CHUNK := 40  # terrain cells per chunk side
 const MAX_DEPTH := 62.0
 const CELLS_NEEDED := 3
+const BAND := 30.0  # detailed terrain continues this far past the map edge
+const WALL := 26.0  # invisible walls this far past the edge
+const FAR := 340.0  # distant hills reach this far past the edge
 
 var seed_value := 0
 var day_factor := 1.0  # set by Atmosphere; affects water temperature
 var use_day_cycle := true  # GDD: only Zone 1 has a day cycle
 var spawn_point := Vector3.ZERO
 var safe_room: AirPocket
+var revive_station: ReviveStation
 var layout := ZoneLayout.new()
 var caves: Caves
 
@@ -31,8 +35,10 @@ var cell_spots: Array[Vector3] = []  # where the power cells were hidden
 var _rng := RandomNumberGenerator.new()
 var _noise := FastNoiseLite.new()
 var _pickup_count := 0
+var _crate_count := 0
 var _cell_candidates: Array[Vector3] = []
 var _decor: Node3D
+var _far_noise := FastNoiseLite.new()
 
 
 func _ready() -> void:
@@ -48,7 +54,11 @@ func _ready() -> void:
 	_decor.name = "Decor"
 	add_child(_decor)
 
+	_far_noise.seed = seed_value + 7
+	_far_noise.frequency = 0.004
+	_far_noise.fractal_octaves = 4
 	_build_terrain()
+	_build_backdrop()
 	_build_caves()
 	_build_sea_surface()
 	_build_spawn_area()
@@ -115,16 +125,35 @@ func route_point(t: float) -> Vector3:
 
 # ---------------------------------------------------------------- terrain
 
+## How far (x, z) lies outside the playable rectangle (0 inside).
+static func outside(x: float, z: float) -> float:
+	var dx := maxf(ZoneLayout.X_MIN - x, x - ZoneLayout.X_MAX)
+	var dz := maxf(ZoneLayout.Z_MIN - z, z - ZoneLayout.Z_MAX)
+	return Vector2(maxf(dx, 0.0), maxf(dz, 0.0)).length()
+
+
+## Ground height everywhere: the level inside the map; outside it the land
+## keeps going and climbs into hills and ridges, so the world has no edge.
+func ground_height(x: float, z: float) -> float:
+	var h := layout.floor_height(x, z)
+	var d := outside(x, z)
+	if d <= 0.0:
+		return h
+	var ridge := 1.0 - absf(_far_noise.get_noise_2d(x, z))
+	var rise := smoothstep(8.0, 240.0, d) * (28.0 + ridge * ridge * 70.0)
+	return maxf(h, 2.0 * smoothstep(0.0, 6.0, d)) + rise
+
+
 func _build_terrain() -> void:
-	var x0 := ZoneLayout.X_MIN
-	var z0 := ZoneLayout.Z_MAX
-	var nx := int((ZoneLayout.X_MAX - x0) / STEP) + 1
-	var nz := int((z0 - ZoneLayout.Z_MIN) / STEP) + 1
+	var x0 := ZoneLayout.X_MIN - BAND
+	var z0 := ZoneLayout.Z_MAX + BAND
+	var nx := int((ZoneLayout.X_MAX + BAND - x0) / STEP) + 1
+	var nz := int((z0 - (ZoneLayout.Z_MIN - BAND)) / STEP) + 1
 	var hts := PackedFloat32Array()
 	hts.resize(nx * nz)
 	for iz in nz:
 		for ix in nx:
-			hts[iz * nx + ix] = layout.floor_height(x0 + ix * STEP, z0 - iz * STEP)
+			hts[iz * nx + ix] = ground_height(x0 + ix * STEP, z0 - iz * STEP)
 	var root := Node3D.new()
 	root.name = "Terrain"
 	add_child(root)
@@ -257,20 +286,41 @@ func _terrain_tint(p: Vector3) -> Color:
 	return Color(c.r * v, c.g * v, c.b * v)
 
 
+## Drops tube faces that stand clear above the ground: where a tunnel rises
+## out of the floor its mouth opens into the water instead of ending in a
+## floating pipe.
+func _below_ground(faces: PackedVector3Array) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	for i in range(0, faces.size(), 3):
+		var above := true
+		for k in 3:
+			var v := faces[i + k]
+			if v.y < ground_height(v.x, v.z) + 1.2:
+				above = false
+				break
+		if not above:
+			out.append(faces[i])
+			out.append(faces[i + 1])
+			out.append(faces[i + 2])
+	return out
+
+
 func _build_caves() -> void:
 	var root := Node3D.new()
 	root.name = "Caves"
 	add_child(root)
 	var tint := func(v: Vector3) -> Color: return _terrain_tint(v) * Color(0.85, 0.85, 0.85)
 	for ti in caves.tubes.size():
-		root.add_child(Caves.body_from_faces(caves.tube_faces(ti), terrain_material(), tint))
+		root.add_child(Caves.body_from_faces(_below_ground(caves.tube_faces(ti)), terrain_material(), tint))
 	for bi in caves.blobs.size():
 		root.add_child(Caves.body_from_faces(caves.blob_faces(bi), terrain_material(), tint))
 	# Boulders around the tunnel mouths hide the rims and read as cave portals.
 	var rock_meshes := _rock_meshes()
 	for t in layout.tunnels:
 		var pts: Array = t.pts
-		for end in [[pts[0], pts[1]], [pts[-1], pts[-2]]]:
+		# pts[0] and pts[-1] are the mouth points out in open water; the
+		# portal arch stands where the tunnel goes into the ground.
+		for end in [[pts[1], pts[2]], [pts[-2], pts[-3]]]:
 			var mouth: Vector3 = end[0]
 			var inward: Vector3 = (end[1] - end[0]).normalized()
 			var side := inward.cross(Vector3.UP).normalized()
@@ -279,6 +329,76 @@ func _build_caves() -> void:
 				var a := PI * (0.15 + 0.7 * k / 6.0)
 				var off := side * cos(a) * r * 1.25 + Vector3.UP * sin(a) * r * 1.05
 				_rock(rock_meshes, mouth + off - inward * 0.8, _rng.randf_range(2.2, 3.6), true)
+
+
+## Distant hills all around the map (coarse, no collision), starting under
+## the detailed band so no seam shows, plus invisible walls inside the band.
+func _build_backdrop() -> void:
+	var step := 12.0
+	var x0 := ZoneLayout.X_MIN - FAR
+	var z0 := ZoneLayout.Z_MAX + FAR
+	var nx := int((ZoneLayout.X_MAX + FAR - x0) / step) + 1
+	var nz := int((z0 - (ZoneLayout.Z_MIN - FAR)) / step) + 1
+	var hts := PackedFloat32Array()
+	var dist := PackedFloat32Array()
+	hts.resize(nx * nz)
+	dist.resize(nx * nz)
+	for iz in nz:
+		for ix in nx:
+			var x := x0 + ix * step
+			var z := z0 - iz * step
+			var d := outside(x, z)
+			dist[iz * nx + ix] = d
+			# Tucked under the detailed band where they overlap.
+			hts[iz * nx + ix] = ground_height(x, z) - 4.0 * (1.0 - smoothstep(BAND, BAND + 30.0, d))
+	var verts := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var colors := PackedColorArray()
+	for iz in nz:
+		for ix in nx:
+			var k := iz * nx + ix
+			var p := Vector3(x0 + ix * step, hts[k], z0 - iz * step)
+			var hl := hts[iz * nx + maxi(ix - 1, 0)]
+			var hr := hts[iz * nx + mini(ix + 1, nx - 1)]
+			var hf := hts[maxi(iz - 1, 0) * nx + ix]
+			var hb := hts[mini(iz + 1, nz - 1) * nx + ix]
+			verts.append(p)
+			normals.append(Vector3(hl - hr, 2.0 * step, hb - hf).normalized())
+			colors.append(_terrain_tint(p))
+	var idx := PackedInt32Array()
+	for iz in nz - 1:
+		for ix in nx - 1:
+			var a := iz * nx + ix
+			var b := a + 1
+			var c := a + nx
+			var dd := c + 1
+			if maxf(maxf(dist[a], dist[b]), maxf(dist[c], dist[dd])) < BAND - 2.0:
+				continue
+			idx.append_array([a, dd, b, a, c, dd])
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_COLOR] = colors
+	arrays[Mesh.ARRAY_INDEX] = idx
+	var am := ArrayMesh.new()
+	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var mi := MeshInstance3D.new()
+	mi.name = "Backdrop"
+	mi.mesh = am
+	mi.material_override = terrain_material()
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
+	var walls := StaticBody3D.new()
+	walls.name = "MapWalls"
+	add_child(walls)
+	for w in [[Vector3.RIGHT, ZoneLayout.X_MIN - WALL], [Vector3.LEFT, -(ZoneLayout.X_MAX + WALL)],
+			[Vector3.BACK, ZoneLayout.Z_MIN - WALL], [Vector3.FORWARD, -(ZoneLayout.Z_MAX + WALL)]]:
+		var cs := CollisionShape3D.new()
+		var sh := WorldBoundaryShape3D.new()
+		sh.plane = Plane(w[0], w[1])
+		cs.shape = sh
+		walls.add_child(cs)
 
 
 # ---------------------------------------------------------------- sea surface, light
@@ -952,6 +1072,13 @@ func _build_safe_room() -> void:
 	power.set_meta("loc_key", "sign_hatch_power")
 	power.add_to_group("loc_sign")
 	pk.add_child(power)
+	# Recall pod: fallen teammates come back here (one in every safe room).
+	var pod := ReviveStation.new()
+	pod.name = "RecallPod"
+	pod.position = Vector3(7.6, fy + 1.0, -1.5)
+	pod.rotation.y = -PI / 2
+	pk.add_child(pod)
+	revive_station = pod
 	# Glowing beacons lead to the underwater entrance.
 	for i in 3:
 		var bp := pk.to_global(Vector3((i - 1) * 2.0, 0.0, size.z * 0.5 + 4.0 + i * 3.0))
@@ -1233,21 +1360,58 @@ func _place_power_cells() -> void:
 			_add_pickup(spots[i], "relic" if i % 2 == 0 else "coin")
 
 
+## Supplies sit in sunken crates (wooden crates and rusty steel lockers)
+## instead of lying loose on the floor: a few at every landmark, more along
+## the routes. Steel lockers hold more and better things. Only pearls (in
+## their shells) still lie in the open.
 func _scatter_loot() -> void:
-	var table := [["oxygen", 34], ["battery", 14], ["warmth", 14], ["medkit", 9], ["pearl", 20], ["coin", 8], ["flare", 10]]
+	var wood_table := [["oxygen", 36], ["battery", 16], ["warmth", 16], ["flare", 12], ["medkit", 6], ["pearl", 14]]
+	var rust_table := [["oxygen", 26], ["battery", 10], ["warmth", 10], ["flare", 8], ["medkit", 16], ["coin", 18], ["pearl", 8]]
+	var spots: Array = []  # [ids, count]
+	for e in [[["wreck_basin"], 3], [["ruins"], 3], [["coral_garden"], 2], [["kelp_hollow"], 2],
+			[["lagoon"], 1], [["sink_rim"], 2], [["cenote"], 2], [["kelp"], 3], [["terraces"], 3],
+			[["garden_path", "hollow_path", "ruins_path", "to_sink"], 4]]:
+		spots.append(e)
+	var placed: Array[Vector3] = []
+	for e in spots:
+		for k in int(e[1]):
+			var p := Vector3.ZERO
+			for attempt in 8:
+				p = _random_floor_point(0.0, 1.0, 0.75, e[0])
+				var ok := true
+				for q in placed:
+					if q.distance_to(p) < 8.0:
+						ok = false
+						break
+				if ok:
+					break
+			placed.append(p)
+			var rusty := _rng.randf() < 0.4
+			var c := LootCrate.new()
+			c.name = "C%d" % _crate_count
+			_crate_count += 1
+			c.style = LootCrate.RUST if rusty else LootCrate.WOOD
+			var n := (3 if rusty else 2) + (1 if _rng.randf() < 0.2 else 0)
+			for i in n:
+				c.contents.append(_roll(rust_table if rusty else wood_table))
+			c.position = p + Vector3(0, -0.06, 0)
+			c.rotation = Vector3(_rng.randf_range(-0.08, 0.08), _rng.randf() * TAU, _rng.randf_range(-0.1, 0.1))
+			add_child(c)
+	for i in 6:
+		var p := _random_floor_point(0.02, 1.0, 0.8)
+		_add_pickup(p + Vector3(0, 0.5, 0), "pearl")
+
+
+func _roll(table: Array) -> String:
 	var total := 0
 	for e in table:
-		total += e[1]
-	for i in 62:
-		var p := _random_floor_point(0.02, 1.0, 0.8)
-		var roll := _rng.randi() % total
-		var kind := "oxygen"
-		for e in table:
-			roll -= e[1]
-			if roll < 0:
-				kind = e[0]
-				break
-		_add_pickup(p + Vector3(0, 0.5, 0), kind)
+		total += int(e[1])
+	var roll := _rng.randi() % total
+	for e in table:
+		roll -= int(e[1])
+		if roll < 0:
+			return e[0]
+	return "oxygen"
 
 
 ## Beacons left by earlier expeditions along both gorges and down to the

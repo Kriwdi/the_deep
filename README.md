@@ -30,11 +30,10 @@ Every push to `main` is tested and built by GitHub Actions:
 | C or Ctrl | swim down |
 | Shift | sprint (uses stamina and more oxygen) |
 | F | flashlight |
-| E | interact / pick up; on a teammate: share oxygen, or revive with a medkit |
+| E | interact / pick up; on a teammate: share oxygen; at a recall pod: call fallen teammates back |
 | 1–5 | use the item in that bag slot (oxygen canister, battery, warming pack, medkit, flare) |
 | Mouse wheel / G | select a bag slot / drop the selected item |
 | M | sonar map (shows only where the team has been) |
-| V | first / third person |
 | F1 | language |
 | Left click | when down: switch the teammate you watch |
 | H | show / hide controls |
@@ -45,6 +44,7 @@ Every push to `main` is tested and built by GitHub Actions:
 - Engine: Godot **4.3** (standard build, GDScript). Open `project.godot`.
 - Run the automated test: `godot --headless --path . res://tests/smoke_test.tscn` (exit code 0 = all checks pass).
 - Stuck test (a bot swims every route and tunnel): `godot --headless --path . res://tests/stuck_test.tscn -- <seed>`.
+- Hole test (no way out of the level into the void): `godot --headless --path . res://tests/hole_test.tscn -- <seed>`.
 - Top-down map of a seed: `godot --headless --path . --script res://tools/map_preview.gd -- <seed> map.png`.
 - Network test: start `godot --headless --path . res://tests/net_test.tscn -- host` and then `... -- client` in a second terminal.
 - Regenerate sounds: `python3 tools/gen_audio.py` (needs numpy).

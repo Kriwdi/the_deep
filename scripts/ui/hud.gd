@@ -11,8 +11,9 @@ var atmosphere: Atmosphere
 var _fx_mat: ShaderMaterial
 var _info: Label
 var _team: Label
-var _bars := {}
-var _bar_labels := {}
+var _team_panel: PanelContainer
+var _computer: DiveComputer
+var _compass: CompassBar
 var _icons: ItemIcons
 var _slots: Array[Dictionary] = []  # {panel, icon, count, style}
 var _slot_kinds: Array[String] = []
@@ -34,14 +35,6 @@ var _dead_banner := false
 var _damage_flash := 0.0
 var _help_timer := 25.0
 
-const BARS := [
-	["oxygen", "bar_oxygen", Color(0.3, 0.85, 1.0)],
-	["stamina", "bar_stamina", Color(0.55, 0.95, 0.4)],
-	["health", "bar_health", Color(1.0, 0.35, 0.35)],
-	["warmth", "bar_warmth", Color(1.0, 0.65, 0.25)],
-	["strain", "bar_strain", Color(0.75, 0.5, 1.0)],
-	["battery", "bar_light", Color(1.0, 0.92, 0.35)],
-]
 
 
 func _ready() -> void:
@@ -60,40 +53,38 @@ func _ready() -> void:
 	root.theme = UiStyle.theme()
 	add_child(root)
 
+	# Top left: mission panel (time, coins, hatch power) and the team.
 	var top_left := VBoxContainer.new()
-	top_left.position = Vector2(24, 18)
-	top_left.add_theme_constant_override("separation", 12)
+	top_left.position = Vector2(22, 18)
+	top_left.add_theme_constant_override("separation", 10)
 	top_left.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(top_left)
-	_info = _label(top_left, 20)
-	_team = _label(top_left, 17)
+	var info_panel := _hud_panel(top_left)
+	_info = _label(info_panel, 17)
+	_info.add_theme_constant_override("line_spacing", 4)
+	_team_panel = _hud_panel(top_left)
+	_team = _label(_team_panel, 15)
 
-	var bars := VBoxContainer.new()
-	bars.add_theme_constant_override("separation", 6)
-	bars.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	root.add_child(bars)
-	for b in BARS:
-		var row := HBoxContainer.new()
-		bars.add_child(row)
-		var l := _label(row, 16)
-		l.custom_minimum_size = Vector2(120, 0)
-		var pb := ProgressBar.new()
-		pb.show_percentage = false
-		pb.custom_minimum_size = Vector2(230, 16)
-		pb.max_value = 100
-		var fill := StyleBoxFlat.new()
-		fill.bg_color = b[2]
-		fill.set_corner_radius_all(4)
-		var bg := StyleBoxFlat.new()
-		bg.bg_color = Color(0, 0, 0, 0.45)
-		bg.set_corner_radius_all(4)
-		pb.add_theme_stylebox_override("fill", fill)
-		pb.add_theme_stylebox_override("background", bg)
-		pb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		row.add_child(pb)
-		_bars[b[0]] = pb
-		_bar_labels[b[0]] = [l, b[1]]
-	bars.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_MINSIZE, 24)
+	# Bottom left: the dive computer.
+	_computer = DiveComputer.new()
+	_computer.diver = diver
+	root.add_child(_computer)
+	# Explicit offsets: the combined minimum size is not known yet here.
+	_computer.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	_computer.offset_left = 22
+	_computer.offset_right = 22 + DiveComputer.W
+	_computer.offset_top = -22 - DiveComputer.H
+	_computer.offset_bottom = -22
+
+	# Top centre: heading tape.
+	_compass = CompassBar.new()
+	_compass.dive = dive
+	root.add_child(_compass)
+	_compass.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_compass.offset_left = -CompassBar.W * 0.5
+	_compass.offset_right = CompassBar.W * 0.5
+	_compass.offset_top = 10
+	_compass.offset_bottom = 10 + CompassBar.H
 
 	_build_hotbar(root)
 	if dive and dive.zone:
@@ -102,6 +93,7 @@ func _ready() -> void:
 		_map.dive = dive
 		_map.visible = false
 		root.add_child(_map)
+		_compass.map = _map
 
 	_prompt = _label(root, 22)
 	_prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -126,7 +118,7 @@ func _ready() -> void:
 	_feed = VBoxContainer.new()
 	_feed.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_feed.custom_minimum_size = Vector2(700, 0)
-	_feed.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE, 20)
+	_feed.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE, 78)
 	_feed.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(_feed)
 
@@ -152,6 +144,25 @@ func _ready() -> void:
 	Loc.language_changed.connect(_rebuild_overlay)
 	show_message(Loc.t("zone_name"))
 	show_message(Loc.t("goal"))
+
+
+## A small translucent panel in the HUD style (dark glass, cyan rim).
+func _hud_panel(parent: Node) -> PanelContainer:
+	var p := PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.01, 0.05, 0.08, 0.55)
+	sb.set_corner_radius_all(10)
+	sb.set_border_width_all(0)
+	sb.border_width_left = 3
+	sb.border_color = Color(0.45, 0.93, 1.0, 0.8)
+	sb.content_margin_left = 14
+	sb.content_margin_right = 14
+	sb.content_margin_top = 8
+	sb.content_margin_bottom = 8
+	p.add_theme_stylebox_override("panel", sb)
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(p)
+	return p
 
 
 func _label(parent: Node, font_size: int) -> Label:
@@ -184,17 +195,15 @@ func _process(delta: float) -> void:
 	if diver == null:
 		return
 	var lines: Array[String] = []
-	lines.append(Loc.t("hud_depth", [diver.depth()]) + "    " + Loc.t("hud_max_depth", [diver.max_depth]))
-	if atmosphere and atmosphere.use_day_cycle:
-		lines.append(Loc.t("hud_time", [atmosphere.clock_text()]))
-	lines.append(Loc.t("hud_money", [diver.money]))
 	if dive.cells_in >= Zone.CELLS_NEEDED:
 		lines.append(Loc.t("hud_cells_done"))
 	else:
 		var carried := diver.item_count("cell")
 		lines.append(Loc.t("hud_cells", [dive.cells_in, Zone.CELLS_NEEDED])
 				+ (Loc.t("hud_cells_carried", [carried]) if carried > 0 else ""))
-	lines.append(Loc.t("hud_seed", [GameState.dive_seed]) + "  ·  " + Loc.t("diff_" + GameState.difficulty()))
+	lines.append(Loc.t("hud_money", [diver.money]))
+	if atmosphere and atmosphere.use_day_cycle:
+		lines.append(Loc.t("hud_time", [atmosphere.clock_text()]))
 	_info.text = "\n".join(lines)
 
 	var team: Array[String] = []
@@ -206,14 +215,11 @@ func _process(delta: float) -> void:
 		else:
 			team.append(Loc.t("team_line", [d.display_name, int(d.oxygen), int(d.health), d.depth()]))
 	_team.text = (Loc.t("team_title") + "\n" + "\n".join(team)) if not team.is_empty() else ""
-
-	var values := {"oxygen": diver.oxygen, "stamina": diver.stamina, "health": diver.health,
-			"warmth": diver.warmth, "strain": diver.strain, "battery": diver.battery}
-	for k in _bars:
-		_bars[k].value = values[k]
-		_bar_labels[k][0].text = Loc.t(_bar_labels[k][1])
+	_team_panel.visible = not team.is_empty()
+	# The spirit watches its teammate's computer.
+	var vd0 := dive.view_diver()
+	_computer.diver = vd0 if vd0 else diver
 	var low_o2: bool = diver.oxygen < 25.0 and diver.underwater and not diver.dead
-	_bars["oxygen"].modulate.a = (0.4 + 0.6 * absf(sin(Time.get_ticks_msec() * 0.006))) if low_o2 else 1.0
 
 	_update_hotbar(delta)
 	if _map:
@@ -225,7 +231,8 @@ func _process(delta: float) -> void:
 	if _dead_banner and diver.dead and _overlay_kind != "lost":
 		var v := dive.view_diver()
 		_banner.text = Loc.t("death_banner", [Loc.t(_death_cause)]) + "\n" + \
-				(Loc.t("spectating", [v.display_name]) if v != diver else Loc.t("death_hint"))
+				(Loc.t("spectating", [v.display_name]) if v != diver else Loc.t("death_hint")) + \
+				"\n" + Loc.t("ghost_hint")
 
 	if _help_timer > 0.0:
 		_help_timer -= delta
@@ -397,6 +404,7 @@ func _rebuild_overlay() -> void:
 	match _overlay_kind:
 		"pause":
 			_title(Loc.t("pause_title"))
+			_text(Loc.t("hud_seed", [GameState.dive_seed]) + "  ·  " + Loc.t("diff_" + GameState.difficulty()))
 			_button(Loc.t("btn_resume"), _close_pause)
 			if diver and not diver.dead:
 				_button(Loc.t("btn_unstuck"), func() -> void:
@@ -408,11 +416,6 @@ func _rebuild_overlay() -> void:
 					GameState.cycle_difficulty()
 					GameState.session_difficulty = GameState.settings.difficulty
 					_rebuild_overlay())
-			_button(Loc.t("btn_view", [Loc.t("view_fps" if diver.fps_view else "view_tps")]), func() -> void:
-				diver.set_fps_view(not diver.fps_view)
-				GameState.settings["fps_view"] = diver.fps_view
-				GameState.save_settings()
-				_rebuild_overlay())
 			_button(Loc.t("btn_graphics", [Loc.t("gfx_" + str(GameState.settings.get("graphics", "high")))]), func() -> void:
 				GameState.settings["graphics"] = "low" if GameState.settings.get("graphics", "high") == "high" else "high"
 				GameState.save_settings()

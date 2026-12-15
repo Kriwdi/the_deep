@@ -2,6 +2,19 @@
 
 What exists in the game today, mapped to the GDD. Update this file with every feature.
 
+## v0.6 – first person, remains, spirits and the recall pod
+
+- **First person only** while alive (the V toggle and the camera option are gone).
+- **Death:** the diver's remains (a skeleton with tank, fins, mask and suit tatters in their colour) settle on the floor where they died and stay for the dive; everything in their bag scatters around them, so power cells are never lost.
+- **Spirits:** a fallen diver follows a living teammate with an orbit camera (mouse looks around, left click switches teammate). The others see them as a translucent, glowing **mermaid** (`GhostMermaid`, `shaders/ghost.gdshader`) at the spirit's camera, i.e. opposite to where the spirit looks, facing the teammate it follows.
+- **Recall pod** (`ReviveStation`) in every safe room: a living diver presses E, the pod charges for 3 s and every fallen teammate comes back inside it with full oxygen. The old medkit revive is gone.
+- **Loot crates** (`LootCrate`): supplies are no longer scattered loose on the floor. About 25 sunken crates per dive, a few at every landmark and more along the routes: weathered **wooden crates** (2–3 items: oxygen, batteries, heat packs, flares) and **rusty steel lockers** (3–4 items, more medkits and coins). A trickle of trapped air rises from every closed crate so they are easy to spot; E opens the lid with a puff of silt and the contents pop out as pickups, so each diver takes only what fits the bag. Opening is host-authoritative and synced (late joiners see opened crates open). Only pearls still lie in the open.
+- **No world edge:** the terrain continues 30 m past the map and then climbs into distant hills and ridges all around (`Zone.ground_height`, `_build_backdrop`), so the surface and aerial views show a coastline with hills instead of a cut-off table; invisible walls stop divers 26 m out.
+- **Sonar map fix:** the map panel was created with zero size and only its title showed; it now fills the screen (checked by the smoke test).
+- **New HUD:** a wrist **dive computer** bottom left (`DiveComputer`: oxygen ring gauge that turns amber and pulses red, large depth readout with max depth and ascent/descent arrow, segmented bars for stamina, health, warmth, strain and light), a **compass tape** at the top (`CompassBar`: heading, teammates, and the safe room with its distance once found on the sonar map), and framed panels for objective and team (hidden when solo).
+- **Breathing bubbles in first person:** two streams rise past the lower corners of the view while breathing out (they used to start behind the camera and were never seen).
+- **No holes out of the world:** tunnel ends used to stop under the sinkhole and cenote floors, so a diver could swim out of the open tube end into the void under the map. Each tunnel now runs on until it comes out above the floor, tube walls standing clear above the ground are trimmed so the mouth opens into the basin, and the portal rocks sit where the tunnel enters the ground. `tests/hole_test.tscn -- <seed>` casts rays in 37 directions from about 6000 points in the water and fails if any escapes the level.
+
 ## v0.5 – a real level, inventory, no getting stuck
 
 - **New Zone 1 map** (`ZoneLayout`, from the seed, mirrored at random): flooded gorges and basins cut into land that rises above the sea, so cliffs are the natural boundary everywhere.
@@ -43,7 +56,7 @@ What exists in the game today, mapped to the GDD. Update this file with every fe
 
 - **Main menu** over a live underwater scene: name, solo dive, host co-op, join by IP, difficulty, graphics (High/Low), volume, language, quit; the saved profile (coins, deepest dive, dives, zones completed).
 - **Co-op multiplayer, 1–6 divers** (GDD 11): peer-hosted over UDP port 24680 (ENet). Friends can join a running dive. Each diver is simulated by its owner and smoothed on the others' screens; the host decides who gets an item and when the zone is complete. Name tags above teammates and a team list on the HUD (oxygen, health, depth).
-- **Co-op actions:** E on a teammate shares 20% oxygen; E on a downed teammate revives them with a medkit. The exit hatch only opens when every living diver is in the safe room.
+- **Co-op actions:** E on a teammate shares 20% oxygen (reviving moved to the recall pod in v0.6). The exit hatch only opens when every living diver is in the safe room.
 - **Death and spectating** (GDD 3): a downed diver watches a teammate (left click switches). When the whole team is down, the host restarts the dive (same or new layout); the others follow.
 - **First-person arms:** gloved hands that swim breaststroke, scull at the surface, swing when walking, reach when interacting; the left wrist carries the torch and a dive computer showing depth and oxygen (turns red when low).
 - **Animated diver model:** hood, full-face mask, regulator and hose, vest, weight belt, tank with valve, fins; flutter kicks and strokes when swimming, treading water at the surface, walking on land, limp when down.
@@ -56,7 +69,7 @@ What exists in the game today, mapped to the GDD. Update this file with every fe
 
 - **Zone 1 map, seed-generated** (GDD 4): a ~400 m canyon from a sunny shore down to ~60 m. Terrain, coral, kelp, rocks, glowing plants, fish, hazards and loot all come from the dive seed (shown on the HUD).
 - **Hand-designed modules** placed by the generator: dive boat and buoy, an air-pocket dome, a sunken harbor wreck (side route), the safe room, guide beacons, two cross-currents.
-- **Air pockets and the mask** (5.3), **safe room** (5.6), **survival stats** (5: oxygen, stamina, health, warmth, light pressure strain, flashlight battery), **day cycle in Zone 1**, **darkness with depth**, **jellyfish, sea urchins, currents**, **items** (oxygen canister, battery, warming pack, medkit, pearls and relics for coins), **camera** (third person, V for first person), **four difficulties**, **EN/HU localization**.
+- **Air pockets and the mask** (5.3), **safe room** (5.6), **survival stats** (5: oxygen, stamina, health, warmth, light pressure strain, flashlight battery), **day cycle in Zone 1**, **darkness with depth**, **jellyfish, sea urchins, currents**, **items** (oxygen canister, battery, warming pack, medkit, pearls and relics for coins), **camera** (first person since v0.6), **four difficulties**, **EN/HU localization**.
 
 ## Not built yet
 

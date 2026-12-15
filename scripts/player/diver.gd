@@ -1,7 +1,10 @@
 class_name Diver
 extends CharacterBody3D
-## A diver: swimming, surface and walking movement, third/first person
-## camera, flashlight and survival stats (GDD 5), co-op interactions (GDD 11).
+## A diver: swimming, surface and walking movement, first-person camera,
+## flashlight and survival stats (GDD 5), co-op interactions (GDD 11).
+## A fallen diver leaves remains on the floor and follows a living teammate
+## as a spirit (third-person orbit camera); the others see that spirit as a
+## mermaid where the fallen diver's view comes from.
 ## Every diver is controlled by the peer that owns it (multiplayer
 ## authority); the other peers see a smoothed copy driven by _net_state.
 
@@ -60,7 +63,12 @@ var flashlight: SpotLight3D
 var rig: DiverRig
 var arms: FPArms
 var bubbles: GPUParticles3D
+var _fp_bubbles: Array[GPUParticles3D] = []  # first person: out of the regulator on both sides of the mask
 var name_tag: Label3D
+var ghost: GhostMermaid
+var spectate_target: Diver = null  # fallen local diver: whom the spirit follows
+var _shape: CollisionShape3D
+var _excl_clock := 0.0
 
 var _jump_lock := 0.0
 var _dive_lock := 0.0
@@ -92,6 +100,7 @@ func _ready() -> void:
 	cap.height = BODY_HALF * 2.0
 	cs.shape = cap
 	add_child(cs)
+	_shape = cs
 	floor_snap_length = 0.3
 	for i in SLOTS:
 		inventory.append({"kind": "", "n": 0})
@@ -150,16 +159,36 @@ func _ready() -> void:
 
 	bubbles = _make_bubbles()
 	add_child(bubbles)
+	if is_local:
+		for sx in [-1.0, 1.0]:
+			# Far enough out to sit inside the view's lower corners, so the
+			# stream rises up past both sides of the mask.
+			var fb := _make_bubbles(0.05, 36)
+			fb.position = Vector3(sx * 0.26, -0.24, -0.42)
+			var fpm := fb.process_material as ParticleProcessMaterial
+			fpm.emission_sphere_radius = 0.06
+			fpm.direction = Vector3(sx * 0.3, 1.0, 0.05)
+			fpm.spread = 18.0
+			fpm.initial_velocity_min = 0.3
+			fpm.initial_velocity_max = 0.7
+			fpm.gravity = Vector3(0, 1.2, 0)
+			camera.add_child(fb)
+			_fp_bubbles.append(fb)
+	ghost = GhostMermaid.new()
+	ghost.tint = suit_color
+	add_child(ghost)
 
-	set_fps_view(is_local and bool(GameState.settings.get("fps_view", false)))
+	# The living play in first person only; the orbit camera (spring arm) is
+	# for spirits, and other peers use it to place a spirit's mermaid.
+	set_fps_view(is_local)
 	_net_pos = global_position
 
 
 ## Exhaled air: bursts of bubbles from the regulator that wobble, grow as
 ## they rise and pop at the water line.
-func _make_bubbles() -> GPUParticles3D:
+func _make_bubbles(size: float = 0.055, amount: int = 44) -> GPUParticles3D:
 	var b := GPUParticles3D.new()
-	b.amount = 44
+	b.amount = amount
 	b.lifetime = 3.2
 	b.randomness = 0.4
 	b.emitting = false
@@ -189,7 +218,7 @@ func _make_bubbles() -> GPUParticles3D:
 	pm.scale_curve = ct
 	b.process_material = pm
 	var q := QuadMesh.new()
-	q.size = Vector2(0.055, 0.055)
+	q.size = Vector2(size, size)
 	var sm := ShaderMaterial.new()
 	sm.shader = preload("res://shaders/bubble.gdshader")
 	q.material = sm
@@ -206,11 +235,18 @@ func _update_bubbles() -> void:
 	if bt < 0.0:
 		bt = fposmod(_t * (1.35 if sprinting else 1.0) + float(peer_id % 7) * 0.6, 4.5)
 	var exhale := bt > 1.65 and bt < 3.4
-	bubbles.emitting = underwater and not dead and exhale
+	var breathing_out := underwater and not dead and exhale
+	# In first person the bubbles come past the mask; the body's own stream
+	# would start inside the camera.
+	bubbles.emitting = breathing_out and not (is_local and fps_view)
 	if rig.head:
 		bubbles.global_position = rig.head.global_transform * Vector3(0, -0.1, -0.24)
+	var wl := zone.water_level_at(bubbles.global_position) if zone else 1000.0
 	var sm := (bubbles.draw_pass_1 as QuadMesh).material as ShaderMaterial
-	sm.set_shader_parameter("surface_y", zone.water_level_at(bubbles.global_position) if zone else 1000.0)
+	sm.set_shader_parameter("surface_y", wl)
+	for fb in _fp_bubbles:
+		fb.emitting = breathing_out and fps_view
+		((fb.draw_pass_1 as QuadMesh).material as ShaderMaterial).set_shader_parameter("surface_y", wl)
 
 
 # ---------------------------------------------------------------- input
@@ -226,10 +262,6 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event.is_action_pressed("flashlight"):
 		set_flashlight(not flashlight_on)
-	elif event.is_action_pressed("toggle_view"):
-		set_fps_view(not fps_view)
-		GameState.settings["fps_view"] = fps_view
-		GameState.save_settings()
 	elif event.is_action_pressed("interact"):
 		if focus and is_instance_valid(focus):
 			if arms:
@@ -281,10 +313,10 @@ func _physics_process(delta: float) -> void:
 	_jump_lock = maxf(0.0, _jump_lock - delta)
 	_dive_lock = maxf(0.0, _dive_lock - delta)
 	if dead:
-		motion_mode = CharacterBody3D.MOTION_MODE_FLOATING
-		var sink := -0.4 if global_position.y < zone.water_level_at(global_position) else -3.0
-		velocity = velocity.lerp(Vector3(0, sink, 0), 1.0 - exp(-1.5 * delta))
-		move_and_slide()
+		# The spirit is tied to the teammate it watches (no collision).
+		velocity = Vector3.ZERO
+		if spectate_target and is_instance_valid(spectate_target) and not spectate_target.dead:
+			global_position = spectate_target.global_position
 		_send_state(delta)
 		return
 
@@ -499,36 +531,34 @@ func _net_state(pos: Vector3, vel: Vector3, yaw: float, pitch: float, body_yaw: 
 	oxygen = o2
 	health = hp
 	if dead != was_dead:
+		_shape.set_deferred("disabled", dead)
+		rig.visible = not dead
 		if dead:
 			died.emit("death_generic")
 		else:
+			global_position = pos
 			revived.emit()
 
 
 func _remote_physics(delta: float) -> void:
 	var target := _net_pos + _net_vel * 0.05
+	if global_position.distance_to(target) > 6.0:
+		global_position = target  # teleports (recall, unstuck, spirit switching)
 	global_position = global_position.lerp(target, 1.0 - exp(-12.0 * delta))
 	velocity = _net_vel
 	rig.rotation.y = lerp_angle(rig.rotation.y, _net_body_yaw, 1.0 - exp(-10.0 * delta))
 
 
-## Teammate interaction (GDD 11): share oxygen with a living diver, revive a
-## dead one with a medkit.
+## Teammate interaction (GDD 11): share oxygen with a living diver. Fallen
+## divers come back at a safe room's recall pod (ReviveStation).
 func get_prompt() -> String:
 	if dead:
-		return Loc.t("prompt_revive", [display_name])
+		return ""
 	return Loc.t("prompt_share", [display_name])
 
 
 func interact(by: Diver) -> void:
-	if dead:
-		if by.item_count("medkit") <= 0:
-			by.message.emit(Loc.t("msg_need_medkit"))
-			return
-		by.remove_item("medkit")
-		net_revive.rpc_id(peer_id, by.display_name)
-		by.message.emit(Loc.t("msg_revived_other", [display_name]))
-	else:
+	if not dead:
 		if by.oxygen < SHARE_AMOUNT + 10.0:
 			by.message.emit(Loc.t("msg_share_low"))
 			return
@@ -547,16 +577,28 @@ func net_give_oxygen(amount: float, from_name: String) -> void:
 	Sfx.play("hiss")
 
 
+## The host calls a fallen diver back at a recall pod.
 @rpc("any_peer", "call_local", "reliable")
-func net_revive(from_name: String) -> void:
+func net_revive(from_name: String, at: Vector3) -> void:
 	if not is_local or not dead:
 		return
 	dead = false
-	health = 40.0
-	oxygen = maxf(oxygen, 40.0)
-	warmth = maxf(warmth, 40.0)
+	spectate_target = null
+	global_position = at
+	velocity = Vector3.ZERO
+	_shape.set_deferred("disabled", false)
+	health = 60.0
+	oxygen = 100.0
+	warmth = maxf(warmth, 60.0)
+	stamina = 100.0
+	strain = 0.0
+	drowning = false
+	_safe_spots.clear()
+	_stuck_t = 0.0
+	cam_pitch.rotation.x = 0.0
 	camera.current = true
 	rig.dead = false
+	set_fps_view(true)
 	message.emit(Loc.t("msg_revived", [from_name]))
 	revived.emit()
 
@@ -668,14 +710,55 @@ func take_damage(amount: float, push: Vector3 = Vector3.ZERO, msg_key: String = 
 	_hurt(amount * float(GameState.diff().damage), "death_generic", true)
 
 
+## The body stays behind as remains with the diver's items scattered around
+## it (so nothing important, like a power cell, is lost); the diver goes on
+## as a spirit with an orbit camera.
 func _die(cause_key: String) -> void:
 	dead = true
 	set_flashlight(false)
 	bubbles.emitting = false
+	drowning = false
+	strain = 0.0
 	rig.dead = true
-	if fps_view:
-		set_fps_view(false)
+	var dive := get_tree().get_first_node_in_group("dive")
+	if dive:
+		dive.announce_remains(peer_id, global_position, rig.rotation.y)
+		var i := 0
+		for sl in inventory:
+			for k in int(sl.n):
+				var a := float(i) * 2.4
+				dive.request_drop(sl.kind, global_position + Vector3(cos(a), 0.3, sin(a)) * (0.5 + 0.12 * i))
+				i += 1
+	for j in SLOTS:
+		inventory[j] = {"kind": "", "n": 0}
+	_shape.set_deferred("disabled", true)
+	set_fps_view(false)
+	rig.visible = false
 	died.emit(cause_key)
+
+
+## Others see a fallen diver as a mermaid where its view comes from: at the
+## orbit camera, which sits opposite to where the spirit looks, facing the
+## teammate it follows. Every peer runs the same spring arm, so they agree.
+func _update_ghost(delta: float) -> void:
+	ghost.shown = dead and not is_local
+	if not dead:
+		return
+	_excl_clock -= delta
+	if _excl_clock <= 0.0:
+		_excl_clock = 1.0
+		spring.clear_excluded_objects()
+		for d in get_tree().get_nodes_in_group("divers"):
+			spring.add_excluded_object((d as CollisionObject3D).get_rid())
+	if is_local:
+		return
+	var look := global_position + Vector3.UP * 0.3
+	var at := camera.global_position
+	if at.distance_to(look) < 1.2:
+		at = look + (at - look).normalized() * 1.2
+	ghost.follow(at, look, delta)
+	if name_tag:
+		name_tag.global_position = ghost.global_position + Vector3.UP * 0.55
 
 
 # ---------------------------------------------------------------- items
@@ -833,7 +916,7 @@ func _find_focus() -> Node:
 	var fwd := -camera.global_transform.basis.z
 	var origin := global_position + Vector3.UP * 0.4
 	for n in get_tree().get_nodes_in_group("interactable"):
-		if n == self:
+		if n == self or (n is Diver and n.dead):
 			continue
 		var to: Vector3 = n.global_position - origin
 		var dist := to.length()
@@ -876,6 +959,8 @@ func _process(delta: float) -> void:
 	rig.dead = dead
 	if name_tag:
 		name_tag.text = display_name + ("  ✝" if dead else "")
+		name_tag.position = Vector3(0, 1.35, 0)
+	_update_ghost(delta)
 	if arms:
 		arms.swim = rig.swim
 		arms.surface = rig.surface

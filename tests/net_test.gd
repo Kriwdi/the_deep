@@ -56,6 +56,9 @@ func _host() -> void:
 	check(ok, "client diver appears on the host")
 	ok = await wait_for(func() -> bool: return main.dive.zone.get_node_or_null("P0") == null, 15.0)
 	check(ok, "client's pickup request removed the item on the host")
+	var crate := main.dive.zone.get_node("C1") as LootCrate
+	ok = await wait_for(func() -> bool: return crate.opened, 15.0)
+	check(ok and main.dive.zone.has_node("D1"), "client opened a crate: open on the host, contents popped out")
 	var remote: Diver = null
 	for d in main.dive.divers():
 		if not d.is_local:
@@ -63,6 +66,24 @@ func _host() -> void:
 	ok = await wait_for(func() -> bool: return remote.global_position.y < -9.0, 10.0)
 	check(ok, "client movement is synced to the host")
 	check(remote.display_name == "Client", "client name is known")
+	# The client drowns: remains, a mermaid spirit tied to the host, then the
+	# host calls it back at the recall pod.
+	var me: Diver = main.dive.local_diver
+	ok = await wait_for(func() -> bool: return remote.dead, 20.0)
+	check(ok, "client's death is synced to the host")
+	ok = await wait_for(func() -> bool: return main.dive.zone.get_children().any(func(n: Node) -> bool: return n is Remains), 5.0)
+	check(ok, "remains appear where the client died")
+	ok = await wait_for(func() -> bool: return remote.ghost.visible and remote.global_position.distance_to(me.global_position) < 1.5, 8.0)
+	check(ok, "the fallen client is a mermaid spirit tied to the host")
+	var gd := remote.ghost.global_position.distance_to(me.global_position)
+	check(gd > 1.0 and gd < 6.0, "the mermaid floats near the host (%.1f m)" % gd)
+	var pod: ReviveStation = main.dive.zone.revive_station
+	me.global_position = pod.spawn_point(1)
+	pod.interact(me)
+	ok = await wait_for(func() -> bool: return not remote.dead, 10.0)
+	check(ok, "the recall pod brings the client back")
+	await wait(0.5)
+	check(remote.global_position.distance_to(pod.spawn_point(0)) < 3.0 and not remote.ghost.shown, "client is back at the pod, spirit gone")
 	await wait(1.0)
 	var old_seed: int = GameState.dive_seed
 	main.host_restart(true)
@@ -88,8 +109,24 @@ func _client() -> void:
 	me.global_position = main.dive.zone.route_point(0.3)
 	var coins_before: int = me.money + me.total_items()
 	main.dive.request_pickup("P0")
+	main.dive.request_open_crate("C1")
 	ok = await wait_for(func() -> bool: return me.money + me.total_items() > coins_before, 10.0)
 	check(ok, "host granted the picked-up item")
+	var crate := main.dive.zone.get_node("C1") as LootCrate
+	ok = await wait_for(func() -> bool: return crate.opened and main.dive.zone.has_node("D1"), 10.0)
+	check(ok, "the crate opens for the client too, with its contents")
+	await wait(3.0)
+	me.oxygen = 0.0
+	me.health = 5.0
+	ok = await wait_for(func() -> bool: return me.dead, 10.0)
+	check(ok, "client drowns")
+	check(me.total_items() == 0, "the fallen diver's items scatter around the remains")
+	ok = await wait_for(func() -> bool: return me.spectate_target != null and not me.spectate_target.is_local, 5.0)
+	check(ok, "the spirit follows the living host")
+	check(not me.ghost.visible and me.camera.current, "own mermaid is hidden, orbit camera is used")
+	ok = await wait_for(func() -> bool: return not me.dead, 25.0)
+	check(ok, "called back at the recall pod")
+	check(me.fps_view and me.arms.visible and not me.rig.visible, "back in first person")
 	ok = await wait_for(func() -> bool: return GameState.dive_seed != seed_first, 20.0)
 	check(ok, "client follows the host's new dive")
 	await wait(1.0)
