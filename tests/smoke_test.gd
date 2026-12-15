@@ -104,8 +104,13 @@ func _run() -> void:
 	await wait(1.0)
 	check(d.warmth > 45.0 and d.health > 52.0, "safe room warms and heals")
 
+	# The start pack, sized for the team; the bag starts empty.
+	check(z.supply_crate != null and z.supply_crate.name == "Supply", "a start pack waits at the start")
+	check(Dive.supply_for(1, 1).count("oxygen") == 1 and Dive.supply_for(4, 1).count("oxygen") == 4
+			and Dive.supply_for(6, 2).size() > Dive.supply_for(2, 2).size(), "the start pack grows with the team")
+
 	# Loot crates: plenty of them; opening one pops its contents out.
-	var crates := z.get_children().filter(func(n: Node) -> bool: return n is LootCrate)
+	var crates := z.get_children().filter(func(n: Node) -> bool: return n is LootCrate and n != z.supply_crate)
 	check(crates.size() >= 20, "supplies are in crates (%d)" % crates.size())
 	var styles := {}
 	for c in crates:
@@ -136,6 +141,11 @@ func _run() -> void:
 	await wait(0.2)
 	var before: int = d.item_count("battery")
 	check(d.focus == pu, "pickup is focused when in reach")
+	var outlined := pu.find_children("*", "MeshInstance3D", true, false).any(func(m: MeshInstance3D) -> bool: return m.material_overlay != null)
+	if not outlined:
+		print("    outline: focus %s outlined %s dist %.2f meshes %d" % [d.focus, d._outlined,
+				pu.global_position.distance_to(d.global_position), pu.find_children("*", "MeshInstance3D", true, false).size()])
+	check(outlined, "the item in reach is outlined")
 	if d.focus:
 		d.focus.interact(d)
 	check(d.item_count("battery") == before + 1, "pickup goes into the inventory")
@@ -156,8 +166,18 @@ func _run() -> void:
 	d.add_item("medkit")
 	check(not d.can_take("battery") and d.can_take("oxygen"), "a full bag only takes items that fit a stack")
 	check(not d.add_item("battery"), "nothing is added to a full bag")
-	d.use_slot(0)
-	check(d.item_count("oxygen") == 3 or d.oxygen >= 99.0, "using a slot consumes one item")
+	# Number keys only take the item out; E uses it, after its animation.
+	d.oxygen = 50.0
+	d.select_slot(0, true)
+	check(d.held and d.selected_slot == 0, "a number key takes the item out")
+	d.begin_use(0)
+	await wait(0.2)
+	check(d.using == "oxygen" and d.item_count("oxygen") == 4, "using plays an animation before it takes effect")
+	await wait(1.6)
+	check(d.using == "" and d.item_count("oxygen") == 3 and d.oxygen > 90.0, "the item takes effect and is used up")
+	d.select_slot(0, false)
+	check(not d.held, "the same key puts it away")
+	check(Pickup.new().get_prompt() == Loc.t("item_oxygen"), "aiming at an item shows only its name")
 	var money_before := d.money
 	d._bank_valuables()
 	check(d.money == money_before + 120 and d.item_count("relic") == 0, "treasure is banked in a safe room")

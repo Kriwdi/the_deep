@@ -146,14 +146,8 @@ func lift(animate: bool) -> void:
 	sm.radial_segments = 48
 	sm.rings = 24
 	pulse.mesh = sm
-	var pmat := StandardMaterial3D.new()
-	pmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	pmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	pmat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	pmat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	pmat.disable_fog = true
-	pmat.no_depth_test = false
-	pmat.albedo_color = Color(0.3, 0.85, 1.0, 0.35)
+	var pmat := ShaderMaterial.new()
+	pmat.shader = preload("res://shaders/pulse.gdshader")
 	pulse.material_override = pmat
 	pulse.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	pulse.position = Vector3(0, 6.0, 0)
@@ -167,7 +161,7 @@ func lift(animate: bool) -> void:
 	var tw := create_tween()
 	tw.set_parallel(true)
 	tw.tween_property(pulse, "scale", Vector3.ONE * 70.0, 3.2).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
-	tw.tween_property(pmat, "albedo_color:a", 0.0, 3.2).set_ease(Tween.EASE_IN)
+	tw.tween_method(func(v: float) -> void: pmat.set_shader_parameter("strength", v), 1.0, 0.0, 3.2).set_ease(Tween.EASE_IN)
 	tw.tween_property(flash, "light_energy", 0.0, 2.5)
 	tw.tween_method(func(v: float) -> void: _murk_mat.set_shader_parameter("veil", v), 1.0, 0.0, 7.0).set_delay(0.4)
 	tw.chain().tween_callback(func() -> void:

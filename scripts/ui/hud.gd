@@ -145,6 +145,8 @@ func _ready() -> void:
 	var zi: int = dive.zone.zone_index
 	show_title(Loc.t("zone_title_top", [zi]), Loc.t("zone_short_%d" % zi), Loc.t("zone_depths_%d" % zi), 1.5)
 	show_message(Loc.t("goal") if zi == 1 else Loc.t("goal_%d" % zi))
+	if dive.zone.supply_crate and not dive.zone.supply_crate.opened:
+		show_message(Loc.t("msg_supply_%d" % mini(zi, 2)))
 
 
 ## A big centred title card that fades in, holds and fades out: the zone's
@@ -360,15 +362,18 @@ func _update_hotbar(delta: float) -> void:
 			_slot_kinds[i] = sl.kind
 			ui.icon.texture = _icons.icon(sl.kind) if sl.kind != "" else null
 		ui.count.text = ("×%d" % sl.n) if int(sl.n) > 1 else ""
-		var sel := i == diver.selected_slot
+		# Bright: the item is out in the hand; faint: only selected.
+		var sel := i == diver.selected_slot and diver.held
+		var picked := i == diver.selected_slot
 		var st: StyleBoxFlat = ui.style
-		st.border_color = Color(0.55, 0.95, 1.0, 0.95) if sel else Color(0.6, 0.8, 0.9, 0.25)
+		st.border_color = Color(0.55, 0.95, 1.0, 0.95) if sel else (Color(0.6, 0.85, 0.95, 0.5) if picked else Color(0.6, 0.8, 0.9, 0.25))
 		st.set_border_width_all(3 if sel else 2)
 		st.bg_color = Color(0.05, 0.16, 0.2, 0.7) if sel else Color(0.02, 0.07, 0.1, 0.55)
 		ui.panel.scale = Vector2.ONE * (1.06 if sel else 1.0)
 		ui.panel.pivot_offset = ui.panel.size * 0.5
-	if diver.selected_slot != _last_selected:
-		_last_selected = diver.selected_slot
+	var sel_key := diver.selected_slot + (10 if diver.held else 0)
+	if sel_key != _last_selected:
+		_last_selected = sel_key
 		_item_name_t = 2.5
 	_item_name_t = maxf(0.0, _item_name_t - delta)
 	var k: String = diver.inventory[diver.selected_slot].kind

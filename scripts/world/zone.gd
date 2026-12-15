@@ -38,6 +38,8 @@ var use_day_cycle := true  # GDD: only Zone 1 has a day cycle
 var spawn_point := Vector3.ZERO
 var safe_room: AirPocket
 var revive_station: ReviveStation
+var roofs: Array[RockRoof] = []
+var supply_crate: LootCrate  # the team's start pack (filled by the host)
 var veil: DepthVeil  # the silted-over way down to the next zone
 var layout := ZoneLayout.new()
 var caves: Caves
@@ -80,6 +82,7 @@ func _ready() -> void:
 	_far_noise.frequency = 0.004
 	_far_noise.fractal_octaves = 4
 	_build_terrain()
+	_build_roofs()
 	_build_backdrop()
 	_build_caves()
 	_build_sea_surface()
@@ -110,6 +113,37 @@ func _ready() -> void:
 	_build_signs()
 	_refresh_signs()
 	Loc.language_changed.connect(_refresh_signs)
+
+
+## Deep water has no surface: Zone 2 lies under a rock overhang, and Zone
+## 1's Deep Cenote is a cavern only the tunnels lead into (no swimming up
+## and walking over the land to the end).
+func _build_roofs() -> void:
+	var rf := RockRoof.new()
+	rf.name = "Roof"
+	rf.zone = self
+	if zone_index == 2:
+		rf.area = Rect2(ZoneLayout.X_MIN - BAND, ZoneLayout.Z_MIN - BAND,
+				ZoneLayout.X_MAX - ZoneLayout.X_MIN + BAND * 2.0, ZoneLayout.Z_MAX - ZoneLayout.Z_MIN + BAND * 2.0)
+		rf.base_y = -34.0
+		rf.relief = 6.0
+	else:
+		var b := layout.basin("cenote")
+		var rad: float = float(b.r) + float(b.wall) + 14.0
+		rf.disc = Vector3(b.c.x, b.c.y, rad)
+		rf.area = Rect2(b.c.x - rad, b.c.y - rad, rad * 2.0, rad * 2.0)
+		rf.base_y = -15.0
+		rf.relief = 3.0
+	add_child(rf)
+	roofs.append(rf)
+
+
+## The rock roof over this spot, or INF where the water is open to the sky.
+func roof_height(x: float, z: float) -> float:
+	for rf in roofs:
+		if rf.covers(x, z):
+			return rf.height(x, z)
+	return INF
 
 
 # ---------------------------------------------------------------- queries
@@ -629,6 +663,7 @@ func _build_spawn_area() -> void:
 	boat.position = Vector3(c.x - 3.5, SEA_LEVEL + 0.1, c.y + 8.0)
 	boat.rotation.y = 0.15
 	add_child(boat)
+	add_supply_crate(boat.to_global(Vector3(0.45, 0.76, 2.5)), boat.rotation.y + PI * 0.5)
 	# Buoy marking the dive start.
 	var buoy := Node3D.new()
 	buoy.position = Vector3(c.x + 6.0, SEA_LEVEL, c.y + 2.0)
@@ -1527,6 +1562,18 @@ func _scatter_loot() -> void:
 	for i in 6:
 		var p := _random_floor_point(0.02, 1.0, 0.8)
 		_add_pickup(p + Vector3(0, 0.5, 0), "pearl")
+
+
+## The start pack: a diver's case by the start point. The host decides what
+## is in it when it is opened (enough for the team, see Dive.supply_for).
+func add_supply_crate(p: Vector3, yaw: float) -> void:
+	var c := LootCrate.new()
+	c.name = "Supply"
+	c.style = LootCrate.CASE
+	c.position = p
+	c.rotation.y = yaw
+	add_child(c)
+	supply_crate = c
 
 
 ## A loot crate of `style` (see LootCrate) holding `items`.

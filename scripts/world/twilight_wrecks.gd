@@ -70,7 +70,14 @@ func _arrival() -> void:
 			MeshLib.tube_into(st2, [a2, b2], [0.015, 0.015], 3, frame.darkened(0.2))
 	# Hoist frame and the cable going up into the dark.
 	MeshLib.tube_into(st2, [Vector3(-hx, hy, 0), Vector3(0, hy + 1.2, 0), Vector3(hx, hy, 0)], [0.06, 0.06, 0.06], 5, frame)
-	MeshLib.tube_into(st2, [Vector3(0, hy + 1.2, 0), Vector3(0.3, hy + 60.0, 0.4)], [0.04, 0.04], 4, Color(0.3, 0.3, 0.3))
+	# The cable runs up to a sheave block bolted into the overhang above.
+	var roof_y := z.roof_height(fl.x, fl.z)
+	var top := (roof_y - fl.y) if roof_y < INF else hy + 60.0
+	MeshLib.tube_into(st2, [Vector3(0, hy + 1.2, 0), Vector3(0.3, top - 0.6, 0.4)], [0.04, 0.04], 4, Color(0.3, 0.3, 0.3))
+	MeshLib.tube_into(st2, [Vector3(0.3, top - 0.9, 0.0), Vector3(0.3, top - 0.9, 0.8)], [0.35, 0.35], 12, frame.darkened(0.3))
+	MeshLib.box_into(st2, Vector3(0.3, top - 0.2, 0.4), Vector3(0.6, 0.5, 0.6), frame.darkened(0.4))
+	for sx in [-1.0, 1.0]:
+		MeshLib.box_into(st2, Vector3(0.3 + sx * 0.45, top - 0.7, 0.4), Vector3(0.06, 0.5, 0.45), frame.darkened(0.2))
 	var mi := MeshInstance3D.new()
 	mi.mesh = MeshLib.finish(st2, false)
 	mi.material_override = steel
@@ -86,8 +93,8 @@ func _arrival() -> void:
 	root.add_child(lamp)
 	BuildKit.mesh(root, BuildKit.low_poly_sphere(0.16), lamp.position, BuildKit.mat(Color(1.0, 0.75, 0.4), 4.0))
 	z.blocked.append(Vector3(fl.x, fl.z, 5.0))
-	z._add_pickup(fl + Vector3(0.6, 0.6, 0.4), "flare")
-	z._add_pickup(fl + Vector3(-0.6, 0.6, -0.4), "battery")
+	# The start pack rode down in the cage.
+	z.add_supply_crate(fl + Vector3(0.2, 0.16, -0.7), 0.0)
 
 
 # ---------------------------------------------------------------- freighter

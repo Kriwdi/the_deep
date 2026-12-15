@@ -50,6 +50,15 @@ var max_depth := 0.0
 const SLOTS := 5
 var inventory: Array[Dictionary] = []  # SLOTS entries of {"kind": String, "n": int}; kind "" = empty
 var selected_slot := 0
+var held := false  # the selected item is out, in the right hand
+var using := ""  # item being used right now (its animation is playing)
+var _use_t := 0.0
+var _use_done := false
+var _outlined: Node = null
+## Seconds each item takes to use, and when in that time it takes effect.
+const USE_TIME := {"oxygen": [1.3, 0.7], "battery": [1.2, 0.75], "warmth": [1.1, 0.6],
+		"medkit": [1.5, 0.9], "flare": [0.9, 0.55]}
+const OUTLINE_RANGE := 2.6
 var flashlight_on := false
 var fps_view := false
 var current_pocket: AirPocket = null
@@ -104,7 +113,7 @@ func _ready() -> void:
 	floor_snap_length = 0.3
 	for i in SLOTS:
 		inventory.append({"kind": "", "n": 0})
-	add_item("oxygen")
+	# The bag starts empty: the team's supplies wait in the start pack.
 
 	rig = DiverRig.new()
 	rig.suit_color = suit_color
@@ -267,18 +276,29 @@ func _unhandled_input(event: InputEvent) -> void:
 			if arms:
 				arms.poke()
 			focus.interact(self)
+		elif held:
+			begin_use(selected_slot)
 	elif event.is_action_pressed("drop_item"):
 		drop_slot(selected_slot)
 	elif event is InputEventMouseButton and event.pressed and \
 			event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
 		var step := 1 if event.button_index == MOUSE_BUTTON_WHEEL_DOWN else -1
-		selected_slot = posmod(selected_slot + step, SLOTS)
+		select_slot(posmod(selected_slot + step, SLOTS), true)
 	else:
 		for i in SLOTS:
 			if event.is_action_pressed("slot_%d" % (i + 1)):
-				selected_slot = i
-				use_slot(i)
+				# Take the item out; the same key again puts it away.
+				select_slot(i, not (held and selected_slot == i))
 				break
+
+
+func select_slot(i: int, hold: bool) -> void:
+	if using != "":
+		return
+	selected_slot = i
+	held = hold and inventory[i].kind != ""
+	if held:
+		Sfx.play("click", 1.4, -14.0)
 
 
 func set_fps_view(on: bool) -> void:
@@ -853,15 +873,60 @@ func receive_item(kind: String) -> void:
 
 func use_slot(i: int) -> void:
 	var kind: String = inventory[i].kind
-	if kind == "":
-		return
-	if Pickup.DEFS[kind].has("money"):
-		message.emit(Loc.t("msg_valuable"))
-		return
-	if kind == "cell":
-		message.emit(Loc.t("msg_cell_hint"))
+	if not _usable(kind):
 		return
 	use_item(kind)
+
+
+## Whether this item can be used now (says why not).
+func _usable(kind: String) -> bool:
+	if kind == "":
+		return false
+	if Pickup.DEFS[kind].has("money"):
+		message.emit(Loc.t("msg_valuable"))
+		return false
+	if kind == "cell":
+		message.emit(Loc.t("msg_cell_hint"))
+		return false
+	var full := {"oxygen": oxygen >= 99.0, "battery": battery >= 99.0, "medkit": health >= 99.0}
+	if full.get(kind, false):
+		message.emit(Loc.t("msg_full"))
+		return false
+	return true
+
+
+## E with an item in hand: play its use animation; it takes effect part way
+## through (see USE_TIME), e.g. when the flare leaves the hand.
+func begin_use(i: int) -> void:
+	if using != "" or dead:
+		return
+	var kind: String = inventory[i].kind
+	if not _usable(kind):
+		return
+	using = kind
+	_use_t = 0.0
+	_use_done = false
+	if arms:
+		arms.play_use(kind, float(USE_TIME[kind][0]))
+
+
+func _update_use(delta: float) -> void:
+	if using == "":
+		return
+	if dead or inventory[selected_slot].kind != using:
+		using = ""
+		if arms:
+			arms.play_use("", 0.0)
+		return
+	_use_t += delta
+	var tm: Array = USE_TIME[using]
+	if not _use_done and _use_t >= float(tm[1]):
+		_use_done = true
+		use_item(using)
+	if _use_t >= float(tm[0]):
+		using = ""
+		if inventory[selected_slot].kind == "":
+			held = false
 
 
 func use_item(kind: String) -> void:
@@ -959,6 +1024,19 @@ func _process(delta: float) -> void:
 	_t += delta
 	if is_local:
 		focus = null if dead else _find_focus()
+		# Outline what we aim at, only when it is close.
+		var want: Node = null
+		if focus and not focus is Diver and (focus as Node3D).global_position.distance_to(global_position + Vector3.UP * 0.4) < OUTLINE_RANGE:
+			want = focus
+		if _outlined != null and not is_instance_valid(_outlined):
+			_outlined = null
+		if want != _outlined:
+			Outline.set_on(_outlined, false)
+			Outline.set_on(want, true)
+			_outlined = want
+		_update_use(delta)
+		if held and inventory[selected_slot].kind == "":
+			held = false
 	var hv := Vector3(velocity.x, 0, velocity.z)
 	var spd := velocity.length()
 	if is_local and hv.length() > 0.4 and not dead:
@@ -988,6 +1066,7 @@ func _process(delta: float) -> void:
 		arms.walk = rig.walk
 		arms.move = rig.move
 		arms.flashlight_on = flashlight_on
+		arms.held_kind = inventory[selected_slot].kind if held and not dead else ""
 		arms.depth = depth()
 		arms.oxygen = oxygen
 		if fps_view:

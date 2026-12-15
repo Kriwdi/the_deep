@@ -16,6 +16,17 @@ var move := 0.0
 var flashlight_on := false
 var depth := 0.0
 var oxygen := 100.0
+## The item in the right hand ("" = empty hand), and the one being used.
+var held_kind := ""
+var _shown_kind := ""
+var _held: Node3D
+var _draw := 0.0  # 0 = hand down out of view, 1 = item held up
+var _use_kind := ""
+var _use_t := 0.0
+var _use_dur := 1.0
+## How big each item looks in the hand.
+const HELD_SCALE := {"oxygen": 0.55, "battery": 0.7, "warmth": 0.8, "medkit": 0.5, "flare": 0.75,
+		"cell": 0.6, "coin": 0.9, "pearl": 0.8, "relic": 0.45}
 
 var _ph := 0.0
 var _stroke := 0.0  # same cycle as DiverRig.stroke_pose
@@ -93,6 +104,77 @@ func poke() -> void:
 	_poke = 0.35
 
 
+func play_use(kind: String, dur: float) -> void:
+	_use_kind = kind
+	_use_t = 0.0
+	_use_dur = maxf(dur, 0.1)
+
+
+## Keyframed right-hand path for using an item (camera space), and the left
+## hand where both are needed. u runs 0..1 over the use.
+func _use_target(i: int, u: float) -> Vector3:
+	var side := float(i * 2 - 1)
+	var rest := Vector3(side * 0.2, -0.3, -0.42)
+	var keys: Array = []
+	match _use_kind:
+		"oxygen":
+			# Bring the canister up to the regulator, purge, lower it.
+			keys = [[0.0, rest], [0.35, Vector3(0.03, -0.14, -0.26)], [0.75, Vector3(0.02, -0.13, -0.25)], [1.0, rest]]
+			if i == 0:
+				keys = [[0.0, rest], [0.35, Vector3(-0.08, -0.22, -0.34)], [0.75, Vector3(-0.07, -0.22, -0.33)], [1.0, rest]]
+		"battery":
+			# Swap the torch pack: right hand meets the left wrist.
+			keys = [[0.0, rest], [0.4, Vector3(-0.02, -0.24, -0.4)], [0.55, Vector3(-0.04, -0.25, -0.38)], [0.8, Vector3(-0.01, -0.24, -0.4)], [1.0, rest]]
+			if i == 0:
+				keys = [[0.0, rest], [0.35, Vector3(-0.1, -0.26, -0.42)], [0.85, Vector3(-0.1, -0.26, -0.42)], [1.0, rest]]
+		"warmth":
+			# Crack the heat pack and knead it against the chest.
+			var shake := Vector3(sin(u * 40.0) * 0.02, cos(u * 33.0) * 0.015, 0)
+			keys = [[0.0, rest], [0.3, Vector3(side * 0.05, -0.3, -0.33)], [0.8, Vector3(side * 0.05, -0.31, -0.32) + shake * side], [1.0, rest]]
+		"medkit":
+			# Press the pack against the left forearm.
+			keys = [[0.0, rest], [0.4, Vector3(-0.08, -0.3, -0.36)], [0.85, Vector3(-0.07, -0.31, -0.35)], [1.0, rest]]
+			if i == 0:
+				keys = [[0.0, rest], [0.3, Vector3(-0.14, -0.33, -0.4)], [0.9, Vector3(-0.14, -0.33, -0.4)], [1.0, rest]]
+		"flare":
+			# Strike, wind back, throw.
+			keys = [[0.0, rest], [0.25, Vector3(0.12, -0.2, -0.38)], [0.5, Vector3(0.32, -0.08, -0.12)], [0.62, Vector3(0.08, -0.06, -0.75)], [1.0, rest]]
+			if i == 0:
+				keys = [[0.0, rest], [0.2, Vector3(0.0, -0.22, -0.4)], [0.35, Vector3(-0.2, -0.3, -0.42)], [1.0, rest]]
+	if keys.is_empty():
+		return rest
+	for k in range(1, keys.size()):
+		if u <= float(keys[k][0]):
+			var a: Array = keys[k - 1]
+			var b: Array = keys[k]
+			var t := (u - float(a[0])) / maxf(float(b[0]) - float(a[0]), 0.001)
+			return (a[1] as Vector3).lerp(b[1], smoothstep(0.0, 1.0, t))
+	return keys[keys.size() - 1][1]
+
+
+func _update_held(delta: float) -> void:
+	var want := held_kind
+	# Put the old item away before the new one comes up.
+	if _shown_kind != want:
+		_draw = move_toward(_draw, 0.0, delta * 5.0)
+		if _draw <= 0.0:
+			if _held:
+				_held.queue_free()
+				_held = null
+			_shown_kind = want
+			if want != "":
+				_held = Pickup.build_visual(want)
+				_held.scale = Vector3.ONE * float(HELD_SCALE.get(want, 0.6))
+				_held.position = Vector3(0.01, -0.06, -0.03)
+				_held.rotation = Vector3(-0.3, 0.6, 0.15)
+				_hand[1].add_child(_held)
+	elif want != "":
+		_draw = move_toward(_draw, 1.0, delta * 3.5)
+	if _held:
+		# The item leaves the hand when it is used up (thrown, opened, ...).
+		var gone := _use_kind != "" and _use_t / _use_dur > (0.6 if _use_kind == "flare" else 0.85)
+		_held.visible = not gone
+
 ## Hand target in camera space for arm i (0 left, 1 right).
 func _target(i: int) -> Vector3:
 	var side := float(i * 2 - 1)
@@ -125,6 +207,15 @@ func _target(i: int) -> Vector3:
 	if i == 0 and flashlight_on:
 		var aim := Vector3(-0.17, -0.2, -0.5) + Vector3(sin(_ph * 0.7), cos(_ph * 0.9), 0) * 0.006
 		t = t.lerp(aim, 0.85)
+	if i == 1 and (_shown_kind != "" or held_kind != ""):
+		# Holding something: the right arm stops stroking and carries it.
+		var hold := Vector3(0.19, -0.27, -0.42) + Vector3(sin(_ph * 0.8), cos(_ph * 0.6), 0) * 0.008
+		var down := Vector3(0.25, -0.62, -0.28)
+		t = t.lerp(down.lerp(hold, smoothstep(0.0, 1.0, _draw)), 0.9)
+	if _use_kind != "":
+		var u := clampf(_use_t / _use_dur, 0.0, 1.0)
+		var w := smoothstep(0.0, 0.12, u) * (1.0 - smoothstep(0.9, 1.0, u))
+		t = t.lerp(_use_target(i, u), 1.0 if i == 1 else w)
 	if i == 1 and _poke > 0.0:
 		var k2 := sin(_poke / 0.35 * PI)
 		t = t.lerp(Vector3(0.08, -0.16, -0.62), k2)
@@ -139,6 +230,11 @@ func _process(delta: float) -> void:
 	elif _stroke > 0.64:
 		_stroke = 0.64
 	_poke = maxf(0.0, _poke - delta)
+	if _use_kind != "":
+		_use_t += delta
+		if _use_t >= _use_dur:
+			_use_kind = ""
+	_update_held(delta)
 	_torch_glow.visible = flashlight_on
 	_screen.text = "%5.1f m\nO2 %3d%%" % [depth, int(round(oxygen))]
 	_screen.modulate = Color(1.0, 0.35, 0.3) if oxygen < 25.0 else Color(0.45, 1.0, 0.8)

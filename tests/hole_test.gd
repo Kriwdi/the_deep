@@ -48,12 +48,13 @@ func _run() -> void:
 		while zz < ZoneLayout.Z_MAX:
 			# The real collision surface (the mesh can differ from
 			# floor_height on steep crags).
-			var qv := PhysicsRayQueryParameters3D.create(Vector3(x, 80.0, zz), Vector3(x, -120.0, zz))
+			var top := minf(80.0, z.roof_height(x, zz) - 0.5)
+			var qv := PhysicsRayQueryParameters3D.create(Vector3(x, top, zz), Vector3(x, -160.0, zz))
 			qv.exclude = skip
 			var hv := space.intersect_ray(qv)
 			var fl: float = hv.position.y if not hv.is_empty() else z.floor_height(x, zz)
 			var y := fl + 1.5
-			while y < -1.0:
+			while y < minf(-1.0, top - 1.0):
 				origins.append(Vector3(x, y, zz))
 				y += 7.0
 			zz += 5.0
@@ -67,8 +68,16 @@ func _run() -> void:
 		origins.append(b.c)
 	var misses := 0
 	var info: Array[String] = []
+	# Under a rock roof nothing may get out upwards either.
+	var up_dirs: Array[Vector3] = [Vector3.UP]
+	for k in 8:
+		var a := TAU * k / 8.0
+		up_dirs.append(Vector3(cos(a), 1.2, sin(a)).normalized())
 	for o in origins:
-		for dv in dirs:
+		var all_dirs := dirs.duplicate()
+		if z.roof_height(o.x, o.z) < INF:
+			all_dirs.append_array(up_dirs)
+		for dv in all_dirs:
 			var q := PhysicsRayQueryParameters3D.create(o, o + dv * 600.0)
 			q.exclude = skip
 			q.hit_back_faces = true

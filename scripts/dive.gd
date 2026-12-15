@@ -282,6 +282,22 @@ func _rpc_remove_pickup(pname: String) -> void:
 
 ## Opening a crate: the host marks it open everywhere and pops its contents
 ## out above it as pickups.
+## The start pack: a little for everyone, scaled to the team (1–6 divers).
+static func supply_for(n: int, zone_i: int) -> Array:
+	n = clampi(n, 1, 6)
+	var items: Array = []
+	for i in n:
+		items.append("oxygen")
+	for i in (n + 1) / 2:
+		items.append("battery" if zone_i >= 2 else "flare")
+	if zone_i >= 2:
+		for i in (n + 1) / 2:
+			items.append("warmth")
+	if n >= 3:
+		items.append("medkit")
+	return items
+
+
 func request_open_crate(cname: String) -> void:
 	_rpc_request_open_crate.rpc_id(1, cname)
 
@@ -293,6 +309,8 @@ func _rpc_request_open_crate(cname: String) -> void:
 	var c := zone.get_node_or_null(NodePath(cname)) as LootCrate
 	if c == null or c.opened:
 		return
+	if c == zone.supply_crate:
+		c.contents = supply_for(Net.players.size(), zone.zone_index)
 	taken.append(cname)
 	_rpc_crate_opened.rpc(cname)
 	# The contents come out once the lid is up (see LootCrate.release_time).
