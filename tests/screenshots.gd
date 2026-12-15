@@ -1136,4 +1136,9 @@ func _run_menu() -> void:
 	dv.hud._open_overlay("options")
 	await frames(3)
 	await shot("M4_pause_options", 1)
+	dv.hud._close_pause()
+	var d: Diver = dv.local_diver
+	# A hit from the left: the left edge flushes red and the view jolts.
+	d.take_damage(10.0, d.camera.global_transform.basis.x * 5.0, "msg_moray")
+	await shot("M5_hit_left", 2)
 	get_tree().quit()

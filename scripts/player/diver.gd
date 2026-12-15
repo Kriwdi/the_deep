@@ -64,6 +64,9 @@ const OUTLINE_RANGE := 2.6
 var flashlight_on := false
 var fps_view := false
 var current_pocket: AirPocket = null
+var last_hit_dir := Vector3.ZERO  # world direction towards the last thing that hit us
+var last_hit_t := 0.0             # 1 just hit, fades to 0
+var shake := 0.0                  # camera jolt from hits, fades out
 var focus: Node = null  # interactable currently in reach
 
 var cam_yaw: Node3D
@@ -735,6 +738,11 @@ func take_damage(amount: float, push: Vector3 = Vector3.ZERO, msg_key: String = 
 	if dead or not is_local:
 		return
 	velocity += push
+	if push.length() > 0.1:
+		# Remember where the blow came from (for the HUD) and jolt the view.
+		last_hit_dir = -push.normalized()
+		last_hit_t = 1.0
+	shake = minf(1.0, shake + 0.35 + amount * 0.02)
 	if msg_key != "":
 		message.emit(Loc.t(msg_key))
 	Sfx.play("hurt")
@@ -1116,6 +1124,11 @@ func _process(delta: float) -> void:
 		var motion := 1.0 if GameState.settings.get("head_motion", true) else 0.0
 		camera.fov = float(GameState.settings.get("fov", 75.0)) + (arms.surge * 60.0 * motion if fps_view else 0.0)
 		camera.rotation.x = (-arms.surge * 0.5 * motion if fps_view else 0.0)
+		shake = maxf(0.0, shake - delta * 2.5)
+		last_hit_t = maxf(0.0, last_hit_t - delta * 0.8)
+		var tt := Time.get_ticks_msec() * 0.001
+		camera.rotation.x += sin(tt * 47.0) * 0.03 * shake * shake
+		camera.rotation.z = sin(tt * 39.0 + 1.0) * 0.04 * shake * shake
 		if fps_view:
 			flashlight.global_position = arms.torch_tip.global_position
 		else:

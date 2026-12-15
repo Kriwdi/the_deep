@@ -308,6 +308,12 @@ func _process(delta: float) -> void:
 	elif diver.warmth < 25.0 and not diver.dead:
 		tint = Color(0.75, 0.9, 1.0, 0.35 * (1.0 - diver.warmth / 25.0))
 	_fx_mat.set_shader_parameter("tint", tint)
+	if diver.last_hit_t > 0.0 and diver.camera:
+		var cb := diver.camera.global_transform.basis
+		var hd := Vector2(diver.last_hit_dir.dot(cb.x), -diver.last_hit_dir.dot(cb.z))
+		if hd.length() > 0.05:
+			_fx_mat.set_shader_parameter("hit_dir", hd.normalized())
+	_fx_mat.set_shader_parameter("hit", diver.last_hit_t * 0.85 if not diver.dead else 0.0)
 	var s := maxf(0.0, diver.strain - 40.0) / 60.0 if not diver.dead else 0.0
 	_fx_mat.set_shader_parameter("blur", s * 1.5)
 	_fx_mat.set_shader_parameter("wobble", s)
