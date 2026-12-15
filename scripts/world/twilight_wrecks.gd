@@ -407,7 +407,7 @@ func scatter_decor() -> void:
 	for i in 6:
 		var path: Dictionary = z.layout.path("kelp" if i < 3 else "to_sink")
 		var pts: Array = path.pts
-		var k := rng.randi_range(1, pts.size() - 2)
+		var k := rng.randi_range(0, pts.size() - 2)
 		var v: Vector4 = pts[k]
 		var nx: Vector4 = pts[k + 1]
 		if v.w < 8.0:
