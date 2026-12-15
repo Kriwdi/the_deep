@@ -16,7 +16,7 @@ signal exit_reached(diver: Node)
 const SEA_LEVEL := 0.0
 const STEP := 1.25
 const CHUNK := 40  # terrain cells per chunk side
-const LAST_ZONE := 3  # zones built so far
+const LAST_ZONE := 4  # zones built so far
 const CELLS_NEEDED := 3
 const BAND := 30.0  # detailed terrain continues this far past the map edge
 const WALL := 26.0  # invisible walls this far past the edge
@@ -83,6 +83,15 @@ func _ready() -> void:
 		water_shallow = Color(0.1, 0.4, 0.42)
 		water_deep = Color(0.02, 0.06, 0.075)
 		fog_scale = 0.55
+	elif zone_index == 4:
+		use_day_cycle = false
+		tint_depth = 260.0
+		strain_free_depth = 160.0  # GDD: pressure strain is a Zone 4 hazard
+		light_offset = 165.0
+		ambient_light = 0.45
+		water_shallow = Color(0.06, 0.2, 0.36)
+		water_deep = Color(0.015, 0.04, 0.08)
+		fog_scale = 0.55
 	layout.generate(seed_value, zone_index)
 	caves = Caves.new(seed_value)
 	for t in layout.tunnels:
@@ -106,6 +115,8 @@ func _ready() -> void:
 		tw.build_set_pieces()
 	elif zone_index == 3:
 		CavernDepths.new(self).build_set_pieces()
+	elif zone_index == 4:
+		MidnightAbyss.new(self).build_set_pieces()
 	else:
 		_build_spawn_area()
 		_build_air_pocket()
@@ -128,6 +139,8 @@ func _ready() -> void:
 		TwilightWrecks.new(self).scatter_decor()
 	elif zone_index == 3:
 		CavernDepths.new(self).scatter_decor()
+	elif zone_index == 4:
+		MidnightAbyss.new(self).scatter_decor()
 	else:
 		_scatter_decor()
 	_scatter_hazards()
@@ -160,11 +173,12 @@ func _build_roofs() -> void:
 		for pk in pockets:
 			rf.lifts.append(Vector4(pk.global_position.x, pk.global_position.z,
 					maxf(pk.half_size.x, pk.half_size.z) + 4.0, pk.global_position.y + pk.height + 2.5))
-	elif zone_index == 2:
+	elif zone_index == 2 or zone_index == 4:
+		# Zone 4: the trench lies far below an overhang of the wall.
 		rf.area = Rect2(ZoneLayout.X_MIN - BAND, ZoneLayout.Z_MIN - BAND,
 				ZoneLayout.X_MAX - ZoneLayout.X_MIN + BAND * 2.0, ZoneLayout.Z_MAX - ZoneLayout.Z_MIN + BAND * 2.0)
-		rf.base_y = -34.0
-		rf.relief = 6.0
+		rf.base_y = -34.0 if zone_index == 2 else -150.0
+		rf.relief = 6.0 if zone_index == 2 else 10.0
 	else:
 		var b := layout.basin("cenote")
 		var rad: float = float(b.r) + float(b.wall) + 14.0
@@ -215,6 +229,8 @@ func water_temperature(depth: float) -> float:
 		return lerpf(10.0, 7.5, clampf((depth - 66.0) / 60.0, 0.0, 1.0))
 	if zone_index == 3:
 		return lerpf(7.0, 4.5, clampf((depth - 130.0) / 60.0, 0.0, 1.0))
+	if zone_index == 4:
+		return lerpf(4.0, 2.5, clampf((depth - 200.0) / 60.0, 0.0, 1.0))
 	var surface := lerpf(17.0, 23.0, day_factor) if use_day_cycle else 16.0
 	return lerpf(surface, 8.0, clampf(depth / 60.0, 0.0, 1.0))
 
@@ -268,6 +284,8 @@ func ground_height(x: float, z: float) -> float:
 	# beyond it the hills roll on to the horizon.
 	var cliff := smoothstep(6.0, 20.0, d + _far_noise.get_noise_2d(x * 3.1, z * 3.1) * 4.0) * (16.0 + ridge * 12.0)
 	var rise := smoothstep(20.0, 240.0, d) * (18.0 + ridge * ridge * 60.0)
+	if zone_index == 4:
+		return h + cliff + rise  # the abyss: its "land" is the rock under the overhang
 	return maxf(h, 2.0 * smoothstep(0.0, 6.0, d)) + cliff + rise
 
 
@@ -411,6 +429,10 @@ func _terrain_tint(p: Vector3) -> Color:
 		# Grey silt with rust-brown sediment streaks.
 		var streak := smoothstep(0.2, 0.7, _noise.get_noise_2d(p.x * 0.15, p.z * 0.15 + 40.0))
 		c = Color(0.78, 0.8, 0.84).lerp(Color(0.86, 0.68, 0.55), streak * 0.5)
+	elif zone_index == 4:
+		# Black basalt with sulphur-yellow and rust staining from the vents.
+		var stain := smoothstep(0.3, 0.75, _noise.get_noise_2d(p.x * 0.12 + 30.0, p.z * 0.12))
+		c = Color(0.48, 0.48, 0.5).lerp(Color(0.85, 0.72, 0.4), stain * 0.45)
 	elif zone_index == 3:
 		# Dark cave rock with ochre mineral bands and pale calcite.
 		var band := smoothstep(0.25, 0.65, _noise.get_noise_3d(p.x * 0.08, p.y * 0.6, p.z * 0.08))
@@ -1608,6 +1630,8 @@ func _scatter_hazards() -> void:
 		j.position.y = minf(j.position.y, minf(-1.5, roof_height(j.position.x, j.position.z) - 2.5))
 		if z3:
 			j.hue = _rng.randf_range(0.42, 0.52)  # pale green cave jellies
+		elif zone_index == 4:
+			j.hue = _rng.randf_range(0.97, 1.0)  # deep red, nearly invisible
 		hz.add_child(j)
 	for i in (30 if z2 else 55):
 		var ids := ["kelp_hollow", "hollow_path"] if i < 12 else []
@@ -1675,6 +1699,12 @@ func _scatter_loot() -> void:
 		wood_table = [["oxygen", 32], ["battery", 22], ["warmth", 22], ["flare", 14], ["medkit", 6], ["pearl", 8]]
 		rust_table = [["oxygen", 24], ["battery", 14], ["warmth", 14], ["flare", 8], ["medkit", 14], ["coin", 20], ["relic", 6]]
 		rust_share = 0.6
+	elif zone_index == 4:
+		# The abyss: little to go round, so oxygen and medkits matter most;
+		# strongboxes may be mimics (add_crate).
+		wood_table = [["oxygen", 38], ["battery", 22], ["warmth", 18], ["flare", 10], ["medkit", 12]]
+		rust_table = [["oxygen", 28], ["battery", 14], ["warmth", 12], ["medkit", 20], ["coin", 18], ["relic", 8]]
+		rust_share = 0.5
 	elif zone_index == 3:
 		# The mine: miners' lockers with batteries and medkits; the cold
 		# makes heat packs precious; ore and relics in the strong boxes.
@@ -1754,6 +1784,10 @@ func add_crate(p: Vector3, style: String, items: Array) -> LootCrate:
 		c.contents.append(it)
 	c.position = p
 	c.rotation = Vector3(_rng.randf_range(-0.08, 0.08), _rng.randf() * TAU, _rng.randf_range(-0.1, 0.1))
+	if zone_index == 4 and style == LootCrate.STRONG and _rng.randf() < 0.4:
+		# A mimic: it bites, and swallowed only a pearl.
+		c.mimic = true
+		c.contents = ["pearl"]
 	add_child(c)
 	return c
 

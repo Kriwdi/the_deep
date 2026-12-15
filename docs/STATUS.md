@@ -2,6 +2,19 @@
 
 What exists in the game today, mapped to the GDD. Update this file with every feature.
 
+## v0.10 – Zone 4 "Midnight Abyss"
+
+- **Zone 4 – Midnight Abyss** (200–260 m, `ZoneLayout._define_z4`, `MidnightAbyss`): open black water under a high rock ceiling, with no daylight left. The land outside the routes lies 130 m lower here, so only the deep cliffs show. Pressure strain builds from 160 m, the water cools from 4 to 2.5 °C and the deep-blue fog swallows the flashlight.
+  - Arrival in a lowered **descent sphere** with a spotlight; the start pack sits beside it.
+  - The **lost submersible** in the great basin: a wrecked deep sub, the old diving bell with an air pocket, a power cell and crates.
+  - **Thermal vents** (`ThermalVent`): black smokers along the wide route and a vent mound by the ruins. Their black plume scalds divers who swim through it (9 damage every half second), but the warm water around them eases the cold.
+  - The **black reef** (dark branching coral with glowing tips) and a **brine pool**, a lake under the sea with a glowing shore.
+  - **Leviathans** (`Leviathan`): two 40 m shapes circle far out over the great basin, seen mainly by their lights.
+  - **Mimics**: some heavy crates are alive (40%). Opening one makes its lid snap open on teeth; it bites everyone within 2.6 m (30 damage) and holds only a pearl. A mimic shows no gold glow, and its lid breathes slowly while it waits.
+  - Red jellyfish, basalt rock, deeper loot tables.
+- Zone 3's hatch leads down to Zone 4, and the menu's start zone goes up to 4. After Zone 4 the completion screen says that Zone 5 comes in a later build.
+- Tests: smoke covers the descent to Zone 4 (vents scald, mimics bite, cold, strain); stuck and hole tests take `z4`; screenshots have a `zone4` mode. A flaky smoke pickup check, where a diver stood in the crate's own drop spot, is fixed.
+
 ## v0.9.1 – Zone 3 tuning
 
 - **Silt-out** (`SiltCloud`): in the caves, racing along close to the floor (sprinting or swimming fast within about 1.8 m of it) kicks up brown silt clouds that hang for about 12 s and thicken the murk for anyone inside them. Every peer stirs the clouds from the synced sprint flag, so the whole team sees the same murk: lead slowly, or blind the divers behind you.

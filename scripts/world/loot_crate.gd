@@ -28,6 +28,11 @@ const OPEN_ANGLE := {WOOD: 1.95, RUST: 1.9, CASE: 1.75, STRONG: 1.85}
 var style := WOOD
 var contents: Array = []  # item kinds
 var opened := false
+## Zone 4: a mimic looks like a strongbox but bites whoever opens it (its
+## tells: no gold gleam, and the lid breathes).
+var mimic := false
+var _mimic_t := -1.0
+var _idle_t := 0.0
 var _body: Node3D
 var _lid: Node3D
 var _locks: Array[Node3D] = []
@@ -74,7 +79,9 @@ func _ready() -> void:
 	_air = _make_air(size)
 	add_child(_air)
 	# Light inside: gold for treasure, a faint cold gleam for the case.
-	if style == STRONG or style == CASE:
+	if mimic:
+		_build_maw(size)
+	if (style == STRONG and not mimic) or style == CASE:
 		_glow = OmniLight3D.new()
 		_glow.light_color = Color(1.0, 0.78, 0.35) if style == STRONG else Color(0.6, 0.9, 1.0)
 		_glow.light_energy = 0.35 if style == STRONG else 0.0
@@ -84,6 +91,32 @@ func _ready() -> void:
 		add_child(_glow)
 	if opened:
 		_set_open_pose()
+
+
+## Teeth along the rims and a dark gullet, hidden while the lid is shut.
+func _build_maw(s: Vector3) -> void:
+	var st := MeshLib.begin()
+	var tooth := Color(0.82, 0.8, 0.7)
+	var n := 9
+	for i in n:
+		var x := lerpf(-s.x * 0.42, s.x * 0.42, float(i) / (n - 1))
+		var h := 0.09 + 0.05 * float(i % 2)
+		MeshLib.tube_into(st, [Vector3(x, s.y - 0.02, s.z * 0.44), Vector3(x, s.y + h, s.z * 0.46)], [0.03, 0.004], 5, tooth)
+	MeshLib.sphere_into(st, Vector3(0, s.y * 0.55, 0), Vector3(s.x * 0.4, s.y * 0.35, s.z * 0.38), Color(0.25, 0.04, 0.05), 10, 5)
+	var mi := MeshInstance3D.new()
+	mi.mesh = MeshLib.finish(st, true)
+	mi.material_override = SeaLife.reef_mat(0.4)
+	_body.add_child(mi)
+	var st2 := MeshLib.begin()
+	for i in n:
+		var x := lerpf(-s.x * 0.4, s.x * 0.4, float(i) / (n - 1)) + 0.03
+		var h := 0.1 + 0.05 * float((i + 1) % 2)
+		# Lid space: hinge at the back edge, the front edge at +Z.
+		MeshLib.tube_into(st2, [Vector3(x, 0.0, s.z * 0.92), Vector3(x, -h, s.z * 0.9)], [0.03, 0.004], 5, tooth)
+	var mi2 := MeshInstance3D.new()
+	mi2.mesh = MeshLib.finish(st2, true)
+	mi2.material_override = SeaLife.reef_mat(0.4)
+	_lid.add_child(mi2)
 
 
 func _material() -> Material:
@@ -184,6 +217,13 @@ func open(animate: bool) -> void:
 		return
 	opened = true
 	remove_from_group("interactable")
+	if mimic:
+		if animate:
+			_mimic_t = 0.0
+			Sfx.play("hiss", 0.5, -2.0)
+		else:
+			_lid.rotation.x = -0.9
+		return
 	if animate:
 		_open_t = 0.0
 		_phase = 0
@@ -209,6 +249,9 @@ func _set_open_pose() -> void:
 
 
 func _process(delta: float) -> void:
+	if mimic:
+		_mimic_process(delta)
+		return
 	if _open_t < 0.0 or _open_t == INF:
 		return
 	_open_t += delta
@@ -272,6 +315,42 @@ func _process(delta: float) -> void:
 		if _glow:
 			var tw := create_tween()
 			tw.tween_property(_glow, "light_energy", 0.0, 4.0)
+
+
+## The mimic: the lid breathes while shut; opened, it gapes, chomps three
+## times (the first one bites anyone in front of it) and stays agape.
+func _mimic_process(delta: float) -> void:
+	_idle_t += delta
+	if _mimic_t < 0.0:
+		_lid.rotation.x = -0.03 - 0.035 * (0.5 + 0.5 * sin(_idle_t * 1.4))
+		return
+	_mimic_t += delta
+	var t := _mimic_t
+	var gape := 1.25
+	if t < 0.18:
+		_lid.rotation.x = -gape * (t / 0.18)
+	elif t < 1.6:
+		var c := (t - 0.18) / 1.42 * 3.0  # three chomps
+		_lid.rotation.x = -gape * absf(cos(c * PI)) * (1.0 - (t - 0.18) / 1.42 * 0.3)
+		_body.position = Vector3(sin(t * 50.0), 0.4 * absf(sin(t * 33.0)), cos(t * 44.0)) * 0.03
+		if t - delta < 0.3 and t >= 0.3:
+			_bite()
+	else:
+		_body.position = Vector3.ZERO
+		_lid.rotation.x = lerpf(_lid.rotation.x, -0.9, delta * 3.0)
+
+
+func _bite() -> void:
+	Sfx.play("click", 0.4, 2.0)
+	_puff(true)
+	var front := global_transform.basis * Vector3(0, 0, 1)
+	for d in get_tree().get_nodes_in_group("divers"):
+		var dv := d as Diver
+		if dv == null or not dv.is_local or dv.dead:
+			continue
+		var to := dv.global_position - global_position
+		if to.length() < 2.6:
+			dv.take_damage(30.0, (to.normalized() + front * 0.5 + Vector3.UP * 0.3).normalized() * 6.0, "msg_mimic")
 
 
 ## Silt and air bursting out: a thin puff from the seam, then a big one when

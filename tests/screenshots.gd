@@ -21,6 +21,8 @@ func _ready() -> void:
 		_run_zone2()
 	elif args.size() > 1 and args[1] == "zone3":
 		_run_zone3()
+	elif args.size() > 1 and args[1] == "zone4":
+		_run_zone4()
 	elif args.size() > 1 and args[1] == "creatures":
 		_run_creatures()
 	elif args.size() > 1 and args[1] == "fp":
@@ -532,6 +534,70 @@ func _run_zone3() -> void:
 		cam.global_position = cp
 		cam.look_at(Vector3(c.x, fy + 1.0, c.y))
 		await shot(v[1], 8)
+	cam.current = false
+	get_tree().quit()
+
+
+## Zone 4: arrival, the vent fields in first person, a mimic biting, the
+## set pieces from a free camera and the giant shadow overhead.
+func _run_zone4() -> void:
+	await frames(10)
+	GameState.settings["start_zone"] = 4
+	main._start_solo()
+	GameState.settings["start_zone"] = 1
+	await frames(5)
+	var dv: Dive = main.dive
+	var d: Diver = dv.local_diver
+	var z: Zone = dv.zone
+	dv.hud._help.visible = false
+	var lay: ZoneLayout = z.layout
+	var sp := d.global_position
+	place(d, sp, z.spawn_yaw, -0.15)
+	d.mode = Diver.Mode.SWIM
+	d.set_flashlight(true)
+	await hold(d, sp, Vector3.ZERO, 120)
+	await shot("A0_z4_arrival", 1)
+	var vents := z.find_children("*", "ThermalVent", true, false)
+	if not vents.is_empty():
+		var v: ThermalVent = vents[0]
+		var p := v.global_position + Vector3(6.0, v.height * 0.6, 6.0)
+		place(d, p, atan2(-(v.global_position.x - p.x), -(v.global_position.z - p.z)), 0.05)
+		await hold(d, p, Vector3.ZERO, 60)
+		await shot("A1_z4_vent_fp", 1)
+	var mimics := z.find_children("*", "LootCrate", true, false).filter(func(n: Node) -> bool: return n.mimic)
+	if not mimics.is_empty():
+		var mc: LootCrate = mimics[0]
+		var mp := mc.global_transform * Vector3(0, 1.2, 2.6)
+		place(d, mp, atan2(-(mc.global_position.x - mp.x), -(mc.global_position.z - mp.z)), -0.35)
+		await hold(d, mp, Vector3.ZERO, 30)
+		await shot("A2_z4_mimic_shut", 1)
+		mc.open(true)
+		await hold(d, mp, Vector3.ZERO, 14)
+		await shot("A3_z4_mimic_bite", 1)
+	var cam := Camera3D.new()
+	cam.far = 500.0
+	z.add_child(cam)
+	cam.current = true
+	var cl := OmniLight3D.new()
+	cl.omni_range = 45.0
+	cl.light_energy = 2.2
+	cl.omni_attenuation = 0.6
+	cam.add_child(cl)
+	var views := [["wreck_basin", "A4_z4_plain", 14.0, 26.0], ["ruins", "A5_z4_vent_mound", 10.0, 18.0],
+			["kelp_hollow", "A6_z4_black_reef", 8.0, 12.0], ["coral_garden", "A7_z4_brine_pool", 9.0, 14.0]]
+	for vw in views:
+		var c: Vector2 = lay.basin(vw[0]).c
+		var fy := z.floor_height(c.x, c.y)
+		cam.global_position = Vector3(c.x + vw[3] * 0.6, fy + vw[2], c.y + vw[3])
+		cam.look_at(Vector3(c.x, fy + 1.0, c.y))
+		await shot(vw[1], 8)
+	# Look up at the giant shadow.
+	var lv: Leviathan = z.find_children("*", "Leviathan", true, false)[0]
+	cam.global_position = lv.centre + Vector3(0, -30.0, 0)
+	cl.light_energy = 0.0
+	await frames(2)
+	cam.look_at(lv.global_position)
+	await shot("A8_z4_shadow", 4)
 	cam.current = false
 	get_tree().quit()
 

@@ -84,6 +84,8 @@ func generate(seed_value: int, zone: int = 1) -> void:
 		_define_z2()
 	elif zone_index == 3:
 		_define_z3()
+	elif zone_index == 4:
+		_define_z4()
 	else:
 		_define()
 	for b in basins:
@@ -310,6 +312,63 @@ func _define_z3() -> void:
 	route.append(Vector3(fc.x, -180.0, fc.y))
 
 
+## Zone 4 – "Midnight Abyss" (GDD section 4): open, dark water at the foot
+## of a trench wall under a far-off overhang. Same roles as the zones above:
+## the Trench Wall (narrow ledges, route 1), the Vent Fields (wide, black
+## smokers, route 2), the Black Reef and the Brine Pool (dead ends), the
+## Abyssal Plain (central, the lost submersible), the Vent Mound (side), the
+## Pit down to the tunnels and the deep basin with the safe room.
+func _define_z4() -> void:
+	basins.append({"id": "lagoon", "c": _xz(10, 8), "r": 26.0, "depth": 200.0, "wall": 14.0, "style": Style.BASIN, "prog": 0.0})
+	paths.append({"id": "kelp", "wall": 9.0, "style": Style.PLAIN, "prog": Vector2(0.05, 0.38), "pts": [
+			_v(-2, -4, 200.5, 8.0, 1.0), _v(-14, -20, 201.0, 7.5, 2.0), _v(-58, -44, 204.0, 6.5), _v(-110, -76, 207.0, 7.0), _v(-140, -124, 210.0, 6.5),
+			_v(-128, -176, 214.0, 7.0), _v(-86, -214, 218.0, 8.0), _v(-36, -240, 222.0, 10.0, 2.0)]})
+	paths.append({"id": "terraces", "wall": 14.0, "style": Style.PLAIN, "prog": Vector2(0.05, 0.38), "pts": [
+			_v(28, -20, 201.0, 14.0, 2.0), _v(62, -62, 204.0, 17.0), _v(96, -110, 207.0, 18.0), _v(92, -160, 211.0, 17.0),
+			_v(60, -202, 216.0, 15.0), _v(26, -226, 220.0, 13.0), _v(6, -240, 222.0, 12.0, 2.0)]})
+	paths.append({"id": "hollow_path", "wall": 8.0, "style": Style.PLAIN, "prog": Vector2(0.22, 0.24), "pts": [
+			_v(-140, -124, 210.0, 6.0, 1.0), _v(-170, -108, 211.0, 6.0), _v(-190, -84, 213.0, 7.0, 2.0)]})
+	basins.append({"id": "kelp_hollow", "c": _xz(-194, -74), "r": 17.0, "depth": 215.0, "wall": 10.0, "style": Style.BASIN, "prog": 0.24})
+	paths.append({"id": "garden_path", "wall": 10.0, "style": Style.PLAIN, "prog": Vector2(0.25, 0.27), "pts": [
+			_v(96, -110, 207.0, 8.0, 1.0), _v(136, -122, 209.0, 8.0), _v(162, -150, 211.0, 9.0, 2.0)]})
+	basins.append({"id": "coral_garden", "c": _xz(168, -160), "r": 18.0, "depth": 213.0, "wall": 11.0, "style": Style.BASIN, "prog": 0.27})
+	basins.append({"id": "wreck_basin", "c": _xz(-14, -282), "r": 52.0, "depth": 228.0, "wall": 13.0, "style": Style.BASIN, "prog": 0.42})
+	paths.append({"id": "ruins_path", "wall": 9.0, "style": Style.PLAIN, "prog": Vector2(0.45, 0.47), "pts": [
+			_v(-52, -300, 228.0, 8.0, 1.0), _v(-92, -318, 230.0, 8.0), _v(-124, -308, 232.0, 9.0, 2.0)]})
+	basins.append({"id": "ruins", "c": _xz(-136, -304), "r": 22.0, "depth": 234.0, "wall": 10.0, "style": Style.BASIN, "prog": 0.47})
+	paths.append({"id": "to_sink", "wall": 12.0, "style": Style.PLAIN, "prog": Vector2(0.48, 0.52), "pts": [
+			_v(14, -322, 228.0, 14.0, 1.0), _v(22, -338, 229.0, 14.0, 1.0)]})
+	var sc := _xz(28, -372)
+	sink = {"c": sc, "r_top": 29.0, "r_out": 25.0, "r_in": 20.0, "r_bot": 11.0, "top": 230.0, "bottom": 254.0}
+	basins.append({"id": "sink_rim", "c": sc, "r": 33.0, "depth": 230.0, "wall": 10.0, "style": Style.BASIN, "prog": 0.55})
+	basins.append({"id": "cenote", "c": _xz(10, -512), "r": 36.0, "depth": 258.0, "wall": 9.0, "style": Style.BASIN, "prog": 0.92})
+	var fc: Vector2 = basins[-1].c
+	var long_pts: Array[Vector3] = [
+		_p3(sc + _xz(0.85, -0.5).normalized() * 8.0, -251.2),
+		_p3(_jxz(68, -394), -252.5), _p3(_jxz(86, -424), -253.0), _p3(_jxz(74, -456), -254.5),
+		_p3(_jxz(48, -482), -255.5), _p3(fc + _xz(0.55, 0.84).normalized() * 30.0, -255.0)]
+	tunnels.append({"id": "tunnel_long", "pts": long_pts, "r": 3.3, "prog": Vector2(0.66, 0.88)})
+	var short_pts: Array[Vector3] = [
+		_p3(sc + _xz(-0.45, -0.9).normalized() * 8.0, -251.4),
+		_p3(_jxz(14, -408), -253.0), _p3(_jxz(4, -442), -254.0), _p3(fc + _xz(-0.2, 1.0).normalized() * 30.0, -255.2)]
+	tunnels.append({"id": "tunnel_short", "pts": short_pts, "r": 2.6, "prog": Vector2(0.66, 0.8)})
+	bell = {"c": long_pts[2] + Vector3(0, 4.5, 0), "r": Vector3(7.5, 6.5, 7.5)}
+	route.clear()
+	var st: Dictionary = basins[0]
+	route.append(Vector3(st.c.x, -st.depth + 8.0, st.c.y))
+	for v in path("terraces").pts:
+		route.append(Vector3(v.x, -v.z + 4.0, v.y))
+	var wb := basin("wreck_basin")
+	route.append(Vector3(wb.c.x, -wb.depth + 6.0, wb.c.y))
+	for v in path("to_sink").pts:
+		route.append(Vector3(v.x, -v.z + 5.0, v.y))
+	route.append(Vector3(sc.x, -240.0, sc.y))
+	route.append(Vector3(sc.x, -248.0, sc.y))
+	for v in short_pts:
+		route.append(v)
+	route.append(Vector3(fc.x, -248.0, fc.y))
+
+
 func basin(id: String) -> Dictionary:
 	for b in basins:
 		if b.id == id:
@@ -494,6 +553,10 @@ func _dep(i: int) -> float:
 
 func land_height(x: float, z: float) -> float:
 	var h := 7.0 + _land.get_noise_2d(x, z) * 7.0 + maxf(0.0, _land2.get_noise_2d(x * 0.5, z * 0.5)) * 12.0
+	if zone_index == 4:
+		# The abyss: the walls only rise to the overhang far above (230 m
+		# walls up to the surface make the collision slivers leak).
+		return maxf(h, 3.5) - 130.0
 	return maxf(h, 3.5)
 
 

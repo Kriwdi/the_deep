@@ -132,7 +132,9 @@ func _run() -> void:
 	check(crate.opened and drops_after == drops_before + n_items, "opening a crate pops out its %d items" % n_items)
 	check(crate.get_prompt() == "" and not crate.is_in_group("interactable"), "an open crate is empty")
 
-	# Pickup interaction.
+	# Pickup interaction (away from the crate's own drops).
+	d.global_position += crate.global_basis * Vector3(0, 1.5, 4.0)
+	d.velocity = Vector3.ZERO
 	var pu := Pickup.new()
 	pu.kind = "battery"
 	pu.name = "TestPickup"
@@ -336,6 +338,46 @@ func _run() -> void:
 	dv._rpc_zone_complete()
 	await wait(0.2)
 	check(dv.hud._overlay_kind == "complete", "Zone 3 can be completed")
+	get_tree().paused = false
+	# Zone 4: down once more.
+	main.host_next_zone()
+	await wait(1.5)
+	dv = main.dive
+	d = dv.local_diver
+	z = dv.zone
+	check(z.zone_index == 4 and dv.data.get("zone") == 4, "Zone 3's hatch leads down to Zone 4")
+	check(d.underwater and d.global_position.y < -190.0, "Zone 4 starts in the abyss at the descent sphere")
+	check(z.pockets.size() == 4, "Zone 4 has an air pocket, a diving bell, an air bell and a safe room")
+	check(z.cell_spots.size() == Zone.CELLS_NEEDED, "power cells are hidden in Zone 4")
+	check(z.find_children("DescentSphere", "", true, false).size() == 1 and z.find_children("LostSub", "", true, false).size() == 1,
+			"the descent sphere and the lost submersible are there")
+	var vents := z.find_children("*", "ThermalVent", true, false)
+	check(vents.size() >= 8, "black smokers stand in the vent fields (%d)" % vents.size())
+	check(z.find_children("*", "Leviathan", true, false).size() >= 1, "something huge circles over the plain")
+	var mimics := z.find_children("*", "LootCrate", true, false).filter(func(n: Node) -> bool: return n.mimic)
+	check(mimics.size() >= 1, "some strongboxes are mimics (%d)" % mimics.size())
+	var v0: ThermalVent = vents[0]
+	d.health = 100.0
+	d.global_position = v0.global_position + Vector3(0, v0.height + 2.0, 0)
+	await wait(1.2)
+	check(d.health < 100.0, "a vent plume scalds (%.0f)" % d.health)
+	d.health = 100.0
+	if not mimics.is_empty():
+		var mc: LootCrate = mimics[0]
+		d.global_position = mc.global_transform * Vector3(0, 0.8, 1.2)
+		d.velocity = Vector3.ZERO
+		dv.request_open_crate(mc.name)
+		await wait(1.0)
+		check(d.health < 100.0, "a mimic bites whoever opens it (%.0f)" % d.health)
+		d.health = 100.0
+	check(z.water_temperature_at(z.route_point(0.3)) < 4.5, "the abyss is near freezing")
+	d.global_position = z.route_point(0.45)
+	d.strain = 0.0
+	await wait(2.0)
+	check(d.strain > 0.0, "pressure strain builds in the abyss")
+	dv._rpc_zone_complete()
+	await wait(0.2)
+	check(dv.hud._overlay_kind == "complete", "Zone 4 can be completed")
 	get_tree().paused = false
 	main.leave_to_menu()
 	await wait(0.5)
