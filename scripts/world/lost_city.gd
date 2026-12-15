@@ -650,7 +650,7 @@ func scatter_decor() -> void:
 	var st := MeshLib.begin()
 	var gl := MeshLib.begin()
 	# Rubble, urns and fallen statues' pieces.
-	for i in 140:
+	for i in int(140 * Zone.DENSITY):
 		var p: Vector3 = z._random_floor_point(0.0, 1.0, 0.95)
 		if z.is_blocked(p.x, p.z):
 			continue
@@ -678,7 +678,7 @@ func scatter_decor() -> void:
 	gm.material_override = glow_mat()
 	gm.visibility_range_end = 90.0
 	d.add_child(gm)
-	for i in 90:
+	for i in int(90 * Zone.DENSITY):
 		z._glow_plant(z._random_floor_point(0.0, 1.0, 0.95))
 	for i in 6:
 		var crab := Crab.new()

@@ -394,12 +394,12 @@ func scatter_decor() -> void:
 					var an: MeshInstance3D = place.call(SeaLife.anemone_mesh(rng.randi() % 3),
 							SeaLife.creature_mat(2, {"amp": 0.16, "speed": 1.2, "height": 0.45, "sheen": 0.3, "glow": 0.8}), p, rng.randf_range(0.8, 1.3), 0.05)
 					an.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	for i in 160:
+	for i in int(160 * Zone.DENSITY):
 		z._glow_plant(z._random_floor_point(0.0, 1.0, 0.95))
 	# Debris from the sunken fleet (small, no collision).
 	var junk := [["barrel_03", 1.2], ["Barrel_01", 1.2], ["wooden_crate_01", 1.4], ["old_military_crate", 1.0],
 			["small_lpg_tank", 1.0], ["lifebuoy", 1.0], ["metal_tool_chest", 1.0]]
-	for i in 55:
+	for i in int(55 * Zone.DENSITY):
 		var j: Array = junk[rng.randi() % junk.size()]
 		var p: Vector3 = z._random_floor_point(0.0, 1.0, 0.85)
 		var m := Assets.model(j[0], Color(0.55, 0.58, 0.55))

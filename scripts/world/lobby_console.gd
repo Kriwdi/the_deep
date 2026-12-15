@@ -37,10 +37,10 @@ func _ready() -> void:
 	var sc := BuildKit.mesh(self, screen, Vector3(0.05, 1.0, 0) + tilt.y * 0.085, sm)
 	sc.basis = tilt
 	var lbl := Label3D.new()
-	lbl.position = Vector3(0.0, 2.15, 0)
+	lbl.position = Vector3(0.6, 2.45, 0)
 	lbl.rotation.y = PI * 0.5
-	lbl.font_size = 64
-	lbl.pixel_size = 0.005
+	lbl.font_size = 48
+	lbl.pixel_size = 0.0028
 	lbl.outline_size = 10
 	lbl.modulate = Color(1.0, 0.95, 0.8)
 	add_child(lbl)

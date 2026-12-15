@@ -546,7 +546,10 @@ func _run_stats() -> void:
 	var deepest := 0.0
 	for tr in DepthGraph.tracks(run):
 		deepest = maxf(deepest, float(tr.max))
-	_text(Loc.t("stats_team", ["%d:%02d" % [secs / 60, secs % 60], deepest, dive.zone.zone_index]))
+	var reached := dive.zone.zone_index
+	for z in run.get("zones", []):
+		reached = maxi(reached, int(z[1]))
+	_text(Loc.t("stats_team", ["%d:%02d" % [secs / 60, secs % 60], deepest, reached]))
 	var g := DepthGraph.new(run)
 	_overlay_box.add_child(g)
 	for tr in DepthGraph.tracks(run):

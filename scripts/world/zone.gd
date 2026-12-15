@@ -18,6 +18,7 @@ const STEP := 1.25
 const CHUNK := 40  # terrain cells per chunk side
 const LAST_ZONE := 5  # the Lost City: the dive ends there
 const CELLS_NEEDED := 3
+const DENSITY := 1.3  # scatter counts scale with the stretched layouts (ZoneLayout.STRETCH)
 const BAND := 30.0  # detailed terrain continues this far past the map edge
 const WALL := 26.0  # invisible walls this far past the edge
 const FAR := 340.0  # distant hills reach this far past the edge
@@ -156,6 +157,7 @@ func _ready() -> void:
 		LostCity.new(self).scatter_decor()
 	else:
 		_scatter_decor()
+	_build_side_camps()
 	_scatter_hazards()
 	_place_power_cells()
 	_scatter_loot()
@@ -869,6 +871,62 @@ func _glow_marker(p: Vector3, col: Color) -> void:
 	BuildKit.mesh(self, BuildKit.low_poly_sphere(0.3, 6, 3), p, BuildKit.mat(col, 3.0))
 
 
+## The end of each side gully (ZoneLayout._side_branches): a lost diver's
+## camp around the reward crate: a beacon on a stake, a guide line back to
+## the route, scattered gear and a few fish. Small props have no collision.
+func _build_side_camps() -> void:
+	var gear := ["metal_tool_chest", "old_military_crate", "small_lpg_tank", "signal_flashlight", "barrel_03"]
+	for b in layout.basins:
+		if not str(b.id).begins_with("side_"):
+			continue
+		var c: Vector2 = b.c
+		var base := _floor(Vector3(c.x, 0, c.y))
+		blocked.append(Vector3(c.x, c.y, 5.0))
+		var col := Color(1.0, 0.75, 0.3) if zone_index <= 2 else Color(0.35, 1.0, 0.75)
+		# Beacon stake with a slow-blinking lamp.
+		var stake := base + Vector3(2.5, 0, 1.5)
+		stake.y = floor_height(stake.x, stake.z)
+		BuildKit.mesh(_decor, BuildKit.cylinder(0.05, 0.07, 2.2, 6), stake + Vector3(0, 1.1, 0), BuildKit.smooth(Color(0.55, 0.5, 0.42)))
+		_glow_marker(stake + Vector3(0, 2.3, 0), col)
+		var lamp := OmniLight3D.new()
+		lamp.light_color = col
+		lamp.light_energy = 1.6
+		lamp.omni_range = 11.0
+		lamp.position = stake + Vector3(0, 2.4, 0)
+		lamp.shadow_enabled = false
+		_decor.add_child(lamp)
+		# A guide line along the gully floor, back towards the route.
+		var sp: Array = layout.path("side_path_" + str(b.id).substr(5)).get("pts", [])
+		if sp.size() >= 2:
+			var prev := stake + Vector3(0, 1.6, 0)
+			for i in range(sp.size() - 1, -1, -1):
+				var v: Vector4 = sp[i]
+				var q := _floor(Vector3(v.x, 0, v.y)) + Vector3(0, 0.25, 0)
+				var seg := q - prev
+				var l := seg.length()
+				if l > 0.5:
+					var line := BuildKit.mesh(_decor, BuildKit.cylinder(0.015, 0.015, l, 4), (q + prev) * 0.5, BuildKit.mat(Color(0.95, 0.9, 0.7)))
+					line.look_at(q, Vector3.UP if absf(seg.normalized().y) < 0.95 else Vector3.FORWARD)
+					line.rotate_object_local(Vector3.RIGHT, PI * 0.5)
+					line.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				prev = q
+		for i in 4:
+			var a := _rng.randf() * TAU
+			var gp := base + Vector3(cos(a), 0, sin(a)) * _rng.randf_range(2.5, 5.0)
+			gp.y = floor_height(gp.x, gp.z)
+			var m := Assets.model(gear[_rng.randi() % gear.size()], Color(0.75, 0.78, 0.8))
+			m.position = gp
+			m.rotation = Vector3(_rng.randf_range(-0.25, 0.25), _rng.randf() * TAU, _rng.randf_range(-0.3, 0.3))
+			_decor.add_child(m)
+		var school := FishSchool.new()
+		school.kind = "sardine" if zone_index <= 2 else "reef"
+		school.count = 26
+		school.seed_value = seed_value + int(c.x * 13.0)
+		school.position = base + Vector3(0, 4.0, 0)
+		school.radius = 4.0
+		_decor.add_child(school)
+
+
 ## The air pocket on the Reef Terraces, set into the gorge wall.
 func _build_air_pocket() -> void:
 	var path := layout.path("terraces")
@@ -1508,7 +1566,7 @@ func _scatter_decor() -> void:
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.mesh = SeaLife.blade_mesh(0.7, 0.025, Color(0.35, 0.65, 0.3))
 		mm.instance_count = 260
-		for i in 260:
+		for i in int(260 * Zone.DENSITY):
 			var a := _rng.randf() * TAU
 			var r := sqrt(_rng.randf()) * 5.0
 			var x := c0.x + cos(a) * r
@@ -1540,7 +1598,7 @@ func _scatter_decor() -> void:
 	scatter_rocks(true)
 	# Conch shells (scanned, auto-LOD, only drawn up close).
 	var shell_mesh: Mesh = Assets.meshes("lambis_shell")[0].mesh
-	for i in 80:
+	for i in int(80 * Zone.DENSITY):
 		var q := _random_floor_point(0.0, 0.6, 0.9)
 		var sh_mi := MeshInstance3D.new()
 		sh_mi.mesh = shell_mesh
@@ -1550,7 +1608,7 @@ func _scatter_decor() -> void:
 		sh_mi.visibility_range_end = 30.0
 		sh_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		decor.add_child(sh_mi)
-	for i in 70:
+	for i in int(70 * Zone.DENSITY):
 		var p := _random_floor_point(0.0, 0.6, 0.9)
 		place.call(SeaLife.starfish_mesh(_rng.randi() % 4), SeaLife.reef_mat(0.3), p + Vector3(0, -0.01, 0), _rng.randf_range(0.8, 1.4), 0.05)
 	for i in 30:
@@ -1562,7 +1620,7 @@ func _scatter_decor() -> void:
 		crab.rotation.y = _rng.randf() * TAU
 		decor.add_child(crab)
 	# Bioluminescent plants deeper down.
-	for i in 90:
+	for i in int(90 * Zone.DENSITY):
 		_glow_plant(_random_floor_point(0.42, 0.6, 0.95))
 	# Fish schools of different species.
 	var kinds := ["reef", "tang", "yellow", "sardine", "angel", "sardine", "reef", "tang", "angel", "yellow", "reef", "sardine"]
@@ -1597,7 +1655,7 @@ func _scatter_decor() -> void:
 ## Scanned rocks and boulders (CC0) with collision, and pebbles (every zone).
 func scatter_rocks(starfish: bool) -> void:
 	var rock_meshes := _rock_meshes()
-	for i in 280:
+	for i in int(280 * Zone.DENSITY):
 		var p := _random_floor_point(0.0, 1.0, 0.95)
 		var target := _rng.randf_range(0.8, 3.2) * (1.7 if _rng.randf() < 0.15 else 1.0)
 		if _on_main_line(p) or Vector2(p.x - spawn_point.x, p.z - spawn_point.z).length() < 18.0:
@@ -1621,7 +1679,7 @@ func scatter_rocks(starfish: bool) -> void:
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.mesh = MeshLib.rock(v, Color(0.42, 0.4, 0.37), Color(0.36, 0.4, 0.33))
 		mm.instance_count = 400
-		for i in 400:
+		for i in int(400 * Zone.DENSITY):
 			var q := _random_floor_point(0.0, 1.0, 0.95)
 			var bs := Basis.from_euler(Vector3(_rng.randf_range(-0.4, 0.4), _rng.randf() * TAU, _rng.randf_range(-0.4, 0.4)))
 			bs = bs.scaled(Vector3(1.0, _rng.randf_range(0.5, 0.9), 1.0) * _rng.randf_range(0.025, 0.09))
@@ -1665,7 +1723,7 @@ func _scatter_hazards() -> void:
 	# Moray eels hide in holes in the gorge and basin walls.
 	var placed := 0
 	for attempt in 160:
-		if placed >= (38 if z3 else 10 if zone_index == 5 else 30 if z2 else 16):
+		if placed >= int((38 if z3 else 10 if zone_index == 5 else 30 if z2 else 16) * DENSITY):
 			break
 		var p := _random_floor_point(0.1, 1.0, 0.2)
 		var a := _rng.randf() * TAU
@@ -1742,7 +1800,8 @@ func _scatter_loot() -> void:
 	var spots: Array = []  # [ids, count]
 	for e in [[["wreck_basin"], 3], [["ruins"], 3], [["coral_garden"], 2], [["kelp_hollow"], 2],
 			[["lagoon"], 1], [["sink_rim"], 2], [["cenote"], 2], [["kelp"], 3], [["terraces"], 3],
-			[["garden_path", "hollow_path", "ruins_path", "to_sink"], 4]]:
+			[["garden_path", "hollow_path", "ruins_path", "to_sink"], 4],
+			[["side_path_0", "side_path_1"], 2], [["side_0", "side_1"], 2]]:
 		spots.append(e)
 	var placed: Array[Vector3] = []
 	for e in spots:
@@ -1782,9 +1841,20 @@ func _scatter_loot() -> void:
 			for i in n:
 				items.append(_roll(table))
 			add_crate(p + Vector3(0, -0.06, 0), style, items)
-	for i in 6:
+	for i in 8:
 		var p := _random_floor_point(0.02, 1.0, 0.8)
 		_add_pickup(p + Vector3(0, 0.5, 0), "pearl")
+	# The reward at the end of each side gully: a case or a strongbox.
+	for b in layout.basins:
+		if not str(b.id).begins_with("side_"):
+			continue
+		var c: Vector2 = b.c
+		var p := _floor(Vector3(c.x + _rng.randf_range(-3.0, 3.0), 0, c.y + _rng.randf_range(-3.0, 3.0)))
+		var strong := _rng.randf() < 0.4
+		var items: Array = []
+		for i in (3 if strong else 4):
+			items.append(_roll(strong_table if strong else case_table))
+		add_crate(p + Vector3(0, -0.06, 0), LootCrate.STRONG if strong else LootCrate.CASE, items)
 
 
 ## The start pack: a diver's case by the start point. The host decides what

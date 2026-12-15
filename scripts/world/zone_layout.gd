@@ -27,7 +27,11 @@ const CELL := 2.5
 const X_MIN := -215.0
 const X_MAX := 215.0
 const Z_MAX := 80.0
-const Z_MIN := -565.0
+const Z_MIN := -735.0
+## Every zone is drawn on the old 645 m plan and then stretched along its
+## length by this much: longer gorges, tunnels and approaches between the
+## set pieces (which follow the stretched layout).
+const STRETCH := 1.32
 
 var mirror := 1.0
 var zone_index := 1
@@ -90,11 +94,159 @@ func generate(seed_value: int, zone: int = 1) -> void:
 		_define_z5()
 	else:
 		_define()
+	_side_branches()
+	_stretch(STRETCH)
 	for b in basins:
 		_stamp_basin(b)
 	for p in paths:
 		_stamp_path(p)
 	_open_tunnel_ends()
+
+
+## Two extra dead ends in every zone ("side_0", "side_1" with their paths
+## "side_path_0/1"): a gully off each of the two routes, out to a small
+## basin with a reward at the end (see Zone._scatter_loot). Placed where
+## they keep clear of the rest of the network.
+func _side_branches() -> void:
+	var made := 0
+	for src_id in ["kelp", "terraces"]:
+		var src := path(src_id)
+		if src.is_empty():
+			continue
+		var pts: Array = src.pts
+		var placed := false
+		for idx in [4, 3, 5, 2]:
+			if placed or idx >= pts.size():
+				break
+			var a: Vector4 = pts[idx]
+			var out := signf(a.x) if absf(a.x) > 6.0 else (-mirror if src_id == "kelp" else mirror)
+			for ang in [0.0, 0.3, -0.3, 0.6, -0.6, 0.9, -0.9]:
+				var dir := Vector2(out, 0.0).rotated(ang)
+				var start := Vector2(a.x, a.y)
+				var end := start + dir * 66.0
+				if absf(end.x) > X_MAX - 42.0:
+					continue
+				var mid := start + dir * 33.0 + Vector2(dir.y, -dir.x) * _rng.randf_range(-7.0, 7.0)
+				if not _clear_of_network(mid, 16.0, start) or not _clear_of_network(end, 30.0, start):
+					continue
+				var t := float(idx) / float(pts.size() - 1)
+				var prog: float = lerpf(src.prog.x, src.prog.y, t)
+				var p := {"id": "side_path_%d" % made, "wall": 9.0, "style": Style.PLAIN, "prog": Vector2(prog, prog + 0.02), "pts": [
+						Vector4(a.x, a.y, a.z, minf(a.w, 7.0)), Vector4(mid.x, mid.y, a.z + 1.5, 6.0),
+						Vector4(end.x - dir.x * 11.0, end.y - dir.y * 11.0, a.z + 3.0, 6.5)]}
+				var b := {"id": "side_%d" % made, "c": end, "r": 15.0, "depth": a.z + 4.0, "wall": 10.0, "style": Style.BASIN, "prog": prog + 0.02}
+				if zone_index == 3:
+					p["clear"] = 8.0
+					b["clear"] = 12.0
+				paths.append(p)
+				basins.append(b)
+				made += 1
+				placed = true
+				break
+
+
+## True if p keeps `margin` metres clear of every basin, path and the
+## sinkhole (segments touching `from`, the branch's own root, excepted).
+func _clear_of_network(p: Vector2, margin: float, from: Vector2) -> bool:
+	for b in basins:
+		if p.distance_to(b.c) < float(b.r) + margin:
+			return false
+	if sink.has("c") and p.distance_to(sink.c) < float(sink.r_top) + margin:
+		return false
+	for pa in paths:
+		var pts: Array = pa.pts
+		for i in pts.size() - 1:
+			var a: Vector4 = pts[i]
+			var b: Vector4 = pts[i + 1]
+			var a2 := Vector2(a.x, a.y)
+			var b2 := Vector2(b.x, b.y)
+			if a2.distance_to(from) < 1.0 or b2.distance_to(from) < 1.0:
+				continue
+			var q := Geometry2D.get_closest_point_to_segment(p, a2, b2)
+			if p.distance_to(q) < maxf(a.w, b.w) + float(pa.wall) + margin:
+				return false
+	return true
+
+
+func _stretch(s: float) -> void:
+	# Tunnel ends keep their exact offset from the sinkhole and the cenote,
+	# which only move as a whole: a stretched offset would put a mouth into
+	# the wall.
+	var old_sink: Vector2 = sink.get("c", Vector2.ZERO)
+	var fin := basin("cenote")
+	var old_fin: Vector2 = fin.get("c", Vector2.ZERO)
+	var ends: Array = []
+	for t in tunnels:
+		var tp: Array = t.pts
+		# The first two and last two points: the mouth and the bend behind
+		# it keep their shape, so the tube still meets the sinkhole wall
+		# where its hole was cut.
+		var keep := 2 if tp.size() >= 5 else 1
+		var offs: Array = []
+		for i in tp.size():
+			var q: Vector3 = tp[i]
+			if i < keep:
+				offs.append([true, Vector2(q.x, q.z) - old_sink])
+			elif i >= tp.size() - keep:
+				offs.append([false, Vector2(q.x, q.z) - old_fin])
+			else:
+				offs.append(null)
+		ends.append(offs)
+	# Path points that open into a basin keep their offset from it, so every
+	# junction stays as wide and as short as it was drawn.
+	var anchors: Array = []  # per path: per point [basin, offset] or null
+	for p in paths:
+		var per: Array = []
+		for v4 in p.pts:
+			var v: Vector4 = v4
+			var best = null
+			var best_d := INF
+			for b in basins:
+				var dd := Vector2(v.x, v.y).distance_to(b.c)
+				if dd < float(b.r) + 14.0 and dd < best_d:
+					best_d = dd
+					best = [b, Vector2(v.x, v.y) - b.c]
+			per.append(best)
+		anchors.append(per)
+	for k in paths.size():
+		var pts: Array = paths[k].pts
+		for i in pts.size():
+			var v: Vector4 = pts[i]
+			v.y *= s
+			pts[i] = v
+	for b in basins:
+		var c: Vector2 = b.c
+		b.c = Vector2(c.x, c.y * s)
+	if sink.has("c"):
+		sink.c = Vector2(sink.c.x, sink.c.y * s)
+	for k in paths.size():
+		var pts: Array = paths[k].pts
+		for i in pts.size():
+			var an = anchors[k][i]
+			if an != null:
+				var v: Vector4 = pts[i]
+				var q: Vector2 = an[0].c + an[1]
+				pts[i] = Vector4(q.x, q.y, v.z, v.w)
+	var new_sink: Vector2 = sink.get("c", Vector2.ZERO)
+	var new_fin: Vector2 = fin.get("c", Vector2.ZERO)
+	for k in tunnels.size():
+		var tp: Array = tunnels[k].pts
+		for i in tp.size():
+			var q: Vector3 = tp[i]
+			q.z *= s
+			tp[i] = q
+		for i in tp.size():
+			var e = ends[k][i]
+			if e != null:
+				var q2: Vector3 = tp[i]
+				var o: Vector2 = (new_sink if e[0] else new_fin) + e[1]
+				tp[i] = Vector3(o.x, q2.y, o.y)
+	if bell.has("c"):
+		var bc: Vector3 = bell.c
+		bc.z *= s
+		bell.c = bc
+	for i in route.size():
+		route[i].z *= s
 
 
 ## Each tunnel end gets one more point, out into the basin and up, so the

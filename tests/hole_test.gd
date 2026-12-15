@@ -56,9 +56,15 @@ func _run() -> void:
 				# reaches the roof there is no water column at all.
 				zz += 5.0
 				continue
-			var qv := PhysicsRayQueryParameters3D.create(Vector3(x, top, zz), Vector3(x, -400.0 if z.zone_index >= 4 else -160.0, zz))
+			var qv := PhysicsRayQueryParameters3D.create(Vector3(x, top, zz), Vector3(x, -400.0 if z.zone_index >= 3 else -160.0, zz))
 			qv.exclude = skip
 			var hv := space.intersect_ray(qv)
+			if hv.is_empty() and top < 79.0:
+				# Under a roof, nothing below means the query started inside
+				# the rock: where the floor mesh pinches up to the roof
+				# there is no water column.
+				zz += 5.0
+				continue
 			var fl: float = hv.position.y if not hv.is_empty() else z.floor_height(x, zz)
 			var y := fl + 1.5
 			while y < minf(-1.0, top - 1.0):

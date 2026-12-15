@@ -318,7 +318,7 @@ func _brine_pool() -> void:
 	var mi := BuildKit.mesh(z._decor, surf, Vector3(c.x, lo + 0.35, c.y), m)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var st := MeshLib.begin()
-	for i in 160:
+	for i in int(160 * Zone.DENSITY):
 		var a2 := rng.randf() * TAU
 		var r := rng.randf_range(8.6, 10.2)
 		var q := Vector3(c.x + cos(a2) * r, 0, c.y + sin(a2) * r)
@@ -334,11 +334,11 @@ func _brine_pool() -> void:
 func scatter_decor() -> void:
 	var d := z._decor
 	z.scatter_rocks(false)
-	for i in 180:
+	for i in int(180 * Zone.DENSITY):
 		z._glow_plant(z._random_floor_point(0.0, 1.0, 0.95))
 	# Glass sponges and sea pens on the plain and along the trench.
 	var st := MeshLib.begin()
-	for i in 120:
+	for i in int(120 * Zone.DENSITY):
 		var p: Vector3 = z._random_floor_point(0.0, 1.0, 0.9)
 		if z.is_blocked(p.x, p.z):
 			continue

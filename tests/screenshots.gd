@@ -25,6 +25,10 @@ func _ready() -> void:
 		_run_zone4()
 	elif args.size() > 1 and args[1] == "zone5":
 		_run_zone5()
+	elif args.size() > 1 and args[1] == "camps":
+		_run_camps()
+	elif args.size() > 1 and args[1] == "lobby":
+		_run_lobby()
 	elif args.size() > 1 and args[1] == "creatures":
 		_run_creatures()
 	elif args.size() > 1 and args[1] == "fp":
@@ -960,7 +964,7 @@ func _run_lobby() -> void:
 		var deaths: Array = []
 		var maxd := 0.0
 		var t := 0.0
-		var end_t := [1260.0, 1100.0, 760.0][k]
+		var end_t: float = [1260.0, 1100.0, 760.0][k]
 		while t <= end_t:
 			var base := 0.0
 			if t < 430.0:
@@ -981,4 +985,28 @@ func _run_lobby() -> void:
 	dv.hud._death_cause = "death_drown"
 	dv.hud._open_overlay("lost")
 	await shot("LA_run_stats", 30)
+	get_tree().quit()
+
+
+## The lost divers' camps at the end of the side gullies, in Zones 1 and 4.
+func _run_camps() -> void:
+	await frames(10)
+	for zi in [1, 4]:
+		GameState.settings["start_zone"] = zi
+		main._start_solo(false)
+		GameState.settings["start_zone"] = 1
+		await frames(5)
+		var dv: Dive = main.dive
+		var d: Diver = dv.local_diver
+		var z: Zone = dv.zone
+		dv.hud._help.visible = false
+		var b: Dictionary = z.layout.basin("side_0")
+		var c: Vector2 = b.c
+		var fl := z.floor_height(c.x, c.y)
+		var eye := Vector3(c.x - 7.0, fl + 4.0, c.y + 7.0)
+		place(d, eye, atan2(-(c.x - eye.x), -(c.y - eye.z)), -0.3)
+		d.mode = Diver.Mode.SWIM
+		d.set_flashlight(zi > 1)
+		await hold(d, eye, Vector3.ZERO, 90)
+		await shot("C%d_side_camp" % zi, 1)
 	get_tree().quit()

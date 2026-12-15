@@ -446,6 +446,8 @@ func _build_bell() -> void:
 func _build_rings() -> void:
 	var pts: Array[Vector3] = [Vector3(15, -0.4, 27), Vector3(23, -2.6, 29), Vector3(29, -3.6, 21), Vector3(27, -2.0, 12),
 			Vector3(19, -3.6, 7), Vector3(12, -1.6, 11), Vector3(13, -0.4, 19)]
+	for i in pts.size():  # keep every ring clear of the sand
+		pts[i].y = minf(maxf(pts[i].y, ground_height(pts[i].x, pts[i].z) + 2.3), -0.3)
 	for i in pts.size():
 		var prev: Vector3 = pts[i - 1] if i > 0 else pts[i] - (pts[1] - pts[0])
 		var nxt: Vector3 = pts[i + 1] if i < pts.size() - 1 else pts[i] + (pts[i] - pts[i - 1])

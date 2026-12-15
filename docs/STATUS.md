@@ -2,6 +2,10 @@
 
 What exists in the game today, mapped to the GDD. Update this file with every feature.
 
+## v0.13 – longer zones
+
+- **Longer, more detailed zones**: every layout is stretched 1.32× along its length (`ZoneLayout.STRETCH`, map now 815 m long), so the gorges, approaches and tunnels between the set pieces are about a third longer; decoration, hazards and loot scale with it (`Zone.DENSITY`). Each zone gets two more dead ends (`ZoneLayout._side_branches`: a gully off each route to a small basin, placed clear of the rest of the network) with a lost diver's camp at the end: a beacon, a guide line back to the route, scattered gear, fish and a case or strongbox (`Zone._build_side_camps`). Eight pearls per zone instead of six. Junctions and tunnel ends keep their drawn shape (points near a basin and the two end points of each tunnel move with the basin). The hole test now follows Zone 3's deep floors and skips columns where the floor meets the roof. Screenshot mode `camps`.
+
 ## v0.12 – the lobby
 
 - **Lobby** (`Lobby`, zone_index 0): solo and hosting start in a sunny bay on an island; players who join land there too. A wooden pier runs from the beach into a shallow lagoon with a reef across its mouth, the dive boat moored alongside, parasols and loungers, a fire ring, dune plants, crabs and fish. Nobody can drown, freeze or get the bends there.

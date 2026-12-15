@@ -638,7 +638,7 @@ func scatter_decor() -> void:
 	# Stalagmites: short cones on the floor (decor, no collision).
 	var st := MeshLib.begin()
 	var stone := Color(0.7, 0.66, 0.6)
-	for i in 260:
+	for i in int(260 * Zone.DENSITY):
 		var p: Vector3 = z._random_floor_point(0.0, 1.0, 0.95)
 		if z.is_blocked(p.x, p.z):
 			continue
@@ -677,7 +677,7 @@ func scatter_decor() -> void:
 	var bm := _add_mesh(beads, BuildKit.mat(Color(0.4, 0.95, 1.0), 5.0), 70.0)
 	bm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# Glowing cave fungus and worm threads instead of glow plants.
-	for i in 150:
+	for i in int(150 * Zone.DENSITY):
 		z._glow_plant(z._random_floor_point(0.0, 1.0, 0.98))
 	# Mine debris (small, no collision).
 	var junk := [["barrel_03", 1.1], ["Barrel_01", 1.1], ["wooden_crate_01", 1.3], ["old_military_crate", 1.0],
