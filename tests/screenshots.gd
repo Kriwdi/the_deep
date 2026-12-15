@@ -27,6 +27,10 @@ func _ready() -> void:
 		_run_zone5()
 	elif args.size() > 1 and args[1] == "camps":
 		_run_camps()
+	elif args.size() > 1 and args[1] == "detail":
+		_run_detail(args.slice(2))
+	elif args.size() > 1 and args[1] == "route":
+		_run_route(args.slice(2))
 	elif args.size() > 1 and args[1] == "lobby":
 		_run_lobby()
 	elif args.size() > 1 and args[1] == "creatures":
@@ -918,44 +922,7 @@ func _run_spirit() -> void:
 ## The lobby bay, its activities, the Dive Planner and the run statistics.
 func _run_lobby() -> void:
 	await frames(10)
-	main._start_solo()
-	await frames(5)
-	var dv: Dive = main.dive
-	var d: Diver = dv.local_diver
-	var lb := dv.zone as Lobby
-	dv.hud._help.visible = false
-	await frames(60)
-	await shot("L0_lobby_arrival", 1)
-	await frames(200)
-	await shot("L1_lobby_beach", 1)
-	var cam := Camera3D.new()
-	cam.far = 900.0
-	lb.add_child(cam)
-	cam.current = true
-	for vw in [["L2_lobby_overview", Vector3(-30, 32, -50), Vector3(8, 0, 22)],
-			["L3_lobby_pier", Vector3(-6, 6, -22), Vector3(6, 2, 0)],
-			["L4_lobby_tower", Vector3(-12, 5, 18), Vector3(3, 5, 28)],
-			["L5_lobby_rings", Vector3(8, -1.0, 2), Vector3(20, -2.5, 16)],
-			["L6_lobby_lagoon_floor", Vector3(-6, -3.0, 18), Vector3(-6, -8, 34)]]:
-		cam.global_position = vw[1]
-		cam.look_at(vw[2])
-		await frames(40)
-		await shot(vw[0], 1)
-	cam.current = false
-	d.camera.current = true
-	# On the high board, looking down.
-	var top := Vector3(Lobby.PIER_X - Lobby.PIER_W * 0.5 - 1.5 - 2.6, Lobby.TOWER_TOP + 1.0, Lobby.PIER_Z1 + 2.0)
-	place(d, top, PI * 0.5, -0.6)
-	await frames(60)
-	await shot("L7_lobby_high_board", 1)
-	# At the planner, with the panel open.
-	place(d, Vector3(Lobby.PIER_X - 0.6, Lobby.DECK_Y + 1.0, -10.0), -PI * 0.5, -0.25)
-	await frames(40)
-	await shot("L8_lobby_planner_console", 1)
-	dv.hud.open_planner()
-	await shot("L9_lobby_planner_panel", 20)
-	dv.hud._close_pause()
-	# The run statistics, from a made-up run of three divers.
+	# A made-up run of three divers: for the hall chart and the stats screen.
 	var run := {"t": 1260.0, "zones": [[0.0, 1], [430.0, 2], [905.0, 3]], "divers": {}}
 	var cols := [Color(0.2, 0.55, 1.0), Color(1.0, 0.45, 0.15), Color(0.3, 0.85, 0.4)]
 	var names := ["Bence", "Réka", "Tomi"]
@@ -982,6 +949,40 @@ func _run_lobby() -> void:
 		run.divers[str(k)] = {"name": names[k], "color": cols[k], "pts": pts, "max": maxd, "deaths": deaths,
 				"swum": 1800.0 - k * 300.0, "last": null, "down": k > 0}
 	GameState.run_log = run
+	main._start_solo()
+	await frames(5)
+	var dv: Dive = main.dive
+	var d: Diver = dv.local_diver
+	var lb := dv.zone as Lobby
+	dv.hud._help.visible = false
+	await frames(60)
+	await shot("L0_lobby_arrival", 1)
+	var cam := Camera3D.new()
+	cam.far = 900.0
+	lb.add_child(cam)
+	cam.current = true
+	for vw in [["L1_lobby_hall", Vector3(19, 12, 37), Vector3(-10, 0, -6)],
+			["L2_lobby_pool", Vector3(-2, 5, -22), Vector3(-10, 0, 20)],
+			["L3_lobby_north_wall", Vector3(1, 4.5, -7), Vector3(-1, 4, -26)],
+			["L4_lobby_tower", Vector3(-14, 4, 14), Vector3(3, 5, 27)],
+			["L5_lobby_rings", Vector3(-2, -2, 0), Vector3(-16, -4, 14)],
+			["L6_lobby_well", Vector3(-14, -6, 22), Vector3(-20, -18, 30)],
+			["L7_lobby_aquarium", Vector3(-21, 3.5, -12), Vector3(-29, 3, -15)],
+			["L8_lobby_gear", Vector3(11, 3.5, -1), Vector3(22, 2, 5)]]:
+		cam.global_position = vw[1]
+		cam.look_at(vw[2])
+		await frames(40)
+		await shot(vw[0], 1)
+	cam.current = false
+	d.camera.current = true
+	# On the high board, looking down.
+	var top := Vector3(Lobby.PIER_X - Lobby.PIER_W * 0.5 - 1.5 - 2.6, Lobby.TOWER_TOP + 1.0, Lobby.PIER_Z1 + 2.0)
+	place(d, top, PI * 0.5, -0.6)
+	await frames(60)
+	await shot("L9_lobby_high_board", 1)
+	dv.hud.open_planner()
+	await shot("LB_lobby_planner_panel", 20)
+	dv.hud._close_pause()
 	dv.hud._death_cause = "death_drown"
 	dv.hud._open_overlay("lost")
 	await shot("LA_run_stats", 30)
@@ -1009,4 +1010,65 @@ func _run_camps() -> void:
 		d.set_flashlight(zi > 1)
 		await hold(d, eye, Vector3.ZERO, 90)
 		await shot("C%d_side_camp" % zi, 1)
+	get_tree().quit()
+
+
+## Along the main route of each zone (detail review): four views per zone,
+## looking ahead from just above the floor. Optional zone numbers after the
+## mode pick the zones.
+func _run_route(zones: Array) -> void:
+	await frames(10)
+	var list: Array = [1, 2, 3, 4, 5]
+	if not zones.is_empty():
+		list = zones.map(func(a): return int(a))
+	for zi in list:
+		GameState.settings["start_zone"] = zi
+		main._start_solo(false)
+		GameState.settings["start_zone"] = 1
+		await frames(5)
+		var dv: Dive = main.dive
+		var d: Diver = dv.local_diver
+		var z: Zone = dv.zone
+		dv.hud._help.visible = false
+		d.mode = Diver.Mode.SWIM
+		d.set_flashlight(zi > 1)
+		var k := 0
+		for t in [0.12, 0.3, 0.62, 0.8]:
+			var a: Vector3 = z.route_point(t)
+			var b: Vector3 = z.route_point(t + 0.03)
+			var eye := Vector3(a.x, z.floor_height(a.x, a.z) + 3.0, a.z)
+			eye.y = minf(eye.y, z.roof_height(a.x, a.z) - 1.5)
+			place(d, eye, atan2(-(b.x - a.x), -(b.z - a.z)), -0.12)
+			await hold(d, eye, Vector3.ZERO, 60)
+			await shot("R%d_%d" % [zi, k], 1)
+			k += 1
+	get_tree().quit()
+
+
+## ZoneDetail's scenes and wall growth: two scenes per zone, seen from a
+## few metres away with the torch on.
+func _run_detail(zones: Array) -> void:
+	await frames(10)
+	var list: Array = [1, 2, 3, 4, 5]
+	if not zones.is_empty():
+		list = zones.map(func(a): return int(a))
+	for zi in list:
+		GameState.settings["start_zone"] = zi
+		main._start_solo(false)
+		GameState.settings["start_zone"] = 1
+		await frames(5)
+		var dv: Dive = main.dive
+		var d: Diver = dv.local_diver
+		var z: Zone = dv.zone
+		dv.hud._help.visible = false
+		d.mode = Diver.Mode.SWIM
+		d.set_flashlight(zi > 1)
+		for k in mini(3, z.detail_spots.size()):
+			var c: Vector3 = z.detail_spots[k * 3 % z.detail_spots.size()]
+			var eye := Vector3(c.x + 4.5, 0, c.z + 4.5)
+			eye.y = minf(z.floor_height(eye.x, eye.z) + 3.0, z.roof_height(eye.x, eye.z) - 1.2)
+			eye.y = maxf(eye.y, c.y + 1.5)
+			place(d, eye, atan2(-(c.x - eye.x), -(c.z - eye.z)), -0.35)
+			await hold(d, eye, Vector3.ZERO, 70)
+			await shot("D%d_%d" % [zi, k], 1)
 	get_tree().quit()

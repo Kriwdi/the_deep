@@ -18,6 +18,7 @@ const STEP := 1.25
 const CHUNK := 40  # terrain cells per chunk side
 const LAST_ZONE := 5  # the Lost City: the dive ends there
 const CELLS_NEEDED := 3
+const CELL_SPARES := 2  # extra cells hidden in the zone, so the team need not find every one
 const DENSITY := 1.3  # scatter counts scale with the stretched layouts (ZoneLayout.STRETCH)
 const BAND := 30.0  # detailed terrain continues this far past the map edge
 const WALL := 26.0  # invisible walls this far past the edge
@@ -40,6 +41,7 @@ var shore: Shore  # Zone 1's land above the sea
 var blocked: Array[Vector3] = []  # (x, z, radius): set-piece footprints kept clear of scattered props
 var day_factor := 1.0  # set by Atmosphere; affects water temperature
 var use_day_cycle := true  # GDD: only Zone 1 has a day cycle
+var indoor := false  # the lobby hall: lamps instead of the sun and the sky
 var spawn_point := Vector3.ZERO
 var spawn_yaw := 0.0  # which way divers face on arrival
 var safe_room: AirPocket
@@ -53,6 +55,7 @@ var caves: Caves
 var pockets: Array[AirPocket] = []
 var currents: Array[WaterCurrent] = []
 var cell_spots: Array[Vector3] = []  # where the power cells were hidden
+var detail_spots: Array[Vector3] = []  # ZoneDetail's small scenes (for screenshots)
 
 var _rng := RandomNumberGenerator.new()
 var _noise := FastNoiseLite.new()
@@ -157,6 +160,7 @@ func _ready() -> void:
 		LostCity.new(self).scatter_decor()
 	else:
 		_scatter_decor()
+	ZoneDetail.new(self).build()
 	_build_side_camps()
 	_scatter_hazards()
 	_place_power_cells()
@@ -882,6 +886,7 @@ func _build_side_camps() -> void:
 		var c: Vector2 = b.c
 		var base := _floor(Vector3(c.x, 0, c.y))
 		blocked.append(Vector3(c.x, c.y, 5.0))
+		_cell_candidates.append(_floor(Vector3(c.x - 1.5, 0, c.y - 1.0)) + Vector3(0, 0.9, 0))
 		var col := Color(1.0, 0.75, 0.3) if zone_index <= 2 else Color(0.35, 1.0, 0.75)
 		# Beacon stake with a slow-blinking lamp.
 		var stake := base + Vector3(2.5, 0, 1.5)
@@ -1565,8 +1570,8 @@ func _scatter_decor() -> void:
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.mesh = SeaLife.blade_mesh(0.7, 0.025, Color(0.35, 0.65, 0.3))
-		mm.instance_count = 260
-		for i in int(260 * Zone.DENSITY):
+		mm.instance_count = int(260 * Zone.DENSITY)
+		for i in mm.instance_count:
 			var a := _rng.randf() * TAU
 			var r := sqrt(_rng.randf()) * 5.0
 			var x := c0.x + cos(a) * r
@@ -1678,8 +1683,8 @@ func scatter_rocks(starfish: bool) -> void:
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.mesh = MeshLib.rock(v, Color(0.42, 0.4, 0.37), Color(0.36, 0.4, 0.33))
-		mm.instance_count = 400
-		for i in int(400 * Zone.DENSITY):
+		mm.instance_count = int(400 * Zone.DENSITY)
+		for i in mm.instance_count:
 			var q := _random_floor_point(0.0, 1.0, 0.95)
 			var bs := Basis.from_euler(Vector3(_rng.randf_range(-0.4, 0.4), _rng.randf() * TAU, _rng.randf_range(-0.4, 0.4)))
 			bs = bs.scaled(Vector3(1.0, _rng.randf_range(0.5, 0.9), 1.0) * _rng.randf_range(0.025, 0.09))
@@ -1751,13 +1756,20 @@ func _add_pickup(pos: Vector3, kind: String) -> Pickup:
 ## cenote niche) hide a power cell; the rest get a treasure instead.
 func _place_power_cells() -> void:
 	var spots := _cell_candidates.duplicate()
+	# Too few landmarks for the spares: a few more along the routes.
+	var tries := 0
+	while spots.size() < CELLS_NEEDED + CELL_SPARES + 2 and tries < 30:
+		tries += 1
+		var q := _random_floor_point(0.12, 0.6, 0.5)
+		if not is_blocked(q.x, q.z):
+			spots.append(q + Vector3(0, 0.9, 0))
 	for i in range(spots.size() - 1, 0, -1):
 		var j := _rng.randi() % (i + 1)
 		var tmp: Vector3 = spots[i]
 		spots[i] = spots[j]
 		spots[j] = tmp
 	for i in spots.size():
-		if i < CELLS_NEEDED:
+		if i < CELLS_NEEDED + CELL_SPARES:
 			_add_pickup(spots[i], "cell")
 			cell_spots.append(spots[i])
 		else:

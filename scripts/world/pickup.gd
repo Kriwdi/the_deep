@@ -32,6 +32,29 @@ func _ready() -> void:
 	glow.omni_range = 2.2 if kind != "cell" else 7.0
 	glow.shadow_enabled = false
 	add_child(glow)
+	if kind == "cell":
+		# A faint column of light above a power cell: visible from afar in
+		# the murk, so the hunt is about reaching it, not combing the floor.
+		var beam := MeshInstance3D.new()
+		var cm := CylinderMesh.new()
+		cm.top_radius = 0.05
+		cm.bottom_radius = 0.22
+		cm.height = 9.0
+		cm.radial_segments = 8
+		cm.cap_top = false
+		cm.cap_bottom = false
+		beam.mesh = cm
+		var bm := StandardMaterial3D.new()
+		bm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		bm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		bm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		bm.albedo_color = Color(0.2, 0.7, 0.8, 0.35)
+		bm.cull_mode = BaseMaterial3D.CULL_DISABLED
+		bm.disable_fog = true
+		beam.material_override = bm
+		beam.position = Vector3(0, 4.6, 0)
+		beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(beam)
 
 
 static func pbr(color: Color, rough: float, metal: float = 0.0, glow: float = 0.0) -> StandardMaterial3D:

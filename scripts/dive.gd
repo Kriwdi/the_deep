@@ -40,7 +40,7 @@ func _ready() -> void:
 	zone.seed_value = GameState.dive_seed
 	zone.zone_index = zi
 	add_child(zone)
-	if elapsed <= 0.0:
+	if elapsed <= 0.0 and not lobby:  # the lobby keeps the last dive's log for its chart
 		GameState.run_log = {"t": 0.0, "zones": [], "divers": {}}
 	if not lobby:
 		GameState.run_log.zones.append([elapsed, zone.zone_index])

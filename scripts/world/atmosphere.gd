@@ -140,7 +140,7 @@ func update_for(cam_pos: Vector3, zone: Zone, delta: float) -> void:
 	var pocket := zone.pocket_at(cam_pos)
 	var under := cam_pos.y < zone.water_level_at(cam_pos)
 	RenderingServer.global_shader_parameter_set("day_light", light)
-	RenderingServer.global_shader_parameter_set("caustic_strength", day_factor * 1.3)
+	RenderingServer.global_shader_parameter_set("caustic_strength", 0.9 if zone.indoor else day_factor * 1.3)
 	sky_light = day_factor
 	_snow.global_position = cam_pos
 	_snow.visible = under
@@ -170,6 +170,16 @@ func update_for(cam_pos: Vector3, zone: Zone, delta: float) -> void:
 		env.volumetric_fog_detail_spread = 1.5
 		env.volumetric_fog_sky_affect = 0.0
 		sun.light_volumetric_fog_energy = 0.4
+	elif zone.indoor:
+		env.background_mode = Environment.BG_COLOR
+		env.background_color = Color(0.05, 0.06, 0.07)
+		env.fog_density = 0.003
+		env.fog_light_color = Color(0.2, 0.22, 0.25)
+		env.fog_sky_affect = 0.0
+		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+		env.ambient_light_color = Color(0.78, 0.8, 0.86)
+		env.ambient_light_energy = 0.45
+		sun.light_energy = 0.0
 	elif pocket:
 		env.background_mode = Environment.BG_COLOR
 		env.background_color = Color(0.02, 0.03, 0.05)

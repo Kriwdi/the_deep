@@ -103,7 +103,7 @@ func _run() -> void:
 	d.set_fps_view(false)
 	check(d.mode == Diver.Mode.SURFACE and not d.underwater, "starts floating at the surface")
 	check(z.pockets.size() == 4, "zone has an air pocket, a diving bell, an air bell and a safe room")
-	check(z.cell_spots.size() == Zone.CELLS_NEEDED, "power cells are hidden in the zone")
+	check(z.cell_spots.size() == Zone.CELLS_NEEDED + Zone.CELL_SPARES, "power cells are hidden in the zone")
 	# Natural boundaries: the land between the network rises above the sea.
 	var lag: Vector2 = z.layout.basin("lagoon").c
 	check(z.floor_height(lag.x, lag.y - 120.0) > 1.0 or z.layout.is_open(lag.x, lag.y - 120.0),
@@ -344,7 +344,7 @@ func _run() -> void:
 	check(d.underwater and d.global_position.y < -55.0, "Zone 2 starts deep under water at the drop cage")
 	check(not z.use_day_cycle and not dv.atmosphere.use_day_cycle, "Zone 2 has no day cycle")
 	check(z.pockets.size() == 4, "Zone 2 has an air pocket, a diving bell, an air bell and a safe room")
-	check(z.cell_spots.size() == Zone.CELLS_NEEDED, "power cells are hidden in Zone 2")
+	check(z.cell_spots.size() == Zone.CELLS_NEEDED + Zone.CELL_SPARES, "power cells are hidden in Zone 2")
 	check(z.find_children("FreighterBow", "", true, false).size() == 1 and z.find_children("FreighterStern", "", true, false).size() == 1,
 			"the broken freighter lies in the graveyard")
 	check(z.find_children("Ferry", "", true, false).size() == 1, "the ferry wreck is there")
@@ -374,7 +374,7 @@ func _run() -> void:
 	check(z.zone_index == 3 and dv.data.get("zone") == 3, "Zone 2's hatch leads down to Zone 3")
 	check(d.underwater and d.global_position.y < -120.0, "Zone 3 starts deep in the mine at the lift")
 	check(z.pockets.size() == 4, "Zone 3 has an air pocket, a rescue bell, an air bell and a safe room")
-	check(z.cell_spots.size() == Zone.CELLS_NEEDED, "power cells are hidden in Zone 3")
+	check(z.cell_spots.size() == Zone.CELLS_NEEDED + Zone.CELL_SPARES, "power cells are hidden in Zone 3")
 	check(z.find_children("MineLift", "", true, false).size() == 1, "the mine lift is at the start")
 	var crates3 := z.find_children("*", "LootCrate", true, false).size()
 	check(crates3 >= 25, "Zone 3 has loot crates (%d)" % crates3)
@@ -418,7 +418,7 @@ func _run() -> void:
 	check(z.zone_index == 4 and dv.data.get("zone") == 4, "Zone 3's hatch leads down to Zone 4")
 	check(d.underwater and d.global_position.y < -190.0, "Zone 4 starts in the abyss at the descent sphere")
 	check(z.pockets.size() == 4, "Zone 4 has an air pocket, a diving bell, an air bell and a safe room")
-	check(z.cell_spots.size() == Zone.CELLS_NEEDED, "power cells are hidden in Zone 4")
+	check(z.cell_spots.size() == Zone.CELLS_NEEDED + Zone.CELL_SPARES, "power cells are hidden in Zone 4")
 	check(z.find_children("DescentSphere", "", true, false).size() == 1 and z.find_children("LostSub", "", true, false).size() == 1,
 			"the descent sphere and the lost submersible are there")
 	var vents := z.find_children("*", "ThermalVent", true, false)
@@ -458,7 +458,7 @@ func _run() -> void:
 	check(z.zone_index == 5 and dv.data.get("zone") == 5, "Zone 4's hatch leads down to Zone 5")
 	check(d.underwater and d.global_position.y < -260.0, "Zone 5 starts in the lost city below the gate")
 	check(z.pockets.size() == 4, "Zone 5 has an air pocket, a diving bell, an air bell and a safe room")
-	check(z.cell_spots.size() == Zone.CELLS_NEEDED, "power cells are hidden in Zone 5")
+	check(z.cell_spots.size() == Zone.CELLS_NEEDED + Zone.CELL_SPARES, "power cells are hidden in Zone 5")
 	var sentinels := z.find_children("*", "Sentinel", true, false)
 	var traps := z.find_children("*", "GlyphTrap", true, false)
 	var pillars := z.find_children("*", "ShiftingPillar", true, false)
