@@ -13,6 +13,7 @@ var dead := false
 var flashlight_on := false
 var back := 0.0   # 0..1 blend: swimming backwards (sculling, frog back-kick)
 var fp := false   # first person: own head and arms hidden, body and fins shown
+var sounds := true  # stroke swooshes and footsteps
 
 var _ph := 0.0      # walking / treading cycle (radians)
 var _kick := 0.0    # flutter kick (radians)
@@ -169,10 +170,19 @@ func _process(delta: float) -> void:
 	_kick += delta * (1.8 + move * 3.0)
 	# One stroke takes about 2.6 s when cruising and 1.7 s at full sprint.
 	_stroke_on = move_toward(_stroke_on, 1.0 if move > 0.15 else 0.0, delta * 1.5)
+	var prev_stroke := _stroke
+	var prev_step := floori((_ph - delta * rate) / PI)
 	if _stroke_on > 0.0:
 		_stroke = fposmod(_stroke + delta * (0.3 + move * 0.3), 1.0)
 	elif _stroke > 0.64:
 		_stroke = 0.64  # restart from a glide pose when the diver moves again
+	if sounds and not dead and is_inside_tree():
+		# The pull starts: a swoosh of water. On deck: footsteps.
+		if _stroke < prev_stroke and _stroke_on > 0.6 and swim > 0.6 and surface < 0.4:
+			Sfx.play_at("stroke", global_position, -4.0, 0.9 + move * 0.2, 3.0, 30.0)
+		var step := floori(_ph / PI)
+		if step != prev_step and walk > 0.6 and move > 0.2:
+			Sfx.play_at("step", global_position + Vector3(0, -0.8, 0), -6.0, randf_range(0.85, 1.1), 3.0, 25.0)
 	if _torch_glow:
 		_torch_glow.visible = flashlight_on
 

@@ -260,5 +260,18 @@
 	"rec_zones": "Teljesített zónák: %d",
 	"rec_lap": "Legjobb kör: %s",
 	"rec_splash": "Legmagasabb ugrás: %s",
-	"rec_shells": "Kagylóvadászatok: %d"
+	"rec_shells": "Kagylóvadászatok: %d",
+	"btn_options": "Beállítások",
+	"btn_back": "Vissza",
+	"options_title": "Beállítások",
+	"opt_sensitivity": "Egérérzékenység: %d / %d",
+	"opt_fov": "Látószög: %d°",
+	"opt_invert_y": "Fordított egér Y: %s",
+	"opt_head_motion": "Fejmozgás: %s",
+	"opt_window": "Kijelző: %s",
+	"opt_fullscreen": "Teljes képernyő",
+	"opt_windowed": "Ablak",
+	"opt_vsync": "V-Sync: %s",
+	"opt_on": "Be",
+	"opt_off": "Ki"
 }

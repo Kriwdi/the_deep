@@ -168,6 +168,87 @@ def main():
     bell = bell + oneshot_noise(3.5, 2000, 8000) * env(tb, 0.0005, 0.01) * 0.5
     save("bell", bell, 0.6)
 
+    # Arm stroke under water: a soft swelling swoosh with a few bubbles.
+    tw = t_axis(0.9)
+    sw = oneshot_noise(0.9, 120, 900) * np.sin(np.pi * np.minimum(tw / 0.75, 1.0)) ** 2
+    save("stroke", sw + bubbles(0.9, 5, 500, 1300, 0.25, 0.5) * 0.25, 0.4)
+
+    # Hull groan: a slow, wavering low creak of stressed metal and wood.
+    tg = t_axis(2.8)
+    f = 70 + 25 * np.sin(2 * np.pi * 0.7 * tg) + 12 * np.sin(2 * np.pi * 3.1 * tg)
+    ph = 2 * np.pi * np.cumsum(f) / SR
+    groan = (np.sin(ph) + 0.5 * np.sin(2 * ph) + 0.3 * np.sin(3.02 * ph) + 0.2 * np.sin(5.1 * ph))
+    groan *= np.sin(np.pi * tg / 2.8) ** 1.5 * (0.7 + 0.3 * np.sin(2 * np.pi * 9 * tg))
+    save("creak", groan + oneshot_noise(2.8, 200, 1200) * np.sin(np.pi * tg / 2.8) * 0.4, 0.55)
+
+    # Leviathan: a vast, slow growl far below hearing's comfort.
+    tl = t_axis(3.5)
+    fl = 38 + 10 * np.sin(2 * np.pi * 0.35 * tl)
+    pl = 2 * np.pi * np.cumsum(fl) / SR
+    growl = (np.sin(pl) + 0.6 * np.sin(2 * pl) + 0.35 * np.sin(3 * pl)) * (0.6 + 0.4 * np.sin(2 * np.pi * 6 * tl))
+    growl += oneshot_noise(3.5, 40, 300) * 0.8
+    save("growl", growl * np.sin(np.pi * tl / 3.5) ** 1.2, 0.8)
+
+    # Moray lunge: a rush of water and a snap of jaws.
+    tm = t_axis(0.6)
+    rush = oneshot_noise(0.6, 200, 2500) * env(tm, 0.08, 0.12)
+    snap = oneshot_noise(0.6, 1500, 6000) * env(np.maximum(tm - 0.18, 0), 0.001, 0.02) * (tm > 0.18)
+    thump = np.sin(2 * np.pi * 90 * tm) * env(np.maximum(tm - 0.18, 0), 0.002, 0.08) * (tm > 0.18)
+    save("snap", rush * 0.6 + snap + thump * 0.8, 0.8)
+
+    # Crate lid: a latch click and a short creak as it swings open.
+    tc = t_axis(1.1)
+    latch = oneshot_noise(1.1, 2000, 7000) * env(tc, 0.0005, 0.012)
+    fc = 300 + 160 * np.minimum(np.maximum(tc - 0.15, 0) / 0.6, 1.0)
+    cr = np.sign(np.sin(2 * np.pi * np.cumsum(fc) / SR)) * (tc > 0.15) * np.sin(np.pi * np.clip((tc - 0.15) / 0.7, 0, 1))
+    save("crate", latch + cr * 0.12 + oneshot_noise(1.1, 300, 1500) * (tc > 0.15) * env(tc, 0.3, 0.3) * 0.2, 0.6)
+
+    # Low-oxygen alarm: two short beeps from the dive computer.
+    ta = t_axis(0.7)
+    beep = np.zeros_like(ta)
+    for t0 in (0.0, 0.25):
+        tt = ta - t0
+        m = (tt >= 0) & (tt < 0.14)
+        beep[m] += np.sign(np.sin(2 * np.pi * 1760 * tt[m])) * 0.3 + np.sin(2 * np.pi * 880 * tt[m])
+    save("alarm", beep, 0.45)
+
+    # Rockfall: a rumble with stones clacking.
+    tr = t_axis(2.2)
+    rock = oneshot_noise(2.2, 40, 500) * env(tr, 0.05, 0.7)
+    for _ in range(18):
+        t0 = rng.uniform(0.0, 1.4)
+        tt = tr - t0
+        m = tt >= 0
+        rock[m] += oneshot_noise(2.2, 800, 4000)[m] * np.exp(-tt[m] / 0.015) * rng.uniform(0.2, 0.7)
+    save("rocks", rock, 0.75)
+
+    # Jellyfish sting: a buzzing electric zap.
+    tj = t_axis(0.45)
+    zap = np.sign(np.sin(2 * np.pi * 120 * tj)) * oneshot_noise(0.45, 2000, 8000) + np.sin(2 * np.pi * 2400 * tj) * 0.3
+    save("zap", zap * env(tj, 0.005, 0.12), 0.5)
+
+    # Footstep on deck boards / steel grating.
+    tf = t_axis(0.25)
+    step = np.sin(2 * np.pi * 85 * tf) * env(tf, 0.002, 0.04) + oneshot_noise(0.25, 400, 3000) * env(tf, 0.001, 0.025) * 0.5
+    save("step", step, 0.4)
+
+    # Distant whale song for the open deep: a slow gliding call with echoes.
+    tsg = t_axis(6.0)
+    song = np.zeros_like(tsg)
+    for delay, gain in ((0.0, 1.0), (0.7, 0.35), (1.6, 0.15)):
+        tt = np.maximum(tsg - delay, 0.0)
+        fs = 180 + 140 * np.sin(np.pi * np.clip(tt / 2.6, 0, 1)) - 60 * np.clip((tt - 2.6) / 1.2, 0, 1)
+        ps = 2 * np.pi * np.cumsum(fs) / SR
+        call = (np.sin(ps) + 0.4 * np.sin(2 * ps) + 0.15 * np.sin(3 * ps)) * np.sin(np.pi * np.clip(tt / 3.8, 0, 1)) ** 1.5
+        song += gain * call * (tsg >= delay)
+    save("song", song, 0.5)
+
+    # Water drip in the caves: a bright plink with a short ring.
+    td = t_axis(0.8)
+    fd = 1400 + 900 * np.exp(-td / 0.03)
+    plink = np.sin(2 * np.pi * np.cumsum(fd) / SR) * env(td, 0.001, 0.12)
+    save("drip", plink, 0.4)
+
 
 if __name__ == "__main__":
     main()

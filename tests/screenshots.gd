@@ -27,6 +27,8 @@ func _ready() -> void:
 		_run_zone5()
 	elif args.size() > 1 and args[1] == "camps":
 		_run_camps()
+	elif args.size() > 1 and args[1] == "menu":
+		_run_menu()
 	elif args.size() > 1 and args[1] == "stroke":
 		_run_stroke()
 	elif args.size() > 1 and args[1] == "detail":
@@ -1112,4 +1114,26 @@ func _run_stroke() -> void:
 	for k in 3:
 		await hold(d, bp, fwd * 2.8, 14)
 		await shot("S%02d_third" % (13 + k), 1)
+	get_tree().quit()
+
+
+func _run_menu() -> void:
+	await frames(20)
+	await shot("M0_menu", 1)
+	main.menu._buttons.options.pressed.emit()
+	await frames(3)
+	await shot("M1_options", 1)
+	Loc.set_language("hu")
+	await frames(3)
+	await shot("M2_options_hu", 1)
+	Loc.set_language("en")
+	main._start_solo(false)
+	await frames(30)
+	var dv: Dive = main.dive
+	dv.hud._open_overlay("pause")
+	await frames(3)
+	await shot("M3_pause", 1)
+	dv.hud._open_overlay("options")
+	await frames(3)
+	await shot("M4_pause_options", 1)
 	get_tree().quit()

@@ -11,6 +11,7 @@ var period := 150.0
 var phase := 0.0
 var length := 40.0
 var _t := 0.0
+var _call := 12.0  # seconds to its next call
 var _body: MeshInstance3D
 
 
@@ -83,3 +84,8 @@ func _process(delta: float) -> void:
 	if p.distance_to(ahead) > 0.01:
 		look_at(ahead, Vector3.UP)  # the head is at -Z
 	_body.rotation.y = sin(_t * 0.6) * 0.06
+	# Its call carries a long way, louder as it sweeps closer.
+	_call -= delta
+	if _call <= 0.0:
+		_call = 18.0 + fmod(phase * 37.0 + _t, 14.0)
+		Sfx.play_at("growl", global_position, 4.0 + dip * 6.0, 0.8, 40.0, 500.0)

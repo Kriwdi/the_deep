@@ -228,7 +228,7 @@ func open(animate: bool) -> void:
 	if animate:
 		_open_t = 0.0
 		_phase = 0
-		Sfx.play("click", 0.5 if style == STRONG else 0.8)
+		Sfx.play_at("crate", global_position, 0.0, 0.7 if style == STRONG else 1.0, 5.0)
 	else:
 		_set_open_pose()
 

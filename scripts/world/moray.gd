@@ -292,5 +292,6 @@ func _process(delta: float) -> void:
 			continue
 		_lunge = 0.8
 		_cooldown = 3.5
+		Sfx.play_at("snap", global_position, 2.0, 1.0, 6.0)
 		d.take_damage(DAMAGE, fwd * 5.0, "msg_moray")
 		break

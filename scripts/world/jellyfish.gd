@@ -43,4 +43,5 @@ func _process(delta: float) -> void:
 	for d in BuildKit.divers_near(get_tree(), centre, STING_RADIUS):
 		var push: Vector3 = (d.global_position - centre).normalized() * 5.0
 		d.take_damage(STING_DAMAGE, push, "msg_sting")
+		Sfx.play_at("zap", centre, 0.0, 1.0, 4.0)
 		_cooldown = 1.2

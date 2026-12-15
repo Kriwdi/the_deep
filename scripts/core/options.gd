@@ -1,0 +1,85 @@
+class_name Options
+extends RefCounted
+## Player options shared by the main menu and the pause menu: each option
+## is a button that shows its value and steps to the next one when pressed.
+## Values live in GameState.settings and are saved at once.
+
+const IDS := ["volume", "sensitivity", "fov", "invert_y", "head_motion", "window", "vsync", "graphics"]
+const SENS := [0.0012, 0.0018, 0.0025, 0.0034, 0.0045]
+const FOVS := [65.0, 70.0, 75.0, 80.0, 90.0, 100.0]
+
+
+static func text(id: String) -> String:
+	var s := GameState.settings
+	match id:
+		"volume":
+			return Loc.t("btn_volume", [int(round(float(s.get("volume", 0.8)) * 100.0))])
+		"sensitivity":
+			return Loc.t("opt_sensitivity", [_nearest(SENS, float(s.get("mouse_sensitivity", 0.0025))) + 1, SENS.size()])
+		"fov":
+			return Loc.t("opt_fov", [int(s.get("fov", 75.0))])
+		"invert_y":
+			return Loc.t("opt_invert_y", [_on_off(bool(s.get("invert_y", false)))])
+		"head_motion":
+			return Loc.t("opt_head_motion", [_on_off(bool(s.get("head_motion", true)))])
+		"window":
+			return Loc.t("opt_window", [Loc.t("opt_fullscreen" if bool(s.get("fullscreen", false)) else "opt_windowed")])
+		"vsync":
+			return Loc.t("opt_vsync", [_on_off(bool(s.get("vsync", true)))])
+		"graphics":
+			return Loc.t("btn_graphics", [Loc.t("gfx_" + str(s.get("graphics", "high")))])
+	return id
+
+
+## Steps the option to its next value, saves and applies it.
+static func cycle(id: String) -> void:
+	var s := GameState.settings
+	match id:
+		"volume":
+			var v: float = s.get("volume", 0.8)
+			s["volume"] = 0.0 if v >= 0.99 else snappedf(v + 0.2, 0.2)
+		"sensitivity":
+			s["mouse_sensitivity"] = SENS[(_nearest(SENS, float(s.get("mouse_sensitivity", 0.0025))) + 1) % SENS.size()]
+		"fov":
+			s["fov"] = FOVS[(_nearest(FOVS, float(s.get("fov", 75.0))) + 1) % FOVS.size()]
+		"invert_y":
+			s["invert_y"] = not bool(s.get("invert_y", false))
+		"head_motion":
+			s["head_motion"] = not bool(s.get("head_motion", true))
+		"window":
+			s["fullscreen"] = not bool(s.get("fullscreen", false))
+		"vsync":
+			s["vsync"] = not bool(s.get("vsync", true))
+		"graphics":
+			s["graphics"] = "low" if s.get("graphics", "high") == "high" else "high"
+	GameState.save_settings()
+	apply()
+	if id == "volume":
+		Sfx.play("pickup")
+
+
+## Applies the window and audio options (the camera reads its own each frame).
+static func apply() -> void:
+	Sfx.apply_volume()
+	if DisplayServer.get_name() == "headless":
+		return
+	var s := GameState.settings
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if bool(s.get("vsync", true)) else DisplayServer.VSYNC_DISABLED)
+	var fs := bool(s.get("fullscreen", false))
+	var mode := DisplayServer.window_get_mode()
+	if fs and mode != DisplayServer.WINDOW_MODE_FULLSCREEN and mode != DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN:
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+	elif not fs and (mode == DisplayServer.WINDOW_MODE_FULLSCREEN or mode == DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN):
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
+
+
+static func _nearest(arr: Array, v: float) -> int:
+	var best := 0
+	for i in arr.size():
+		if absf(float(arr[i]) - v) < absf(float(arr[best]) - v):
+			best = i
+	return best
+
+
+static func _on_off(on: bool) -> String:
+	return Loc.t("opt_on" if on else "opt_off")

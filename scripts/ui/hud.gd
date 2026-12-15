@@ -28,6 +28,7 @@ var _feed: VBoxContainer
 var _help: PanelContainer
 var _help_label: Label
 var _overlay: PanelContainer
+var _dim: ColorRect
 var _overlay_box: VBoxContainer
 var _overlay_kind := ""
 var _death_cause := ""
@@ -128,7 +129,16 @@ func _ready() -> void:
 	_help_label = _label(_help, 16)
 	_help.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, 18)
 
+	# Menus sit above everything else on screen, over a dimmed view.
+	_dim = ColorRect.new()
+	_dim.color = Color(0.0, 0.02, 0.04, 0.5)
+	_dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_dim.z_index = 19
+	_dim.visible = false
+	root.add_child(_dim)
+	_dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_overlay = PanelContainer.new()
+	_overlay.z_index = 20
 	root.add_child(_overlay)
 	_overlay.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_overlay.grow_vertical = Control.GROW_DIRECTION_BOTH
@@ -399,6 +409,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("pause"):
 		if _overlay_kind == "pause":
 			_close_pause()
+		elif _overlay_kind == "options":
+			_open_overlay("pause")
 		elif _overlay_kind == "":
 			_open_overlay("pause")
 			if not Net.is_online():
@@ -438,12 +450,15 @@ func _close_pause() -> void:
 	get_tree().paused = false
 	_overlay_kind = ""
 	_overlay.visible = false
+	_dim.visible = false
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
 func _open_overlay(kind: String) -> void:
 	_overlay_kind = kind
 	_overlay.visible = true
+	_dim.visible = true
+	_help.visible = false
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_rebuild_overlay()
 
@@ -473,17 +488,23 @@ func _rebuild_overlay() -> void:
 					GameState.cycle_difficulty()
 					GameState.session_difficulty = GameState.settings.difficulty
 					_rebuild_overlay())
-			_button(Loc.t("btn_graphics", [Loc.t("gfx_" + str(GameState.settings.get("graphics", "high")))]), func() -> void:
-				GameState.settings["graphics"] = "low" if GameState.settings.get("graphics", "high") == "high" else "high"
-				GameState.save_settings()
-				atmosphere.apply_quality()
-				_rebuild_overlay())
+			_button(Loc.t("btn_options"), func() -> void: _open_overlay("options"))
 			if host and not dive.lobby:
 				_button(Loc.t("btn_retry"), func() -> void: _app().host_restart(false))
 				_button(Loc.t("btn_new_dive"), func() -> void: _app().host_restart(true))
 				_button(Loc.t("btn_to_lobby"), func() -> void: _app().host_to_lobby())
 			_button(Loc.t("btn_leave"), func() -> void: _app().leave_to_menu())
 			_button(Loc.t("btn_quit"), func() -> void: get_tree().quit())
+		"options":
+			_title(Loc.t("options_title"))
+			for id in Options.IDS:
+				var oid: String = id
+				_button(Options.text(oid), func() -> void:
+					Options.cycle(oid)
+					if oid == "graphics":
+						atmosphere.apply_quality()
+					_rebuild_overlay())
+			_button(Loc.t("btn_back"), func() -> void: _open_overlay("pause"))
 		"planner":
 			_title(Loc.t("planner_title"))
 			var names: Array[String] = []

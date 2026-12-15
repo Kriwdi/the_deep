@@ -268,7 +268,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		var sens: float = GameState.settings.get("mouse_sensitivity", 0.0025)
 		cam_yaw.rotation.y -= event.relative.x * sens
-		cam_pitch.rotation.x = clampf(cam_pitch.rotation.x - event.relative.y * sens, -1.45, 1.3)
+		var inv := -1.0 if GameState.settings.get("invert_y", false) else 1.0
+		cam_pitch.rotation.x = clampf(cam_pitch.rotation.x - event.relative.y * sens * inv, -1.45, 1.3)
 	if dead:
 		return
 	if event.is_action_pressed("flashlight"):
@@ -1112,8 +1113,9 @@ func _process(delta: float) -> void:
 		arms.oxygen = oxygen
 		# The head surges with the stroke: a slight widening of the view on
 		# the shoot forward, a dip of the head on the pull.
-		camera.fov = 75.0 + (arms.surge * 60.0 if fps_view else 0.0)
-		camera.rotation.x = (-arms.surge * 0.5 if fps_view else 0.0)
+		var motion := 1.0 if GameState.settings.get("head_motion", true) else 0.0
+		camera.fov = float(GameState.settings.get("fov", 75.0)) + (arms.surge * 60.0 * motion if fps_view else 0.0)
+		camera.rotation.x = (-arms.surge * 0.5 * motion if fps_view else 0.0)
 		if fps_view:
 			flashlight.global_position = arms.torch_tip.global_position
 		else:

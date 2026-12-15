@@ -260,5 +260,18 @@
 	"rec_zones": "Zones completed: %d",
 	"rec_lap": "Best lap: %s",
 	"rec_splash": "Highest jump: %s",
-	"rec_shells": "Shell hunts: %d"
+	"rec_shells": "Shell hunts: %d",
+	"btn_options": "Options",
+	"btn_back": "Back",
+	"options_title": "Options",
+	"opt_sensitivity": "Mouse sensitivity: %d / %d",
+	"opt_fov": "Field of view: %d°",
+	"opt_invert_y": "Invert mouse Y: %s",
+	"opt_head_motion": "Head motion: %s",
+	"opt_window": "Display: %s",
+	"opt_fullscreen": "Fullscreen",
+	"opt_windowed": "Window",
+	"opt_vsync": "V-Sync: %s",
+	"opt_on": "On",
+	"opt_off": "Off"
 }

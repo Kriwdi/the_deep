@@ -4,11 +4,15 @@ extends Node
 ## Under water the whole mix goes through a low-pass filter.
 
 const LOOPS := ["amb_under", "amb_surface", "drone", "breath", "heartbeat"]
-const ONESHOTS := ["pickup", "coin", "hurt", "splash", "gasp", "click", "hiss", "hatch", "sonar", "bell"]
+const ONESHOTS := ["pickup", "coin", "hurt", "splash", "gasp", "click", "hiss", "hatch", "sonar", "bell",
+		"stroke", "creak", "growl", "snap", "crate", "alarm", "rocks", "zap", "step", "song", "drip"]
 
 var _loops := {}
 var _streams := {}
 var _pool: Array[AudioStreamPlayer] = []
+var _pool3d: Array[AudioStreamPlayer3D] = []
+var _amb_t := 8.0     # seconds to the next ambient one-shot (creaks, drips, song)
+var _alarm_t := 0.0
 var _lowpass: AudioEffectLowPassFilter
 var active := false
 
@@ -38,6 +42,12 @@ func _ready() -> void:
 		var p := AudioStreamPlayer.new()
 		add_child(p)
 		_pool.append(p)
+	for i in 14:
+		var p3 := AudioStreamPlayer3D.new()
+		p3.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
+		p3.panning_strength = 0.8
+		add_child(p3)
+		_pool3d.append(p3)
 	apply_volume()
 
 
@@ -56,6 +66,28 @@ func play(n: String, pitch: float = 1.0, vol_db: float = 0.0) -> void:
 			p.volume_db = vol_db
 			p.play()
 			return
+
+
+## A one-shot at a place in the world: it fades with distance and pans.
+## unit_size is the distance at which it plays at full volume.
+func play_at(n: String, pos: Vector3, vol_db: float = 0.0, pitch: float = 1.0, unit_size: float = 4.0,
+		max_dist: float = 60.0) -> void:
+	if not _streams.has(n) or not active:
+		return
+	var best: AudioStreamPlayer3D = null
+	for p in _pool3d:
+		if not p.playing:
+			best = p
+			break
+	if best == null:
+		return
+	best.stream = _streams[n]
+	best.global_position = pos
+	best.unit_size = unit_size
+	best.max_distance = max_dist
+	best.volume_db = vol_db
+	best.pitch_scale = pitch * randf_range(0.93, 1.07)
+	best.play()
 
 
 ## Seconds into the 4.5 s regulator breathing loop, or -1 when it is silent.
@@ -100,3 +132,45 @@ func update(d: Diver, delta: float) -> void:
 	_loops["breath"].pitch_scale = 1.35 if d.sprinting else 1.0
 	_loops["heartbeat"].pitch_scale = 1.4 if d.oxygen < 10.0 else 1.0
 	_lowpass.cutoff_hz = lerpf(_lowpass.cutoff_hz, 900.0 if d.underwater else 20000.0, k)
+	# The dive computer beeps while the tank runs low.
+	_alarm_t -= delta
+	if under and d.oxygen < 20.0 and _alarm_t <= 0.0:
+		play("alarm", 1.0, -8.0 if d.oxygen > 10.0 else -3.0)
+		_alarm_t = 5.0 if d.oxygen > 10.0 else 2.5
+	_ambient(d, delta)
+
+
+## Now and then a sound of the place, somewhere around the listener: hulls
+## groaning in the wrecks, drips and settling rock in the caves, whale song
+## far off in the open water.
+func _ambient(d: Diver, delta: float) -> void:
+	_amb_t -= delta
+	if _amb_t > 0.0 or d.zone == null or d.dead:
+		return
+	_amb_t = randf_range(10.0, 26.0)
+	var zi := d.zone.zone_index
+	var a := randf() * TAU
+	var far := d.global_position + Vector3(cos(a), randf_range(-0.3, 0.2), sin(a)) * randf_range(25.0, 45.0)
+	var near := d.global_position + Vector3(cos(a), 0.4, sin(a)) * randf_range(6.0, 14.0)
+	if not d.underwater:
+		if d.current_pocket != null:
+			play_at("drip", near, -6.0, randf_range(0.85, 1.2), 3.0, 30.0)
+		return
+	match zi:
+		1:
+			if randf() < 0.35:
+				play_at("song", far, -4.0, randf_range(0.9, 1.15), 30.0, 400.0)
+		2:
+			play_at("creak", far * 0.5 + near * 0.5, -2.0, randf_range(0.7, 1.1), 12.0, 120.0)
+		3:
+			if randf() < 0.7:
+				play_at("drip", near, -10.0, randf_range(0.8, 1.25), 4.0, 40.0)
+			else:
+				play_at("rocks", far, -8.0, randf_range(0.7, 0.95), 14.0, 120.0)
+		4:
+			play_at("song", far, -6.0, randf_range(0.6, 0.8), 30.0, 400.0)
+		5:
+			if randf() < 0.5:
+				play_at("creak", far, -10.0, randf_range(0.45, 0.6), 12.0, 120.0)
+			else:
+				play_at("rocks", far, -12.0, randf_range(0.6, 0.8), 14.0, 120.0)

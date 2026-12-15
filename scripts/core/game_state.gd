@@ -22,6 +22,11 @@ var settings := {
 	"player_name": "",
 	"last_ip": "127.0.0.1",
 	"start_zone": 1,
+	"fov": 75.0,
+	"invert_y": false,
+	"head_motion": true,
+	"fullscreen": false,
+	"vsync": true,
 }
 var profile := {"coins": 0, "best_depth": 0.0, "dives": 0, "zones_completed": 0, "endings": ""}
 ## Difficulty of the running dive (set by the host for everyone).

@@ -13,6 +13,7 @@ func _ready() -> void:
 	Net.join_failed.connect(_on_session_lost)
 	Net.session_ended.connect(_on_session_lost)
 	Net.player_joined.connect(_on_player_joined)
+	Options.apply()
 	show_menu()
 
 

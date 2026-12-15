@@ -21,6 +21,8 @@ var _status: Label
 var _box: VBoxContainer
 var _profile_label: Label
 var _buttons := {}
+var _opt_buttons: Array = []
+var _opt_panel: PanelContainer
 
 
 func _ready() -> void:
@@ -134,20 +136,31 @@ func _build_ui() -> void:
 	_box.add_child(HSeparator.new())
 	_buttons.difficulty = _button("", func() -> void: GameState.cycle_difficulty(); refresh())
 	_buttons.start_zone = _button("", func() -> void: GameState.cycle_start_zone(); refresh())
-	_buttons.graphics = _button("", func() -> void:
-		GameState.settings["graphics"] = "low" if GameState.settings.get("graphics", "high") == "high" else "high"
-		GameState.save_settings()
-		if _atmo:
-			_atmo.apply_quality()
-		refresh())
-	_buttons.volume = _button("", func() -> void:
-		var v: float = GameState.settings.get("volume", 0.8)
-		v = 0.0 if v >= 0.99 else snappedf(v + 0.2, 0.2)
-		GameState.settings["volume"] = v
-		GameState.save_settings()
-		Sfx.apply_volume()
-		Sfx.play("pickup")
-		refresh())
+	_buttons.options = _button("btn_options", func() -> void:
+		_opt_panel.visible = not _opt_panel.visible)
+	# The options open in a second column beside the menu.
+	_opt_panel = PanelContainer.new()
+	_opt_panel.position = Vector2(560, 250)
+	_opt_panel.custom_minimum_size = Vector2(400, 0)
+	_opt_panel.visible = false
+	root.add_child(_opt_panel)
+	var obox := VBoxContainer.new()
+	obox.add_theme_constant_override("separation", 10)
+	_opt_panel.add_child(obox)
+	var ot := UiStyle.label(obox, "", 24, Color(0.6, 0.95, 1.0))
+	ot.set_meta("key", "options_title")
+	for id in Options.IDS:
+		var oid: String = id
+		var ob := _button("", func() -> void:
+			Options.cycle(oid)
+			if oid == "graphics" and _atmo:
+				_atmo.apply_quality()
+			refresh())
+		ob.set_meta("opt", oid)
+		ob.custom_minimum_size = Vector2(0, 40)
+		_box.remove_child(ob)
+		obox.add_child(ob)
+		_opt_buttons.append(ob)
 	_buttons.language = _button("", Loc.cycle_language)
 	_buttons.quit = _button("menu_quit", func() -> void: get_tree().quit())
 
@@ -209,8 +222,8 @@ func refresh() -> void:
 	_apply_keys(_layer)
 	_buttons.difficulty.text = Loc.t("btn_difficulty_menu", [Loc.t("diff_" + str(GameState.settings.get("difficulty", "normal")))])
 	_buttons.start_zone.text = Loc.t("btn_start_zone", [GameState.start_zone(), Loc.t("zone_short_%d" % GameState.start_zone())])
-	_buttons.graphics.text = Loc.t("btn_graphics", [Loc.t("gfx_" + str(GameState.settings.get("graphics", "high")))])
-	_buttons.volume.text = Loc.t("btn_volume", [int(round(float(GameState.settings.get("volume", 0.8)) * 100.0))])
+	for b in _opt_buttons:
+		(b as Button).text = Options.text(str(b.get_meta("opt")))
 	_buttons.language.text = Loc.t("btn_language", [Loc.t("lang_name")])
 	var p := GameState.profile
 	_profile_label.text = Loc.t("menu_profile_body", [int(p.coins), float(p.best_depth), int(p.dives), int(p.zones_completed)])
