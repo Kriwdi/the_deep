@@ -28,8 +28,26 @@ var profile := {"coins": 0, "best_depth": 0.0, "dives": 0, "zones_completed": 0,
 var session_difficulty := ""
 ## The local diver's bag and flashlight charge, taken down to the next zone.
 var carry := {}
+## Depth samples of every diver over the whole run (Dive.sample_log), for the
+## end-of-run graph: {t, zones: [[time, zone]], divers: {peer: track}}.
+var run_log := {"t": 0.0, "zones": [], "divers": {}}
 
 const PROFILE_PATH := "user://profile.cfg"
+## Scanned textures and models ship in a separate pack next to the game, so a
+## game update only has to replace the small main pack (see tools/build_installer.sh).
+const ASSET_PACK := "DEEP_assets.pck"
+
+
+func _init() -> void:
+	# GameState is the first autoload: mount the asset pack before anything
+	# loads a texture or model from assets/ph.
+	if FileAccess.file_exists("res://assets/ph/CREDITS.json"):
+		return  # running from the project folder, or the pack is already in
+	var p := OS.get_executable_path().get_base_dir().path_join(ASSET_PACK)
+	if not FileAccess.file_exists(p):
+		push_error("missing " + p)
+	elif not ProjectSettings.load_resource_pack(p, false):
+		push_error("could not load " + p)
 
 
 func _ready() -> void:

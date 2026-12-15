@@ -473,7 +473,7 @@ func _rebuild_overlay() -> void:
 		"lost":
 			_title(Loc.t("lost_title"))
 			_text(Loc.t(_death_cause) if _death_cause != "" else "")
-			_text(Loc.t("hud_max_depth", [diver.max_depth]))
+			_run_stats()
 			_host_or_wait(host, true)
 		"complete":
 			var zi: int = dive.zone.zone_index
@@ -485,6 +485,8 @@ func _rebuild_overlay() -> void:
 			var secs := int(dive.elapsed)
 			_text(Loc.t("complete_body", [diver.max_depth, "%d:%02d" % [secs / 60, secs % 60], diver.money]))
 			_text(Loc.t("complete_banked", [int(GameState.profile.coins)]))
+			if zi >= Zone.LAST_ZONE:
+				_run_stats()
 			if zi < Zone.LAST_ZONE:
 				_text(Loc.t("complete_next_%d" % zi))
 				if host:
@@ -497,6 +499,36 @@ func _rebuild_overlay() -> void:
 			else:
 				_text(Loc.t("ending_seen", [GameState.endings_seen(), 2]))
 				_host_or_wait(host, false)
+
+
+## The run in numbers: team line, the depth graph and one row per diver.
+func _run_stats() -> void:
+	var run: Dictionary = GameState.run_log
+	var secs := int(float(run.get("t", dive.elapsed)))
+	var deepest := 0.0
+	for tr in DepthGraph.tracks(run):
+		deepest = maxf(deepest, float(tr.max))
+	_text(Loc.t("stats_team", ["%d:%02d" % [secs / 60, secs % 60], deepest, dive.zone.zone_index]))
+	var g := DepthGraph.new(run)
+	_overlay_box.add_child(g)
+	for tr in DepthGraph.tracks(run):
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 10)
+		var sw := ColorRect.new()
+		sw.color = tr.color
+		sw.custom_minimum_size = Vector2(14, 14)
+		sw.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(sw)
+		var l := _label(row, 16)
+		var deaths: Array = tr.deaths
+		var fate := Loc.t("stats_made_it")
+		if tr.down and not deaths.is_empty():
+			var dv: Vector2 = deaths[-1]
+			fate = Loc.t("stats_lost_at", ["%d:%02d" % [int(dv.x) / 60, int(dv.x) % 60], dv.y])
+		elif not deaths.is_empty():
+			fate = Loc.t("stats_revived", [deaths.size()])
+		l.text = Loc.t("stats_row", [tr.name, float(tr.max), int(tr.swum), fate])
+		_overlay_box.add_child(row)
 
 
 func _host_or_wait(host: bool, allow_retry: bool) -> void:

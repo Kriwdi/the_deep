@@ -41,13 +41,19 @@ jobs:
           $GODOT --headless --path . res://tests/net_test.tscn -- client
           wait $host
 
-      - name: Export Windows build
+      - name: Export Windows build and installers
         run: |
-          mkdir -p build/windows
-          $GODOT --headless --path . --export-release "Windows Desktop" build/windows/DEEP.exe
-          test -f build/windows/DEEP.exe
+          sudo apt-get install -y nsis
+          tools/build_installer.sh "$GODOT"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: DEEP-windows
-          path: build/windows/
+          name: DEEP-setup
+          path: build/DEEP_Setup_*.exe
+          compression-level: 0
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DEEP-update
+          path: build/DEEP_Update_*.exe
+          compression-level: 0

@@ -20,7 +20,7 @@ var height := 4.6     # eye height above the plinth's foot
 var _t := 0.0
 var _head: Node3D
 var _beam: MeshInstance3D
-var _beam_mat: StandardMaterial3D
+var _beam_mat: ShaderMaterial
 var _eye_light: OmniLight3D
 var _lock := 0.0
 var _cool := 0.0
@@ -82,14 +82,9 @@ func _ready() -> void:
 	cone.radial_segments = 18
 	cone.cap_top = false
 	cone.cap_bottom = false
-	_beam_mat = StandardMaterial3D.new()
-	_beam_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_beam_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_beam_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	_beam_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	_beam_mat.no_depth_test = false
-	_beam_mat.albedo_color = Color(0.3, 0.8, 0.75, 0.06)
-	_beam = BuildKit.mesh(_head, cone, Vector3(0, 0.12, 0.35 + RANGE * 0.5), _beam_mat, Vector3(PI / 2, 0, 0))
+	_beam_mat = ShaderMaterial.new()
+	_beam_mat.shader = preload("res://shaders/beam.gdshader")
+	_beam = BuildKit.mesh(_head, cone, Vector3(0, 0.12, 0.35 + RANGE * 0.5), _beam_mat, Vector3(-PI / 2, 0, 0))
 	_beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# Solid: the plinth and the figure (round, so nobody snags).
 	var body := StaticBody3D.new()
@@ -115,9 +110,11 @@ func _process(delta: float) -> void:
 	_cool = maxf(0.0, _cool - delta)
 	_flash = maxf(0.0, _flash - delta * 2.0)
 	var k := clampf(_lock / LOCK_TIME, 0.0, 1.0)
-	var calm := Color(0.3, 0.8, 0.75, 0.06)
-	var angry := Color(1.0, 0.25, 0.15, 0.16)
-	_beam_mat.albedo_color = calm.lerp(angry, k).lerp(Color(1, 0.9, 0.8, 0.4), _flash)
+	var calm := Color(0.3, 0.8, 0.75, 0.07)
+	var angry := Color(1.0, 0.25, 0.15, 0.2)
+	var c := calm.lerp(angry, k).lerp(Color(1, 0.9, 0.8, 0.5), _flash)
+	_beam_mat.set_shader_parameter("tint", Color(c.r, c.g, c.b))
+	_beam_mat.set_shader_parameter("strength", c.a)
 	_eye_light.light_color = Color(0.5, 1.0, 0.95).lerp(Color(1.0, 0.3, 0.2), maxf(k, _flash))
 	_eye_light.light_energy = 0.8 + k * 1.5 + _flash * 6.0
 

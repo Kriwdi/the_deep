@@ -2,6 +2,12 @@
 
 What exists in the game today, mapped to the GDD. Update this file with every feature.
 
+## v0.11.1 – Windows installer, run statistics, Zone 5 polish
+
+- **Installer**: `tools/build_installer.sh` builds `DEEP_Setup_<ver>.exe` (NSIS, per-user install, Start menu/desktop shortcuts, uninstaller, English/Hungarian) and the small `DEEP_Update_<ver>.exe` that only replaces the game pack. The game is split into `DEEP.exe`, `DEEP.pck` (code, scenes, locale, audio, ~2 MB) and `DEEP_assets.pck` (scanned textures and models), which `GameState._init` mounts before anything loads. ARM textures import at 512 px. Setup ~163 MB (the old zip was 205 MB), update ~2 MB.
+- **Run statistics**: every peer samples each diver's depth every 2 s over the whole run (`Dive.sample_log` into `GameState.run_log`; the log carries over zone changes and resets on a new run). The team-lost screen and the ending screen show the run time, the team's deepest point and zone, a depth-over-time graph per diver (`DepthGraph`: zone changes, deaths as red crosses, the deepest point) and a row per diver (deepest, distance swum, lost where and when / came back).
+- **Zone 5 polish**: sentinel gaze is a soft additive cone (`shaders/beam.gdshader`) starting at the eye; the Core's light column uses it too; the city is brighter, lamps reach further, paving sits on the ground without boulders on it, and facades only stand against real walls.
+
 ## v0.11 – Zone 5 "The Lost City" and the ending
 
 - **Zone 5 – The Lost City**, map "Drowned Plaza" (270–330 m, `ZoneLayout._define_z5`, `LostCity`): a drowned city of pale stone (CC0 sandstone textures) under a dome of rock. Its streets are still lit by glyph lamps, and house fronts are carved into the canyon walls.

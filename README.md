@@ -8,12 +8,12 @@ The full concept is in [docs/GDD.md](docs/GDD.md); what is already built is in [
 Every push to `main` is tested and built by GitHub Actions:
 
 1. Open the **Actions** tab of this repository and click the latest green **Test and build Windows** run.
-2. Download the **DEEP-windows** artifact (a zip) at the bottom of the page.
-3. Unzip it and run `DEEP.exe`. Windows SmartScreen may warn because the file is not signed: choose *More info → Run anyway*.
+2. Download the **DEEP-setup** artifact at the bottom of the page and run `DEEP_Setup_<version>.exe` (installs per user into `%LOCALAPPDATA%\Programs\DEEP`, no admin rights, Start menu and desktop shortcuts, uninstaller). Windows SmartScreen may warn because the file is not signed: choose *More info → Run anyway*.
+3. Later versions: if you already have DEEP installed, the small **DEEP-update** artifact (`DEEP_Update_<version>.exe`, about 2 MB) is enough. It only replaces the game pack; the textures and models (`DEEP_assets.pck`) stay. When the update notes say "new assets", run the full setup again.
 
 ## Gyors útmutató (magyar)
 
-- **Játék kipróbálása:** a GitHubon az *Actions* fülön nyisd meg a legutóbbi zöld „Test and build Windows” futást, töltsd le alul a **DEEP-windows** csomagot, csomagold ki, és indítsd el a `DEEP.exe`-t. Ha a Windows figyelmeztet („ismeretlen kiadó”), válaszd: *További információ → Futtatás mindenképp*.
+- **Játék kipróbálása:** a GitHubon az *Actions* fülön nyisd meg a legutóbbi zöld „Test and build Windows” futást, töltsd le alul a **DEEP-setup** csomagot, és futtasd a `DEEP_Setup_<verzió>.exe` telepítőt (nem kell rendszergazda, Start menü és asztali ikon is lesz). Ha már telepítve van, elég a kicsi **DEEP-update** (kb. 2 MB): ez csak a játékfájlt cseréli, a textúrák maradnak. Ha a Windows figyelmeztet („ismeretlen kiadó”), válaszd: *További információ → Futtatás mindenképp*.
 - **Irányítás:** a játékban a **H** gomb mutatja; **F1** váltja a nyelvet (magyar/angol); **Esc** a menü. A táska 5 helyes: **1–5** előveszi (kézbe) az adott helyen lévő tárgyat, **E** használja, görgővel választasz, **G**-vel eldobod. Ha valamire nézel, csak a neve jelenik meg, közelről pedig körvonalat kap.
 - **Cél:** a mély cenote biztonsági kamrájában lévő zsiliphez 3 energiacella kell. Ezeket minden merülésnél máshol rejti el a pálya (mellékbarlangok, roncs, romok, légbuborék…). A kincs csak akkor számít, ha beviszed egy biztonsági kamrába.
 - **Zónák:** ha a csapat bekapcsolta a zsilipet, a host a *Lemerülés* gombbal továbbviszi mindenkit a következő zónába (a táska tartalma megmarad). A főmenüben a kezdő zóna is választható.
@@ -51,7 +51,7 @@ Every push to `main` is tested and built by GitHub Actions:
 - Network test: start `godot --headless --path . res://tests/net_test.tscn -- host` and then `... -- client` in a second terminal.
 - Regenerate sounds: `python3 tools/gen_audio.py` (needs numpy).
 - Render review screenshots (needs a display): `godot --path . res://tests/screenshots.tscn -- /some/output/dir`.
-- Export: preset "Windows Desktop" in `export_presets.cfg`; CI does this in `.github/workflows/build.yml`.
+- Export: `tools/build_installer.sh <godot>` exports preset "Windows Desktop" (`DEEP.exe` + the small game pack `DEEP.pck`) and preset "Windows Assets" (`DEEP_assets.pck`: everything under `assets/ph`, mounted at start-up by `GameState._init`), then builds `build/DEEP_Setup_<ver>.exe` and `build/DEEP_Update_<ver>.exe` with NSIS (`installer/deep.nsi`). CI does the same in `.github/workflows/build.yml`. Roughness/AO (ARM) textures are imported at 512 px to keep the download small.
 
 ### Layout
 

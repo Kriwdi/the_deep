@@ -162,12 +162,11 @@ func _wake_core(animate: bool) -> void:
 	cyl.cap_top = false
 	cyl.cap_bottom = false
 	beam.mesh = cyl
-	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	m.albedo_color = Color(0.4, 1.0, 0.9, 0.12)
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://shaders/beam.gdshader")
+	m.set_shader_parameter("tint", Color(0.4, 1.0, 0.9))
+	m.set_shader_parameter("strength", 0.35)
+	m.set_shader_parameter("flip", true)
 	beam.material_override = m
 	beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	beam.position = Vector3(0, 31.0, 0)

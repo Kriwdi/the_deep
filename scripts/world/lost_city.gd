@@ -142,8 +142,8 @@ func _lamp_post(p: Vector3) -> void:
 	MeshLib.sphere_into(_glyphs, p + Vector3(0, 2.45, 0), Vector3(0.22, 0.36, 0.22), GLYPH, 6, 4)
 	var l := OmniLight3D.new()
 	l.light_color = Color(0.5, 1.0, 0.9)
-	l.light_energy = 1.1
-	l.omni_range = 11.0
+	l.light_energy = 1.6
+	l.omni_range = 15.0
 	l.position = p + Vector3(0, 2.8, 0)
 	z._decor.add_child(l)
 
@@ -189,7 +189,7 @@ func _pave_path(id: String, share: float) -> void:
 			var q := [a + perp * wa * u0, a + perp * wa * u1, b + perp * wb * u1, b + perp * wb * u0]
 			var v: Array[Vector3] = []
 			for p2: Vector2 in q:
-				v.append(Vector3(p2.x, z.floor_height(p2.x, p2.y) + 0.12, p2.y))
+				v.append(Vector3(p2.x, z.floor_height(p2.x, p2.y) + 0.35, p2.y))
 			var c := Color(0.82, 0.82, 0.78) * rng.randf_range(0.9, 1.05)
 			MeshLib._tri(st, v[0], v[2], v[1], c, c, c)
 			MeshLib._tri(st, v[0], v[3], v[2], c, c, c)
@@ -216,7 +216,7 @@ func _pave_disc(c: Vector2, r: float) -> void:
 					c + Vector2(cos(a1), sin(a1)) * r1, c + Vector2(cos(a1), sin(a1)) * r0]
 			var v: Array[Vector3] = []
 			for p2: Vector2 in q:
-				v.append(Vector3(p2.x, z.floor_height(p2.x, p2.y) + 0.12, p2.y))
+				v.append(Vector3(p2.x, z.floor_height(p2.x, p2.y) + 0.35, p2.y))
 			var col := Color(0.84, 0.83, 0.78) if (i + k) % 7 != 0 else Color(0.7, 0.72, 0.68)
 			MeshLib._tri(st, v[0], v[1], v[2], col, col, col)
 			MeshLib._tri(st, v[0], v[2], v[3], col, col, col)
@@ -646,8 +646,7 @@ func _core() -> void:
 
 func scatter_decor() -> void:
 	var d := z._decor
-	z.scatter_rocks(false)
-	_facades()
+	_facades()  # (no boulders: they would sit on the paving)
 	var st := MeshLib.begin()
 	var gl := MeshLib.begin()
 	# Rubble, urns and fallen statues' pieces.
@@ -717,6 +716,10 @@ func _facades() -> void:
 		var out: Vector3 = spot.out
 		var base: Vector3 = spot.pos
 		if z.is_blocked(base.x, base.z):
+			continue
+		# Only on a real wall, not on the gentle rim of a basin.
+		var behind := base - out * 3.0
+		if z.floor_height(behind.x, behind.z) < base.y + 4.0:
 			continue
 		var w := rng.randf_range(3.0, 5.0)
 		var h := rng.randf_range(3.5, 7.0)

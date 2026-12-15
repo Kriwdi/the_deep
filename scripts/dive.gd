@@ -17,6 +17,8 @@ var wiped := false
 var taken: Array = []
 var cells_in := 0  # power cells installed in the safe-room hatch (team-wide)
 var _spectate: Diver = null  # the teammate a fallen local diver's spirit follows
+const LOG_EVERY := 2.0
+var _log_next := 0.0
 var _banked := false
 var _reviving := false
 var _remains_count := 0
@@ -35,6 +37,12 @@ func _ready() -> void:
 	zone.seed_value = GameState.dive_seed
 	zone.zone_index = clampi(int(data.get("zone", 1)), 1, Zone.LAST_ZONE)
 	add_child(zone)
+	if elapsed <= 0.0:
+		GameState.run_log = {"t": 0.0, "zones": [], "divers": {}}
+	GameState.run_log.zones.append([elapsed, zone.zone_index])
+	for k in GameState.run_log.divers:
+		GameState.run_log.divers[k].last = null  # new zone, new coordinates
+	_log_next = elapsed + 0.5
 	for pname in taken:
 		var p := zone.get_node_or_null(NodePath(pname))
 		if p is LootCrate:
@@ -125,6 +133,9 @@ func view_diver() -> Diver:
 func _process(delta: float) -> void:
 	if not finished:
 		elapsed += delta
+		if elapsed >= _log_next and not wiped:
+			_log_next = elapsed + LOG_EVERY
+			sample_log()
 	var cam := get_viewport().get_camera_3d()
 	if cam:
 		atmosphere.update_for(cam.global_position, zone, delta)
@@ -145,6 +156,7 @@ func _check_wipe() -> void:
 	for d in all:
 		if not d.dead:
 			return
+	sample_log()
 	wiped = true
 	_bank(false)
 	hud.show_team_lost()
@@ -459,12 +471,42 @@ func _rpc_exit_denied(inside: int, alive: int) -> void:
 func _rpc_zone_complete() -> void:
 	if finished:
 		return
+	sample_log()
 	finished = true
 	Sfx.play("hatch")
 	_bank(true)
 	if zone.zone_index >= Zone.LAST_ZONE:
 		GameState.record_ending(ending_id())
 	hud.show_zone_complete()
+
+
+## Records every diver's depth now (each peer keeps its own log from the
+## replicated positions, so nothing extra goes over the network).
+func sample_log() -> void:
+	var run: Dictionary = GameState.run_log
+	run.t = elapsed
+	for d in divers():
+		var key := str(d.peer_id)
+		if not run.divers.has(key):
+			run.divers[key] = {"name": d.display_name, "color": d.suit_color, "pts": [], "max": 0.0,
+					"deaths": [], "swum": 0.0, "last": null, "down": false}
+		var tr: Dictionary = run.divers[key]
+		tr.name = d.display_name
+		tr.color = d.suit_color
+		if d.dead:
+			if not tr.down:
+				tr.down = true
+				var at: float = tr.pts[-1].y if not tr.pts.is_empty() else d.depth()
+				tr.deaths.append(Vector2(elapsed, at))
+			continue
+		tr.down = false
+		var dep: float = d.depth()
+		tr.pts.append(Vector2(elapsed, dep))
+		tr.max = maxf(float(tr.max), dep)
+		var p: Vector3 = d.global_position
+		if tr.last != null:
+			tr.swum += minf(p.distance_to(tr.last), 40.0)
+		tr.last = p
 
 
 ## Which ending the team reached: "a" if every diver made it to the Core,

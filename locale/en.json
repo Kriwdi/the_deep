@@ -208,5 +208,11 @@
 	"sign5_ruins": "Sunken Temple",
 	"sign5_sinkhole": "The Well ↓\nto the Core Vault",
 	"sign5_tunnel_long": "Long tunnel\nair bell halfway",
-	"sign5_tunnel_short": "Short tunnel\nSTRONG CURRENT"
+	"sign5_tunnel_short": "Short tunnel\nSTRONG CURRENT",
+	"graph_zone": "Z%d",
+	"stats_team": "Run time %s · team's deepest %.1f m · reached Zone %d",
+	"stats_made_it": "made it",
+	"stats_lost_at": "lost at %s, %.1f m",
+	"stats_revived": "fell %d× but came back",
+	"stats_row": "%s — deepest %.1f m · swam %d m · %s"
 }

@@ -655,7 +655,7 @@ func _run_zone5() -> void:
 	cl.light_energy = 1.2
 	cl.omni_attenuation = 0.6
 	cam.add_child(cl)
-	var views := [["wreck_basin", "B3_z5_plaza", 16.0, 34.0], ["ruins", "B4_z5_temple", 12.0, 26.0],
+	var views := [["wreck_basin", "B3_z5_plaza", 16.0, 34.0], ["ruins", "B4_z5_temple", 13.0, 15.0],
 			["kelp_hollow", "B5_z5_hall_of_pillars", 10.0, 16.0], ["coral_garden", "B6_z5_glyph_garden", 11.0, 15.0]]
 	for vw in views:
 		var c: Vector2 = lay.basin(vw[0]).c

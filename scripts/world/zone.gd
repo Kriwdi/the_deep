@@ -96,8 +96,8 @@ func _ready() -> void:
 		use_day_cycle = false
 		tint_depth = 330.0
 		strain_free_depth = 160.0
-		light_offset = 230.0
-		ambient_light = 0.55
+		light_offset = 250.0
+		ambient_light = 0.75
 		water_shallow = Color(0.08, 0.3, 0.34)
 		water_deep = Color(0.015, 0.05, 0.07)
 		fog_scale = 0.5

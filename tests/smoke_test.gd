@@ -246,6 +246,11 @@ func _run() -> void:
 	check(not d.dead and d.fps_view and d.oxygen >= 99.0, "the recall pod brings a diver back in first person")
 	await wait(0.3)
 	check(dv.wiped, "solo death counts as a team wipe")
+	var tr: Dictionary = DepthGraph.tracks(GameState.run_log)[0] if not GameState.run_log.divers.is_empty() else {}
+	check(not tr.is_empty() and tr.pts.size() >= 2 and tr.deaths.size() >= 1,
+			"the run log has the diver's depth track and death (%d pts)" % (tr.pts.size() if tr else 0))
+	var graphs := dv.hud._overlay_box.get_children().filter(func(c) -> bool: return c is DepthGraph)
+	check(graphs.size() == 1, "the team-lost screen shows the depth graph")
 	main.leave_to_menu()
 	await wait(0.5)
 	check(main.dive == null and main.menu.visible, "leaving returns to the main menu")

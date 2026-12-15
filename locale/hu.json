@@ -208,5 +208,11 @@
 	"sign5_ruins": "Elsüllyedt templom",
 	"sign5_sinkhole": "A Kút ↓\na Mag-kamrához",
 	"sign5_tunnel_long": "Hosszú alagút\nfélúton légbuborék",
-	"sign5_tunnel_short": "Rövid alagút\nERŐS ÁRAMLAT"
+	"sign5_tunnel_short": "Rövid alagút\nERŐS ÁRAMLAT",
+	"graph_zone": "Z%d",
+	"stats_team": "Merülési idő %s · a csapat legmélyebb pontja %.1f m · elért zóna: %d",
+	"stats_made_it": "kijutott",
+	"stats_lost_at": "elveszett %s-kor, %.1f m-en",
+	"stats_revived": "%d× elesett, de visszatért",
+	"stats_row": "%s — legmélyebb %.1f m · úszott %d m · %s"
 }
