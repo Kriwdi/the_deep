@@ -477,7 +477,11 @@ func _rebuild_overlay() -> void:
 			_host_or_wait(host, true)
 		"complete":
 			var zi: int = dive.zone.zone_index
-			_title(Loc.t("complete_title_n", [zi]))
+			if zi >= Zone.LAST_ZONE:
+				_title(Loc.t("ending_title"))
+				_text(Loc.t("ending_" + dive.ending_id()))
+			else:
+				_title(Loc.t("complete_title_n", [zi]))
 			var secs := int(dive.elapsed)
 			_text(Loc.t("complete_body", [diver.max_depth, "%d:%02d" % [secs / 60, secs % 60], diver.money]))
 			_text(Loc.t("complete_banked", [int(GameState.profile.coins)]))
@@ -491,7 +495,7 @@ func _rebuild_overlay() -> void:
 					_button(Loc.t("btn_new_dive"), func() -> void: _app().host_restart(true))
 				_button(Loc.t("btn_leave"), func() -> void: _app().leave_to_menu())
 			else:
-				_text(Loc.t("complete_next_last"))
+				_text(Loc.t("ending_seen", [GameState.endings_seen(), 2]))
 				_host_or_wait(host, false)
 
 

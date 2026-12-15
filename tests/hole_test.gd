@@ -18,8 +18,8 @@ func _ready() -> void:
 func _run() -> void:
 	var args := Array(OS.get_cmdline_user_args())
 	# "z2" / "z3" anywhere in the arguments tests that zone instead of zone 1.
-	var zone_i := 2 if args.has("z2") else 3 if args.has("z3") else 4 if args.has("z4") else 1
-	for zf in ["z2", "z3", "z4"]:
+	var zone_i := 2 if args.has("z2") else 3 if args.has("z3") else 4 if args.has("z4") else 5 if args.has("z5") else 1
+	for zf in ["z2", "z3", "z4", "z5"]:
 		args.erase(zf)
 	await get_tree().process_frame
 	Net.start_solo()
@@ -50,13 +50,13 @@ func _run() -> void:
 			# The real collision surface (the mesh can differ from
 			# floor_height on steep crags).
 			var top := minf(80.0, z.roof_height(x, zz) - 0.5)
-			if z.zone_index == 4 and (top > 0.0 or z.ground_height(x, zz) > top - 1.0):
+			if z.zone_index >= 4 and (top > 0.0 or z.ground_height(x, zz) > top - 1.0):
 				# Zone 4's rock under the overhang lies under the sea: the
 				# water above it is outside the sealed abyss. Where the land
 				# reaches the roof there is no water column at all.
 				zz += 5.0
 				continue
-			var qv := PhysicsRayQueryParameters3D.create(Vector3(x, top, zz), Vector3(x, -400.0 if z.zone_index == 4 else -160.0, zz))
+			var qv := PhysicsRayQueryParameters3D.create(Vector3(x, top, zz), Vector3(x, -400.0 if z.zone_index >= 4 else -160.0, zz))
 			qv.exclude = skip
 			var hv := space.intersect_ray(qv)
 			var fl: float = hv.position.y if not hv.is_empty() else z.floor_height(x, zz)

@@ -12,7 +12,12 @@ signal lifted
 
 const R := 4.6  # shaft radius
 
+## The last zone has no way down: the Core of the lost city sleeps under
+## the silt instead, a stone orb in a ring of lamps. Lifting the veil wakes
+## it: it rises, glows and throws a column of light up into the dome.
+var final := false
 var is_lifted := false
+var _core: Node3D
 var _murk: GPUParticles3D
 var _murk_mat: ShaderMaterial
 var _lamps: Array[MeshInstance3D] = []
@@ -22,6 +27,10 @@ var _beacon: MeshInstance3D
 
 
 func _ready() -> void:
+	if final:
+		_build_core()
+		_build_murk()
+		return
 	var steel := Wrecks.material()
 	# The void below the grate.
 	var void_mat := StandardMaterial3D.new()
@@ -76,6 +85,105 @@ func _ready() -> void:
 	_build_murk()
 
 
+func _build_core() -> void:
+	_lamp_off = BuildKit.mat(Color(0.25, 0.5, 0.48), 0.6)
+	_lamp_on = BuildKit.mat(Color(0.5, 1.0, 0.9), 6.0)
+	# A low stone ring with lamps, and the cradle the orb sleeps in.
+	var st := MeshLib.begin()
+	var stone := Color(0.8, 0.8, 0.76)
+	for k in 24:
+		var a0 := TAU * k / 24.0
+		var a1 := TAU * (k + 1) / 24.0
+		MeshLib.tube_into(st, [Vector3(cos(a0) * R, 0.3, sin(a0) * R), Vector3(cos(a1) * R, 0.3, sin(a1) * R)],
+				[0.45, 0.45], 8, stone, Color(-1, 0, 0), false)
+	MeshLib.tube_into(st, [Vector3(0, -0.4, 0), Vector3(0, 0.9, 0)], [2.0, 1.6], 18, Color(0.7, 0.72, 0.68))
+	var mi := MeshInstance3D.new()
+	mi.mesh = MeshLib.finish(st, true)
+	mi.material_override = LostCity.stone_mat()
+	add_child(mi)
+	for k in 12:
+		var a := TAU * k / 12.0
+		var lamp := BuildKit.mesh(self, BuildKit.low_poly_sphere(0.16, 6, 3), Vector3(cos(a) * R, 0.8, sin(a) * R), _lamp_off)
+		_lamps.append(lamp)
+	_core = Node3D.new()
+	_core.position = Vector3(0, 2.2, 0)
+	add_child(_core)
+	var cs := MeshLib.begin()
+	MeshLib.sphere_into(cs, Vector3.ZERO, Vector3.ONE * 1.25, Color(0.75, 0.78, 0.74), 18, 12)
+	var cm := MeshInstance3D.new()
+	cm.mesh = MeshLib.finish(cs, true)
+	cm.material_override = LostCity.stone_mat()
+	_core.add_child(cm)
+	# Glyph seams round the orb; dull until it wakes.
+	_beacon = MeshInstance3D.new()
+	var tor := TorusMesh.new()
+	tor.inner_radius = 1.22
+	tor.outer_radius = 1.32
+	tor.rings = 40
+	_beacon.mesh = tor
+	_beacon.material_override = _lamp_off
+	_core.add_child(_beacon)
+	var tor2 := MeshInstance3D.new()
+	tor2.mesh = tor
+	tor2.material_override = _lamp_off
+	tor2.rotation = Vector3(PI / 2, 0, 0)
+	_core.add_child(tor2)
+	_lamps.append(tor2)
+	var body := StaticBody3D.new()
+	var col := CollisionShape3D.new()
+	var cyl := CylinderShape3D.new()
+	cyl.radius = 2.1
+	cyl.height = 1.6
+	col.shape = cyl
+	col.position = Vector3(0, 0.2, 0)
+	body.add_child(col)
+	var col2 := CollisionShape3D.new()
+	var sph := SphereShape3D.new()
+	sph.radius = 1.3
+	col2.shape = sph
+	col2.position = _core.position
+	body.add_child(col2)
+	add_child(body)
+
+
+## The Core wakes: it lifts out of its cradle, spins slowly and lights a
+## column of water up to the dome.
+func _wake_core(animate: bool) -> void:
+	var l := OmniLight3D.new()
+	l.light_color = Color(0.5, 1.0, 0.9)
+	l.light_energy = 4.0
+	l.omni_range = 40.0
+	_core.add_child(l)
+	var beam := MeshInstance3D.new()
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = 2.5
+	cyl.bottom_radius = 1.0
+	cyl.height = 60.0
+	cyl.cap_top = false
+	cyl.cap_bottom = false
+	beam.mesh = cyl
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.albedo_color = Color(0.4, 1.0, 0.9, 0.12)
+	beam.material_override = m
+	beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	beam.position = Vector3(0, 31.0, 0)
+	_core.add_child(beam)
+	if animate:
+		var tw := create_tween()
+		tw.tween_property(_core, "position:y", 4.5, 6.0).set_ease(Tween.EASE_IN_OUT).set_trans(Tween.TRANS_SINE)
+	else:
+		_core.position.y = 4.5
+
+
+func _process(delta: float) -> void:
+	if final and is_lifted and _core:
+		_core.rotation.y += delta * 0.4
+
+
 func _build_murk() -> void:
 	_murk = GPUParticles3D.new()
 	_murk.amount = 90
@@ -126,6 +234,8 @@ func lift(animate: bool) -> void:
 	for l in _lamps:
 		l.material_override = _lamp_on
 	_beacon.material_override = _lamp_on
+	if final:
+		_wake_core(animate)
 	var glow := OmniLight3D.new()
 	glow.light_color = Color(0.4, 0.95, 1.0)
 	glow.light_energy = 1.2

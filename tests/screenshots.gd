@@ -23,6 +23,8 @@ func _ready() -> void:
 		_run_zone3()
 	elif args.size() > 1 and args[1] == "zone4":
 		_run_zone4()
+	elif args.size() > 1 and args[1] == "zone5":
+		_run_zone5()
 	elif args.size() > 1 and args[1] == "creatures":
 		_run_creatures()
 	elif args.size() > 1 and args[1] == "fp":
@@ -616,6 +618,79 @@ func _run_zone4() -> void:
 	cam.look_at(head)
 	await shot("A9_z4_leviathan_close", 4)
 	cam.current = false
+	get_tree().quit()
+
+
+func _run_zone5() -> void:
+	await frames(10)
+	GameState.settings["start_zone"] = 5
+	main._start_solo()
+	GameState.settings["start_zone"] = 1
+	await frames(5)
+	var dv: Dive = main.dive
+	var d: Diver = dv.local_diver
+	var z: Zone = dv.zone
+	dv.hud._help.visible = false
+	var lay: ZoneLayout = z.layout
+	var sp := d.global_position
+	place(d, sp, z.spawn_yaw, -0.1)
+	d.mode = Diver.Mode.SWIM
+	d.set_flashlight(true)
+	await hold(d, sp, Vector3.ZERO, 120)
+	await shot("B0_z5_arrival", 1)
+	await hold(d, sp, Vector3.ZERO, 240)
+	await shot("B1_z5_gate_view", 1)
+	# On the Grand Avenue, facing a sentinel.
+	var sen: Sentinel = z.find_children("*", "Sentinel", true, false)[0]
+	var ep := sen.global_transform * Vector3(-5.0, 3.0, 9.0)
+	place(d, ep, atan2(-(sen.global_position.x - ep.x), -(sen.global_position.z - ep.z)), -0.05)
+	await hold(d, ep, Vector3.ZERO, 50)
+	await shot("B2_z5_sentinel_fp", 1)
+	var cam := Camera3D.new()
+	cam.far = 500.0
+	z.add_child(cam)
+	cam.current = true
+	var cl := OmniLight3D.new()
+	cl.omni_range = 45.0
+	cl.light_energy = 1.2
+	cl.omni_attenuation = 0.6
+	cam.add_child(cl)
+	var views := [["wreck_basin", "B3_z5_plaza", 16.0, 34.0], ["ruins", "B4_z5_temple", 12.0, 26.0],
+			["kelp_hollow", "B5_z5_hall_of_pillars", 10.0, 16.0], ["coral_garden", "B6_z5_glyph_garden", 11.0, 15.0]]
+	for vw in views:
+		var c: Vector2 = lay.basin(vw[0]).c
+		var fy := z.floor_height(c.x, c.y)
+		cam.global_position = Vector3(c.x + vw[3] * 0.6, fy + vw[2], c.y + vw[3])
+		cam.look_at(Vector3(c.x, fy + 2.0, c.y))
+		await shot(vw[1], 8)
+	# Along the avenue.
+	var tp: Array = lay.path("terraces").pts
+	var a0: Vector4 = tp[1]
+	var a1: Vector4 = tp[3]
+	cam.global_position = Vector3(a0.x, z.floor_height(a0.x, a0.y) + 6.0, a0.y)
+	cam.look_at(Vector3(a1.x, z.floor_height(a1.x, a1.y) + 3.0, a1.y))
+	await shot("B7_z5_avenue", 8)
+	# The aqueduct.
+	var kp: Array = lay.path("kelp").pts
+	var k0: Vector4 = kp[3]
+	var k1: Vector4 = kp[4]
+	cam.global_position = Vector3(k0.x, z.floor_height(k0.x, k0.y) + 4.0, k0.y)
+	cam.look_at(Vector3(k1.x, z.floor_height(k1.x, k1.y) + 6.0, k1.y))
+	await shot("B8_z5_aqueduct", 8)
+	# The Core asleep, then awake.
+	var vc := z.veil.global_position
+	cam.global_position = vc + Vector3(10.0, 7.0, 12.0)
+	cam.look_at(vc + Vector3(0, 2.0, 0))
+	await shot("B9_z5_core_asleep", 8)
+	z.veil.lift(false)
+	await frames(4)
+	cam.global_position = vc + Vector3(14.0, 9.0, 16.0)
+	cam.look_at(vc + Vector3(0, 5.0, 0))
+	await shot("BA_z5_core_awake", 8)
+	cam.current = false
+	dv._rpc_zone_complete()
+	await shot("BB_z5_ending", 10)
+	get_tree().paused = false
 	get_tree().quit()
 
 

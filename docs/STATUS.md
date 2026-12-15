@@ -2,6 +2,21 @@
 
 What exists in the game today, mapped to the GDD. Update this file with every feature.
 
+## v0.11 – Zone 5 "The Lost City" and the ending
+
+- **Zone 5 – The Lost City**, map "Drowned Plaza" (270–330 m, `ZoneLayout._define_z5`, `LostCity`): a drowned city of pale stone (CC0 sandstone textures) under a dome of rock. Its streets are still lit by glyph lamps, and house fronts are carved into the canyon walls.
+  - Arrival below the old **city gate**: two pylons and a lintel carved with glowing glyphs; the start pack is beside the landing spot.
+  - **Aqueduct** (narrow route): piers and arches along the passage, some spans fallen.
+  - **Grand Avenue** (wide route, air pocket): paving, colonnades, glyph lamps and three **sentinels** (`Sentinel`). Each statue's head sweeps a pale beam along the street; a diver who stays in it for about a second is marked (the beam turns red) and struck: 22 damage and a hard push. Columns and statues block its line of sight.
+  - **Drowned Plaza** (centre): paving, a ring of columns, a stepped obelisk with glyphs, the head of a fallen colossus with faintly glowing eyes, and the old diving bell.
+  - **Sunken Temple** (side): a stepped pyramid with a dark doorway and a shrine on top that holds its treasure; burst plates on the way to the door.
+  - **Hall of Pillars** (dead end): square pillars that sink into the floor and rise again in a slow wave (`ShiftingPillar`).
+  - **Glyph Garden** (dead end): two rings of **burst plates** (`GlyphTrap`). Their glyphs fill with light for two seconds, then a ring of force throws divers up (16 damage). The rings fire in turn, so a careful diver can reach the strongbox on the altar. Plates and pillars run on the shared dive clock, so every peer sees the same timing.
+  - **The Well** and the two tunnels lead to the **Core Vault**. The safe room is the vault's antechamber; the Core sleeps under the silt in a ring of monoliths.
+- **The ending:** powering the vault (3 cells) wakes the Core. It rises from its cradle, spins and throws a column of light up into the dome. Once the team gathers in the vault, the dive ends with "The Heart of the City". The ending depends on whether every diver made it (two variants). Endings are collectible: the profile remembers which ones were seen, and the end screen shows how many were found.
+- Zone 4's hatch leads down to Zone 5, and the menu's start zone goes up to 5.
+- Tests: smoke covers the descent to Zone 5 (sentinel strike, burst plate, moving pillar, waking the Core, the ending and its record); stuck and hole tests take `z5`; screenshots have a `zone5` mode.
+
 ## v0.10.1 – Zone 4 tuning
 
 - The descent sphere has a work light, and two lines of green guide beacons lead from it towards both routes.

@@ -23,7 +23,7 @@ var settings := {
 	"last_ip": "127.0.0.1",
 	"start_zone": 1,
 }
-var profile := {"coins": 0, "best_depth": 0.0, "dives": 0, "zones_completed": 0}
+var profile := {"coins": 0, "best_depth": 0.0, "dives": 0, "zones_completed": 0, "endings": ""}
 ## Difficulty of the running dive (set by the host for everyone).
 var session_difficulty := ""
 ## The local diver's bag and flashlight charge, taken down to the next zone.
@@ -90,6 +90,19 @@ func _load_profile() -> void:
 		return
 	for k in profile.keys():
 		profile[k] = cfg.get_value("profile", k, profile[k])
+
+
+## Endings are collectible (GDD 12.3): remember which ones were seen.
+func record_ending(id: String) -> void:
+	var seen := String(profile.get("endings", "")).split(",", false)
+	if not id in seen:
+		seen.append(id)
+		profile["endings"] = ",".join(seen)
+		save_profile()
+
+
+func endings_seen() -> int:
+	return String(profile.get("endings", "")).split(",", false).size()
 
 
 func save_profile() -> void:

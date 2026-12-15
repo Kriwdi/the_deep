@@ -421,7 +421,9 @@ func _rpc_set_cells(n: int) -> void:
 	Sfx.play("hatch" if n >= Zone.CELLS_NEEDED else "click")
 	if n >= Zone.CELLS_NEEDED and was < Zone.CELLS_NEEDED and zone.veil and not zone.veil.is_lifted:
 		zone.veil.lift(true)
-		if hud:
+		if hud and zone.zone_index >= Zone.LAST_ZONE:
+			hud.show_title(Loc.t("core_wakes"), Loc.t("core_title"), Loc.t("core_sub"), 1.2)
+		elif hud:
 			var nz := zone.zone_index + 1
 			hud.show_title(Loc.t("veil_open"), Loc.t("zone_short_%d" % nz),
 					Loc.t("zone_depths_%d" % nz), 1.2)
@@ -460,4 +462,15 @@ func _rpc_zone_complete() -> void:
 	finished = true
 	Sfx.play("hatch")
 	_bank(true)
+	if zone.zone_index >= Zone.LAST_ZONE:
+		GameState.record_ending(ending_id())
 	hud.show_zone_complete()
+
+
+## Which ending the team reached: "a" if every diver made it to the Core,
+## "b" if someone was lost on the way.
+func ending_id() -> String:
+	for d in divers():
+		if d.dead:
+			return "b"
+	return "a"

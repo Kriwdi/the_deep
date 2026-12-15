@@ -77,8 +77,8 @@ func _report_blockers() -> void:
 func _run() -> void:
 	var args := Array(OS.get_cmdline_user_args())
 	# "z2" / "z3" anywhere in the arguments tests that zone instead of zone 1.
-	var zone_i := 2 if args.has("z2") else 3 if args.has("z3") else 4 if args.has("z4") else 1
-	for zf in ["z2", "z3", "z4"]:
+	var zone_i := 2 if args.has("z2") else 3 if args.has("z3") else 4 if args.has("z4") else 5 if args.has("z5") else 1
+	for zf in ["z2", "z3", "z4", "z5"]:
 		args.erase(zf)
 	await get_tree().process_frame
 	Net.start_solo()

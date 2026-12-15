@@ -379,6 +379,55 @@ func _run() -> void:
 	await wait(0.2)
 	check(dv.hud._overlay_kind == "complete", "Zone 4 can be completed")
 	get_tree().paused = false
+	# Zone 5: the lost city, and the end of the dive.
+	main.host_next_zone()
+	await wait(1.5)
+	dv = main.dive
+	d = dv.local_diver
+	z = dv.zone
+	check(z.zone_index == 5 and dv.data.get("zone") == 5, "Zone 4's hatch leads down to Zone 5")
+	check(d.underwater and d.global_position.y < -260.0, "Zone 5 starts in the lost city below the gate")
+	check(z.pockets.size() == 4, "Zone 5 has an air pocket, a diving bell, an air bell and a safe room")
+	check(z.cell_spots.size() == Zone.CELLS_NEEDED, "power cells are hidden in Zone 5")
+	var sentinels := z.find_children("*", "Sentinel", true, false)
+	var traps := z.find_children("*", "GlyphTrap", true, false)
+	var pillars := z.find_children("*", "ShiftingPillar", true, false)
+	check(sentinels.size() >= 3, "sentinels watch the Grand Avenue (%d)" % sentinels.size())
+	check(traps.size() >= 10, "glyph plates guard the garden and the temple (%d)" % traps.size())
+	check(pillars.size() >= 10, "the Hall of Pillars moves (%d)" % pillars.size())
+	check(z.veil != null and z.veil.final, "the Core sleeps under the silt in the vault")
+	var sp0: ShiftingPillar = pillars[0]
+	var py := sp0.global_position.y
+	await wait(1.0)
+	check(absf(sp0.global_position.y - py) > 0.05, "a shifting pillar sinks or rises")
+	var sen: Sentinel = sentinels[0]
+	sen.sweep = 0.0
+	await wait(0.1)
+	d.health = 100.0
+	d.global_position = sen._head.global_transform * Vector3(0, -0.3, 6.0)
+	d.velocity = Vector3.ZERO
+	await wait(1.8)
+	check(d.health < 100.0, "a sentinel strikes a diver in its gaze (%.0f)" % d.health)
+	var gt: GlyphTrap = traps[traps.size() - 1]
+	d.health = 100.0
+	d.global_position = gt.global_position + Vector3(0.3, 1.2, 0.2)
+	var burst := false
+	for i in 40:
+		await wait(0.2)
+		d.global_position = gt.global_position + Vector3(0.3, 1.2, 0.2)
+		if d.health < 100.0:
+			burst = true
+			break
+	check(burst, "a glyph plate bursts under a diver")
+	d.health = 100.0
+	dv._rpc_set_cells(Zone.CELLS_NEEDED)
+	await wait(0.5)
+	check(z.veil.is_lifted, "powering the vault wakes the Core")
+	dv._rpc_zone_complete()
+	await wait(0.2)
+	check(dv.hud._overlay_kind == "complete", "the dive ends at the Core")
+	check(String(GameState.profile.get("endings", "")).contains(dv.ending_id()), "the ending is recorded (%s)" % GameState.profile.get("endings", ""))
+	get_tree().paused = false
 	main.leave_to_menu()
 	await wait(0.5)
 

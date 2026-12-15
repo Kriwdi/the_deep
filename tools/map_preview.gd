@@ -10,7 +10,7 @@ func _init() -> void:
 	var lay := ZoneLayout.new()
 	var zone := int(args[2]) if args.size() > 2 else 1
 	lay.generate(seed_value, zone)
-	var deep := 60.0 if zone == 1 else (126.0 if zone == 2 else 192.0 if zone == 3 else 260.0)
+	var deep := 60.0 if zone == 1 else (126.0 if zone == 2 else 192.0 if zone == 3 else 260.0 if zone == 4 else 330.0)
 	var scale := 1.0  # metres per pixel
 	var w := int((ZoneLayout.X_MAX - ZoneLayout.X_MIN) / scale)
 	var h := int((ZoneLayout.Z_MAX - ZoneLayout.Z_MIN) / scale)

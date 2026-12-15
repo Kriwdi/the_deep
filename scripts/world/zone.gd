@@ -16,7 +16,7 @@ signal exit_reached(diver: Node)
 const SEA_LEVEL := 0.0
 const STEP := 1.25
 const CHUNK := 40  # terrain cells per chunk side
-const LAST_ZONE := 4  # zones built so far
+const LAST_ZONE := 5  # the Lost City: the dive ends there
 const CELLS_NEEDED := 3
 const BAND := 30.0  # detailed terrain continues this far past the map edge
 const WALL := 26.0  # invisible walls this far past the edge
@@ -92,6 +92,15 @@ func _ready() -> void:
 		water_shallow = Color(0.06, 0.2, 0.36)
 		water_deep = Color(0.015, 0.04, 0.08)
 		fog_scale = 0.55
+	elif zone_index == 5:
+		use_day_cycle = false
+		tint_depth = 330.0
+		strain_free_depth = 160.0
+		light_offset = 230.0
+		ambient_light = 0.55
+		water_shallow = Color(0.08, 0.3, 0.34)
+		water_deep = Color(0.015, 0.05, 0.07)
+		fog_scale = 0.5
 	layout.generate(seed_value, zone_index)
 	caves = Caves.new(seed_value)
 	for t in layout.tunnels:
@@ -117,6 +126,8 @@ func _ready() -> void:
 		CavernDepths.new(self).build_set_pieces()
 	elif zone_index == 4:
 		MidnightAbyss.new(self).build_set_pieces()
+	elif zone_index == 5:
+		LostCity.new(self).build_set_pieces()
 	else:
 		_build_spawn_area()
 		_build_air_pocket()
@@ -141,6 +152,8 @@ func _ready() -> void:
 		CavernDepths.new(self).scatter_decor()
 	elif zone_index == 4:
 		MidnightAbyss.new(self).scatter_decor()
+	elif zone_index == 5:
+		LostCity.new(self).scatter_decor()
 	else:
 		_scatter_decor()
 	_scatter_hazards()
@@ -173,12 +186,13 @@ func _build_roofs() -> void:
 		for pk in pockets:
 			rf.lifts.append(Vector4(pk.global_position.x, pk.global_position.z,
 					maxf(pk.half_size.x, pk.half_size.z) + 4.0, pk.global_position.y + pk.height + 2.5))
-	elif zone_index == 2 or zone_index == 4:
-		# Zone 4: the trench lies far below an overhang of the wall.
+	elif zone_index == 2 or zone_index >= 4:
+		# Zone 4: the trench lies far below an overhang of the wall; Zone 5:
+		# the city lies under a dome of rock.
 		rf.area = Rect2(ZoneLayout.X_MIN - BAND, ZoneLayout.Z_MIN - BAND,
 				ZoneLayout.X_MAX - ZoneLayout.X_MIN + BAND * 2.0, ZoneLayout.Z_MAX - ZoneLayout.Z_MIN + BAND * 2.0)
-		rf.base_y = -34.0 if zone_index == 2 else -150.0
-		rf.relief = 6.0 if zone_index == 2 else 10.0
+		rf.base_y = -34.0 if zone_index == 2 else -150.0 if zone_index == 4 else -218.0
+		rf.relief = 6.0 if zone_index == 2 else 10.0 if zone_index == 4 else 12.0
 	else:
 		var b := layout.basin("cenote")
 		var rad: float = float(b.r) + float(b.wall) + 14.0
@@ -231,6 +245,8 @@ func water_temperature(depth: float) -> float:
 		return lerpf(7.0, 4.5, clampf((depth - 130.0) / 60.0, 0.0, 1.0))
 	if zone_index == 4:
 		return lerpf(4.0, 2.5, clampf((depth - 200.0) / 60.0, 0.0, 1.0))
+	if zone_index == 5:
+		return lerpf(3.5, 3.0, clampf((depth - 270.0) / 60.0, 0.0, 1.0))
 	var surface := lerpf(17.0, 23.0, day_factor) if use_day_cycle else 16.0
 	return lerpf(surface, 8.0, clampf(depth / 60.0, 0.0, 1.0))
 
@@ -284,8 +300,8 @@ func ground_height(x: float, z: float) -> float:
 	# beyond it the hills roll on to the horizon.
 	var cliff := smoothstep(6.0, 20.0, d + _far_noise.get_noise_2d(x * 3.1, z * 3.1) * 4.0) * (16.0 + ridge * 12.0)
 	var rise := smoothstep(20.0, 240.0, d) * (18.0 + ridge * ridge * 60.0)
-	if zone_index == 4:
-		return h + cliff + rise  # the abyss: its "land" is the rock under the overhang
+	if zone_index >= 4:
+		return h + cliff + rise  # the abyss and the city: their "land" is the rock under the roof
 	return maxf(h, 2.0 * smoothstep(0.0, 6.0, d)) + cliff + rise
 
 
@@ -429,6 +445,10 @@ func _terrain_tint(p: Vector3) -> Color:
 		# Grey silt with rust-brown sediment streaks.
 		var streak := smoothstep(0.2, 0.7, _noise.get_noise_2d(p.x * 0.15, p.z * 0.15 + 40.0))
 		c = Color(0.78, 0.8, 0.84).lerp(Color(0.86, 0.68, 0.55), streak * 0.5)
+	elif zone_index == 5:
+		# Pale limestone silt with green-grey streaks.
+		var streak5 := smoothstep(0.25, 0.7, _noise.get_noise_2d(p.x * 0.1 + 11.0, p.z * 0.1))
+		c = Color(0.86, 0.86, 0.8).lerp(Color(0.62, 0.72, 0.66), streak5 * 0.45)
 	elif zone_index == 4:
 		# Black basalt with sulphur-yellow and rust staining from the vents.
 		var stain := smoothstep(0.3, 0.75, _noise.get_noise_2d(p.x * 0.12 + 30.0, p.z * 0.12))
@@ -1381,6 +1401,7 @@ func _build_safe_room() -> void:
 	# The way down: a shaft under a cloud of silt in the middle of the
 	# basin. Powering the hatch clears it (Dive._rpc_set_cells).
 	veil = DepthVeil.new()
+	veil.final = zone_index == LAST_ZONE  # the Core sleeps under the last zone's silt
 	veil.name = "DepthVeil"
 	veil.position = _floor(Vector3(c.x, 0, c.y + 6.0)) + Vector3(0, -0.1, 0)
 	add_child(veil)
@@ -1632,6 +1653,8 @@ func _scatter_hazards() -> void:
 			j.hue = _rng.randf_range(0.42, 0.52)  # pale green cave jellies
 		elif zone_index == 4:
 			j.hue = _rng.randf_range(0.97, 1.0)  # deep red, nearly invisible
+		elif zone_index == 5:
+			j.hue = _rng.randf_range(0.47, 0.52)  # glyph-cyan
 		hz.add_child(j)
 	for i in (30 if z2 else 55):
 		var ids := ["kelp_hollow", "hollow_path"] if i < 12 else []
@@ -1642,7 +1665,7 @@ func _scatter_hazards() -> void:
 	# Moray eels hide in holes in the gorge and basin walls.
 	var placed := 0
 	for attempt in 160:
-		if placed >= (38 if z3 else 30 if z2 else 16):
+		if placed >= (38 if z3 else 10 if zone_index == 5 else 30 if z2 else 16):
 			break
 		var p := _random_floor_point(0.1, 1.0, 0.2)
 		var a := _rng.randf() * TAU
@@ -1699,6 +1722,11 @@ func _scatter_loot() -> void:
 		wood_table = [["oxygen", 32], ["battery", 22], ["warmth", 22], ["flare", 14], ["medkit", 6], ["pearl", 8]]
 		rust_table = [["oxygen", 24], ["battery", 14], ["warmth", 14], ["flare", 8], ["medkit", 14], ["coin", 20], ["relic", 6]]
 		rust_share = 0.6
+	elif zone_index == 5:
+		# The city: treasure, and the kit to survive its traps.
+		wood_table = [["oxygen", 34], ["battery", 18], ["warmth", 12], ["flare", 8], ["medkit", 18], ["pearl", 10]]
+		rust_table = [["oxygen", 24], ["battery", 10], ["warmth", 8], ["medkit", 22], ["coin", 22], ["relic", 14]]
+		rust_share = 0.55
 	elif zone_index == 4:
 		# The abyss: little to go round, so oxygen and medkits matter most;
 		# strongboxes may be mimics (add_crate).

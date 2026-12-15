@@ -424,8 +424,11 @@ func _puff(big: bool) -> void:
 	add_child(silt)
 	silt.emitting = true
 	get_tree().create_timer(4.0).timeout.connect(func() -> void:
-		p.queue_free()
-		silt.queue_free())
+		# (the crate may be gone by then: the zone was left)
+		if is_instance_valid(p):
+			p.queue_free()
+		if is_instance_valid(silt):
+			silt.queue_free())
 
 
 # ---------------------------------------------------------------- meshes
