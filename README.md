@@ -19,6 +19,7 @@ Every push to `main` is tested and built by GitHub Actions:
 - **Zónák:** ha a csapat bekapcsolta a zsilipet, a host a *Lemerülés* gombbal továbbviszi mindenkit a következő zónába (a táska tartalma megmarad). A főmenüben a kezdő zóna is választható.
 - **Ládák:** faláda, rozsdás láda, sárga búvártáska (jobb felszerelés) és kincsesláda (csak értékek). E-vel nyitod, a tartalom a fedél felnyílása után emelkedik ki.
 - **Ha beragadnál:** a játék magától kiszabadít, de az Esc menüben is van „Beragadtam” gomb.
+- **Lobby:** az egyéni játék és a hostolás is egy napos szigeti öbölben indul. Itt lehet ugrálni a toronyból (a csobbanásmérő méri a magasságot), végigúszni a karikapályát stopperrel, kagylókat keresni a lagúna alján, vagy megkongatni a harangot. A host a mólón álló *Merülés-tervezőnél* (E) állítja be a nehézséget és a kezdő zónát, és ott indítja a merülést mindenkinek. Ha a csapat odaveszett, a statisztika grafikonon mutatja, ki mikor milyen mélyen járt.
 - **Közös játék:** az egyik játékos a főmenüben a *Közös merülés hostolása* gombot nyomja meg, a többiek beírják az ő IP-címét, és a *Csatlakozás* gombra kattintanak. Azonos hálózaton (pl. otthon) a host helyi IP-címe kell (Windows: `ipconfig` → IPv4-cím, pl. 192.168.1.23). Interneten keresztül a hostnak a routerén továbbítania kell az UDP 24680-as portot, vagy mindenki egy virtuális LAN programot használ. A Windows tűzfal az első hostolásnál engedélyt kér: engedélyezd.
 - **Szerkesztés (nem kötelező):** töltsd le a Godot 4.3-at (godotengine.org), és nyisd meg vele a `project.godot` fájlt.
 

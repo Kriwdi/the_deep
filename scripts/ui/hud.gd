@@ -87,7 +87,7 @@ func _ready() -> void:
 	_compass.offset_bottom = 10 + CompassBar.H
 
 	_build_hotbar(root)
-	if dive and dive.zone:
+	if dive and dive.zone and not dive.lobby:
 		_map = DiveMap.new()
 		_map.zone = dive.zone
 		_map.dive = dive
@@ -143,6 +143,10 @@ func _ready() -> void:
 	diver.damaged.connect(func(_a: float) -> void: _damage_flash = 0.6)
 	Loc.language_changed.connect(_rebuild_overlay)
 	var zi: int = dive.zone.zone_index
+	if dive.lobby:
+		show_title(Loc.t("lobby_top"), Loc.t("lobby_title"), Loc.t("lobby_sub"), 1.0)
+		show_message(Loc.t("lobby_goal"))
+		return
 	show_title(Loc.t("zone_title_top", [zi]), Loc.t("zone_short_%d" % zi), Loc.t("zone_depths_%d" % zi), 1.5)
 	show_message(Loc.t("goal") if zi == 1 else Loc.t("goal_%d" % zi))
 	if dive.zone.supply_crate and not dive.zone.supply_crate.opened:
@@ -236,14 +240,17 @@ func _process(delta: float) -> void:
 	if diver == null:
 		return
 	var lines: Array[String] = []
-	if dive.cells_in >= Zone.CELLS_NEEDED:
+	if dive.lobby:
+		lines.append_array((dive.zone as Lobby).hud_lines())
+	elif dive.cells_in >= Zone.CELLS_NEEDED:
 		lines.append(Loc.t("hud_cells_done"))
 	else:
 		var carried := diver.item_count("cell")
 		lines.append(Loc.t("hud_cells", [dive.cells_in, Zone.CELLS_NEEDED])
 				+ (Loc.t("hud_cells_carried", [carried]) if carried > 0 else ""))
-	lines.append(Loc.t("hud_money", [diver.money]))
-	if atmosphere and atmosphere.use_day_cycle:
+	if not dive.lobby:
+		lines.append(Loc.t("hud_money", [diver.money]))
+	if atmosphere and atmosphere.use_day_cycle and not dive.lobby:
 		lines.append(Loc.t("hud_time", [atmosphere.clock_text()]))
 	_info.text = "\n".join(lines)
 
@@ -421,6 +428,12 @@ func show_zone_complete() -> void:
 		get_tree().paused = true
 
 
+## The lobby's Dive Planner (opened from its console).
+func open_planner() -> void:
+	if _overlay_kind == "":
+		_open_overlay("planner")
+
+
 func _close_pause() -> void:
 	get_tree().paused = false
 	_overlay_kind = ""
@@ -465,11 +478,36 @@ func _rebuild_overlay() -> void:
 				GameState.save_settings()
 				atmosphere.apply_quality()
 				_rebuild_overlay())
-			if host:
+			if host and not dive.lobby:
 				_button(Loc.t("btn_retry"), func() -> void: _app().host_restart(false))
 				_button(Loc.t("btn_new_dive"), func() -> void: _app().host_restart(true))
+				_button(Loc.t("btn_to_lobby"), func() -> void: _app().host_to_lobby())
 			_button(Loc.t("btn_leave"), func() -> void: _app().leave_to_menu())
 			_button(Loc.t("btn_quit"), func() -> void: get_tree().quit())
+		"planner":
+			_title(Loc.t("planner_title"))
+			var names: Array[String] = []
+			for d in dive.divers():
+				names.append(d.display_name)
+			_text(Loc.t("planner_team", [", ".join(names), names.size()]))
+			if host:
+				_button(Loc.t("planner_diff_btn", [Loc.t("diff_" + GameState.settings.get("difficulty", "normal"))]), func() -> void:
+					GameState.cycle_difficulty()
+					_rebuild_overlay())
+				_text(Loc.t("planner_diff_" + str(GameState.settings.get("difficulty", "normal"))))
+				_button(Loc.t("planner_zone", [GameState.start_zone(), Loc.t("zone_short_%d" % GameState.start_zone())]), func() -> void:
+					GameState.cycle_start_zone()
+					_rebuild_overlay())
+				_text(Loc.t("zone_depths_%d" % GameState.start_zone()))
+				var b := Button.new()
+				b.text = Loc.t("btn_start_dive")
+				b.custom_minimum_size = Vector2(0, 58)
+				b.add_theme_font_size_override("font_size", 26)
+				b.pressed.connect(func() -> void: _app().host_start_dive())
+				_overlay_box.add_child(b)
+			else:
+				_text(Loc.t("planner_wait"))
+			_button(Loc.t("btn_close"), _close_pause)
 		"lost":
 			_title(Loc.t("lost_title"))
 			_text(Loc.t(_death_cause) if _death_cause != "" else "")
@@ -536,6 +574,7 @@ func _host_or_wait(host: bool, allow_retry: bool) -> void:
 		if allow_retry:
 			_button(Loc.t("btn_retry"), func() -> void: _app().host_restart(false))
 		_button(Loc.t("btn_new_dive"), func() -> void: _app().host_restart(true))
+		_button(Loc.t("btn_to_lobby"), func() -> void: _app().host_to_lobby())
 	else:
 		_text(Loc.t("wait_host"))
 	_button(Loc.t("btn_leave"), func() -> void: _app().leave_to_menu())

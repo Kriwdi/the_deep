@@ -160,6 +160,14 @@ def main():
     boom = np.sin(2 * np.pi * 48 * ts) * env(ts, 0.01, 0.9) + oneshot_noise(4.0, 30, 220) * env(ts, 0.02, 0.6) * 0.6
     save("sonar", ping * 0.7 + boom, 0.75)
 
+    # Ship's bell (the lobby pier): a bronze strike with inharmonic partials.
+    tb = t_axis(3.5)
+    bell = sum(a * np.sin(2 * np.pi * f * tb) * env(tb, 0.002, d)
+               for f, a, d in ((523, 1.0, 1.6), (1046 * 1.003, 0.5, 1.1), (1250, 0.45, 0.8),
+                               (1567, 0.3, 0.6), (2093 * 0.997, 0.2, 0.4), (262, 0.35, 2.0)))
+    bell = bell + oneshot_noise(3.5, 2000, 8000) * env(tb, 0.0005, 0.01) * 0.5
+    save("bell", bell, 0.6)
+
 
 if __name__ == "__main__":
     main()

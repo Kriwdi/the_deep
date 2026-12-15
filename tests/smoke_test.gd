@@ -23,11 +23,76 @@ func wait(t: float) -> void:
 	await get_tree().create_timer(t).timeout
 
 
+## Solo starts in the lobby: check its activities, then launch the dive
+## from the Dive Planner.
+func _lobby() -> void:
+	var lv: Dive = main.dive
+	check(lv != null and lv.lobby and lv.zone is Lobby, "solo starts in the lobby")
+	var lb := lv.zone as Lobby
+	var me: Diver = lv.local_diver
+	check(me != null and me.global_position.y > 0.5, "the team gathers on the beach")
+	await wait(0.6)
+	check(me.mode == Diver.Mode.LAND and me.is_on_floor(), "standing on the sand")
+	check(lb.planner != null and lb.bell != null and lb.rings.size() == 7 and lb.shells.size() == Lobby.SHELLS,
+			"lobby has the planner, the bell, the ring course and %d shells" % lb.shells.size())
+	# Walk onto the pier: the deck carries a diver.
+	me.global_position = Vector3(Lobby.PIER_X, Lobby.DECK_Y + 1.2, 0.0)
+	me.velocity = Vector3.ZERO
+	await wait(0.8)
+	check(me.is_on_floor() and me.global_position.y > Lobby.DECK_Y and me.global_position.y < Lobby.DECK_Y + 1.5, "the pier deck holds a diver (%.2f)" % me.global_position.y)
+	# The high board: jump off and the splash meter reads the height.
+	var before := float(GameState.profile.get("lobby_splash", 0.0))
+	me.global_position = Vector3(Lobby.PIER_X - Lobby.PIER_W * 0.5 - 1.5 - 3.2, Lobby.TOWER_TOP + 1.0, Lobby.PIER_Z1 + 2.0)
+	me.velocity = Vector3.ZERO
+	await wait(0.4)
+	check(me.is_on_floor(), "the high board holds a diver (%.2f)" % me.global_position.y)
+	me.global_position.x -= 3.0  # step off the end
+	me.velocity = Vector3.ZERO
+	var splashed: bool = await wait_for(func() -> bool: return lb.last_splash > 0.0, 5.0)
+	check(splashed and lb.last_splash > 6.0, "jumping off the high board scores the splash (%.1f m)" % lb.last_splash)
+	check(float(GameState.profile.get("lobby_splash", 0.0)) >= maxf(before, lb.last_splash) - 0.01, "the best splash is kept")
+	# Swim the ring course (teleport through each ring in order).
+	for i in lb.rings.size():
+		var rg: Node3D = lb.rings[i]
+		me.global_position = rg.global_position + rg.global_transform.basis.z * 1.2
+		await wait(0.1)
+		me.global_position = rg.global_position
+		await wait(0.15)
+	check(lb.last_lap > 0.0 and lb.ring_next == 0, "swimming through all rings in order finishes a lap (%.1f s)" % lb.last_lap)
+	# Shells, the bell and nobody drowns.
+	lb.collect_shell(lb.shells[0])
+	check(lb.shells_found == 1 and not lb.shells[0].visible, "picking up a shell counts it")
+	me.oxygen = 5.0
+	await wait(0.1)
+	check(me.oxygen >= 99.0, "no drowning in the lobby")
+	lb.ring_bell()
+	await wait(0.1)
+	check(lb._bell_swing > 0.5, "the bell swings when rung")
+	lv.hud.open_planner()
+	await wait(0.1)
+	check(lv.hud._overlay_kind == "planner" and lv.hud._overlay_box.get_child_count() >= 6, "the Dive Planner opens")
+	main.host_start_dive()
+	var ok: bool = await wait_for(func() -> bool: return main.dive != null and main.dive != lv and not main.dive.lobby, 6.0)
+	check(ok and main.dive.zone.zone_index == GameState.start_zone(), "the planner launches the dive in the start zone")
+	await wait(1.0)
+
+
+func wait_for(cond: Callable, timeout: float) -> bool:
+	var t := 0.0
+	while t < timeout:
+		if cond.call():
+			return true
+		await wait(0.1)
+		t += 0.1
+	return cond.call()
+
+
 func _run() -> void:
 	await wait(0.5)
 	check(main.menu != null and main.menu.visible, "main menu is shown at start")
 	main._start_solo()
 	await wait(1.0)
+	await _lobby()
 	var dv: Dive = main.dive
 	var d: Diver = dv.local_diver
 	var z: Zone = dv.zone

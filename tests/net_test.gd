@@ -54,6 +54,13 @@ func _host() -> void:
 	check(Net.is_online() and Net.is_host(), "hosting")
 	var ok: bool = await wait_for(func() -> bool: return main.dive and main.dive.divers().size() == 2, 25.0)
 	check(ok, "client diver appears on the host")
+	check(main.dive.lobby, "hosting starts in the lobby")
+	await wait(1.0)
+	(main.dive.zone as Lobby).ring_bell()
+	await wait(1.5)
+	main.host_start_dive()
+	ok = await wait_for(func() -> bool: return main.dive and not main.dive.lobby and main.dive.divers().size() == 2, 25.0)
+	check(ok, "the Dive Planner takes both divers into the dive")
 	ok = await wait_for(func() -> bool: return main.dive.zone.get_node_or_null("P0") == null, 15.0)
 	check(ok, "client's pickup request removed the item on the host")
 	var crate := main.dive.zone.get_node("C1") as LootCrate
@@ -103,6 +110,13 @@ func _client() -> void:
 	check(ok, "joined the host's dive")
 	ok = await wait_for(func() -> bool: return main.dive.divers().size() == 2, 10.0)
 	check(ok, "host diver is visible on the client")
+	check(main.dive.lobby, "the client joins the host in the lobby")
+	var lb := main.dive.zone as Lobby
+	ok = await wait_for(func() -> bool: return lb != null and is_instance_valid(lb) and lb.bell_rings > 0, 10.0)
+	check(ok, "the host's bell is heard on the client")
+	ok = await wait_for(func() -> bool: return main.dive and not main.dive.lobby and main.dive.divers().size() == 2, 30.0)
+	check(ok, "the host's launch takes the client into the dive")
+	await wait(0.5)
 	var seed_first: int = GameState.dive_seed
 	var me: Diver = main.dive.local_diver
 	check(me.display_name == "Client" and me.is_local, "own diver is local")

@@ -13,6 +13,7 @@ var divers_root: Node3D
 var local_diver: Diver
 var elapsed := 0.0
 var finished := false
+var lobby := false  # the sunny bay where the team gathers (zone 0)
 var wiped := false
 var taken: Array = []
 var cells_in := 0  # power cells installed in the safe-room hatch (team-wide)
@@ -32,14 +33,17 @@ func _ready() -> void:
 	taken = data.get("taken", []).duplicate()
 	cells_in = int(data.get("cells_in", 0))
 
-	zone = Zone.new()
+	var zi := clampi(int(data.get("zone", 1)), 0, Zone.LAST_ZONE)
+	lobby = zi == 0
+	zone = Lobby.new() if lobby else Zone.new()
 	zone.name = "Zone"
 	zone.seed_value = GameState.dive_seed
-	zone.zone_index = clampi(int(data.get("zone", 1)), 1, Zone.LAST_ZONE)
+	zone.zone_index = zi
 	add_child(zone)
 	if elapsed <= 0.0:
 		GameState.run_log = {"t": 0.0, "zones": [], "divers": {}}
-	GameState.run_log.zones.append([elapsed, zone.zone_index])
+	if not lobby:
+		GameState.run_log.zones.append([elapsed, zone.zone_index])
 	for k in GameState.run_log.divers:
 		GameState.run_log.divers[k].last = null  # new zone, new coordinates
 	_log_next = elapsed + 0.5
@@ -76,8 +80,9 @@ func _ready() -> void:
 	hud.atmosphere = atmosphere
 	add_child(hud)
 
-	GameState.profile.dives += 1
-	GameState.save_profile()
+	if not lobby:
+		GameState.profile.dives += 1
+		GameState.save_profile()
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
@@ -133,7 +138,7 @@ func view_diver() -> Diver:
 func _process(delta: float) -> void:
 	if not finished:
 		elapsed += delta
-		if elapsed >= _log_next and not wiped:
+		if elapsed >= _log_next and not wiped and not lobby:
 			_log_next = elapsed + LOG_EVERY
 			sample_log()
 	var cam := get_viewport().get_camera_3d()
@@ -148,7 +153,7 @@ func _process(delta: float) -> void:
 
 
 func _check_wipe() -> void:
-	if wiped or finished:
+	if wiped or finished or lobby:
 		return
 	var all := divers()
 	if all.is_empty():

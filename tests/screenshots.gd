@@ -67,7 +67,7 @@ func hold(d: Diver, pos: Vector3, vel: Vector3, n: int) -> void:
 func _run() -> void:
 	await frames(10)
 	await shot("00_menu", 40)
-	main._start_solo()
+	main._start_solo(false)
 	await frames(5)
 	var dv: Dive = main.dive
 	var d: Diver = dv.local_diver
@@ -221,7 +221,7 @@ func _run() -> void:
 ## Close-ups of the hazards: moray (idle and lunging), jellyfish, urchin.
 func _run_creatures() -> void:
 	await frames(10)
-	main._start_solo()
+	main._start_solo(false)
 	await frames(5)
 	var dv: Dive = main.dive
 	var d: Diver = dv.local_diver
@@ -312,7 +312,7 @@ func _run_creatures() -> void:
 ## and the Zone 1 cenote roof.
 func _run_fp() -> void:
 	await frames(10)
-	main._start_solo()
+	main._start_solo(false)
 	await frames(5)
 	var dv: Dive = main.dive
 	var d: Diver = dv.local_diver
@@ -391,7 +391,7 @@ func _run_fp() -> void:
 ## from below (Snell's window).
 func _run_surface() -> void:
 	await frames(10)
-	main._start_solo()
+	main._start_solo(false)
 	await frames(5)
 	var dv: Dive = main.dive
 	var d: Diver = dv.local_diver
@@ -456,7 +456,7 @@ func _run_surface() -> void:
 
 func _run_bubbles() -> void:
 	await frames(10)
-	main._start_solo()
+	main._start_solo(false)
 	await frames(5)
 	var dv: Dive = main.dive
 	var d: Diver = dv.local_diver
@@ -487,7 +487,7 @@ func _run_bubbles() -> void:
 func _run_zone3() -> void:
 	await frames(10)
 	GameState.settings["start_zone"] = 3
-	main._start_solo()
+	main._start_solo(false)
 	GameState.settings["start_zone"] = 1
 	await frames(5)
 	var dv: Dive = main.dive
@@ -545,7 +545,7 @@ func _run_zone3() -> void:
 func _run_zone4() -> void:
 	await frames(10)
 	GameState.settings["start_zone"] = 4
-	main._start_solo()
+	main._start_solo(false)
 	GameState.settings["start_zone"] = 1
 	await frames(5)
 	var dv: Dive = main.dive
@@ -624,7 +624,7 @@ func _run_zone4() -> void:
 func _run_zone5() -> void:
 	await frames(10)
 	GameState.settings["start_zone"] = 5
-	main._start_solo()
+	main._start_solo(false)
 	GameState.settings["start_zone"] = 1
 	await frames(5)
 	var dv: Dive = main.dive
@@ -697,7 +697,7 @@ func _run_zone5() -> void:
 func _run_zone2() -> void:
 	await frames(10)
 	GameState.settings["start_zone"] = 2
-	main._start_solo()
+	main._start_solo(false)
 	GameState.settings["start_zone"] = 1
 	await frames(5)
 	var dv: Dive = main.dive
@@ -788,7 +788,7 @@ func lag3(lay: ZoneLayout) -> Vector3:
 
 func _run_spirit() -> void:
 	await frames(10)
-	main._start_solo()
+	main._start_solo(false)
 	await frames(5)
 	var dv: Dive = main.dive
 	var d: Diver = dv.local_diver
@@ -908,4 +908,77 @@ func _run_spirit() -> void:
 	place(d, z.route_point(0.45), 0.3, -0.2)
 	dm.visible = true
 	await shot("32_sonar_map", 6)
+	get_tree().quit()
+
+
+## The lobby bay, its activities, the Dive Planner and the run statistics.
+func _run_lobby() -> void:
+	await frames(10)
+	main._start_solo()
+	await frames(5)
+	var dv: Dive = main.dive
+	var d: Diver = dv.local_diver
+	var lb := dv.zone as Lobby
+	dv.hud._help.visible = false
+	await frames(60)
+	await shot("L0_lobby_arrival", 1)
+	await frames(200)
+	await shot("L1_lobby_beach", 1)
+	var cam := Camera3D.new()
+	cam.far = 900.0
+	lb.add_child(cam)
+	cam.current = true
+	for vw in [["L2_lobby_overview", Vector3(-30, 32, -50), Vector3(8, 0, 22)],
+			["L3_lobby_pier", Vector3(-6, 6, -22), Vector3(6, 2, 0)],
+			["L4_lobby_tower", Vector3(-12, 5, 18), Vector3(3, 5, 28)],
+			["L5_lobby_rings", Vector3(8, -1.0, 2), Vector3(20, -2.5, 16)],
+			["L6_lobby_lagoon_floor", Vector3(-6, -3.0, 18), Vector3(-6, -8, 34)]]:
+		cam.global_position = vw[1]
+		cam.look_at(vw[2])
+		await frames(40)
+		await shot(vw[0], 1)
+	cam.current = false
+	d.camera.current = true
+	# On the high board, looking down.
+	var top := Vector3(Lobby.PIER_X - Lobby.PIER_W * 0.5 - 1.5 - 2.6, Lobby.TOWER_TOP + 1.0, Lobby.PIER_Z1 + 2.0)
+	place(d, top, PI * 0.5, -0.6)
+	await frames(60)
+	await shot("L7_lobby_high_board", 1)
+	# At the planner, with the panel open.
+	place(d, Vector3(Lobby.PIER_X - 0.6, Lobby.DECK_Y + 1.0, -10.0), -PI * 0.5, -0.25)
+	await frames(40)
+	await shot("L8_lobby_planner_console", 1)
+	dv.hud.open_planner()
+	await shot("L9_lobby_planner_panel", 20)
+	dv.hud._close_pause()
+	# The run statistics, from a made-up run of three divers.
+	var run := {"t": 1260.0, "zones": [[0.0, 1], [430.0, 2], [905.0, 3]], "divers": {}}
+	var cols := [Color(0.2, 0.55, 1.0), Color(1.0, 0.45, 0.15), Color(0.3, 0.85, 0.4)]
+	var names := ["Bence", "Réka", "Tomi"]
+	for k in 3:
+		var pts: Array = []
+		var deaths: Array = []
+		var maxd := 0.0
+		var t := 0.0
+		var end_t := [1260.0, 1100.0, 760.0][k]
+		while t <= end_t:
+			var base := 0.0
+			if t < 430.0:
+				base = 30.0 * t / 430.0
+			elif t < 905.0:
+				base = 32.0 + 50.0 * (t - 430.0) / 475.0
+			else:
+				base = 85.0 + 40.0 * (t - 905.0) / 355.0
+			var dep := maxf(0.0, base + sin(t * 0.03 + k) * 6.0 + k * 3.0)
+			pts.append(Vector2(t, dep))
+			maxd = maxf(maxd, dep)
+			t += 6.0
+		if k > 0:
+			deaths.append(Vector2(end_t, pts[-1].y))
+		run.divers[str(k)] = {"name": names[k], "color": cols[k], "pts": pts, "max": maxd, "deaths": deaths,
+				"swum": 1800.0 - k * 300.0, "last": null, "down": k > 0}
+	GameState.run_log = run
+	dv.hud._death_cause = "death_drown"
+	dv.hud._open_overlay("lost")
+	await shot("LA_run_stats", 30)
 	get_tree().quit()

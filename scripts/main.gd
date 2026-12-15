@@ -43,24 +43,43 @@ func _clear_dive() -> void:
 
 func _new_data(seed_value: int, zone: int = 1) -> Dictionary:
 	return {"seed": seed_value, "difficulty": GameState.settings.get("difficulty", "normal"),
-			"time_of_day": 0.3, "elapsed": 0.0, "taken": [], "cells_in": 0, "zone": zone}
+			"time_of_day": 0.43 if zone == 0 else 0.3, "elapsed": 0.0, "taken": [], "cells_in": 0, "zone": zone}
 
 
-func _start_solo() -> void:
+## Solo and hosting start in the lobby (zone 0); `to_lobby = false` starts
+## the dive straight away (tests).
+func _start_solo(to_lobby: bool = true) -> void:
 	Net.my_name = menu.player_name()
 	Net.start_solo()
 	GameState.new_seed()
-	_begin(_new_data(GameState.dive_seed, GameState.start_zone()))
+	_begin(_new_data(GameState.dive_seed, 0 if to_lobby else GameState.start_zone()))
 
 
-func _start_host() -> void:
+func _start_host(to_lobby: bool = true) -> void:
 	Net.my_name = menu.player_name()
 	var err := Net.host()
 	if err != OK:
 		menu.set_status(Loc.t("err_host", [Net.PORT]))
 		return
 	GameState.new_seed()
-	_begin(_new_data(GameState.dive_seed, GameState.start_zone()))
+	_begin(_new_data(GameState.dive_seed, 0 if to_lobby else GameState.start_zone()))
+
+
+## Host: launch the dive from the lobby's Dive Planner (its difficulty,
+## start zone and layout) for everyone.
+func host_start_dive(new_layout: bool = true) -> void:
+	if not multiplayer.is_server():
+		return
+	if new_layout:
+		GameState.new_seed()
+	_rpc_start_dive.rpc(_new_data(GameState.dive_seed, GameState.start_zone()))
+
+
+## Host: everyone back to the lobby.
+func host_to_lobby() -> void:
+	if not multiplayer.is_server():
+		return
+	_rpc_start_dive.rpc(_new_data(GameState.dive_seed, 0))
 
 
 func _join(address: String) -> void:
@@ -110,7 +129,7 @@ func _rpc_start_dive(d: Dictionary) -> void:
 func _begin(d: Dictionary) -> void:
 	# Going deeper keeps the bag; anything else starts with a fresh one.
 	GameState.carry = {}
-	if dive and dive.local_diver and not dive.local_diver.dead and int(d.get("zone", 1)) == dive.zone.zone_index + 1:
+	if dive and dive.local_diver and not dive.local_diver.dead and not dive.lobby and int(d.get("zone", 1)) == dive.zone.zone_index + 1:
 		GameState.carry = dive.local_diver.carry_state()
 	_clear_dive()
 	get_tree().paused = false

@@ -2,6 +2,13 @@
 
 What exists in the game today, mapped to the GDD. Update this file with every feature.
 
+## v0.12 – the lobby
+
+- **Lobby** (`Lobby`, zone_index 0): solo and hosting start in a sunny bay on an island; players who join land there too. A wooden pier runs from the beach into a shallow lagoon with a reef across its mouth, the dive boat moored alongside, parasols and loungers, a fire ring, dune plants, crabs and fish. Nobody can drown, freeze or get the bends there.
+- **Dive Planner** (`LobbyConsole`) on the pier: the host picks the difficulty and the start zone (each with a short description) and starts the dive for everyone (`Main.host_start_dive`); other players see the team and wait. End screens and the pause menu have *Back to the lobby* for the host (`Main.host_to_lobby`).
+- **Things to do**: a diving tower with a low and a high board (the splash meter reads the jump height, best kept in the profile), a seven-ring swim course with a lap timer and best lap, eight shells hidden on the lagoon floor (each player finds their own), and a ship's bell everyone hears (`LobbyBell`, RPC). New sound: `bell` (tools/gen_audio.py).
+- Tests: the smoke test starts in the lobby and checks the pier, the boards and splash meter, the ring lap, shells, no drowning, the bell, the planner and the launch; the net test gathers host and client in the lobby, rings the bell across and launches together. Screenshot mode `lobby`.
+
 ## v0.11.1 – Windows installer, run statistics, Zone 5 polish
 
 - **Installer**: `tools/build_installer.sh` builds `DEEP_Setup_<ver>.exe` (NSIS, per-user install, Start menu/desktop shortcuts, uninstaller, English/Hungarian) and the small `DEEP_Update_<ver>.exe` that only replaces the game pack. The game is split into `DEEP.exe`, `DEEP.pck` (code, scenes, locale, audio, ~2 MB) and `DEEP_assets.pck` (scanned textures and models), which `GameState._init` mounts before anything loads. ARM textures import at 512 px. Setup ~163 MB (the old zip was 205 MB), update ~2 MB.
