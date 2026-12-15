@@ -19,6 +19,8 @@ func _ready() -> void:
 		_run_spirit()
 	elif args.size() > 1 and args[1] == "zone2":
 		_run_zone2()
+	elif args.size() > 1 and args[1] == "zone3":
+		_run_zone3()
 	elif args.size() > 1 and args[1] == "creatures":
 		_run_creatures()
 	elif args.size() > 1 and args[1] == "fp":
@@ -476,6 +478,58 @@ func _run_bubbles() -> void:
 
 ## Zone 2: arrival with its title card, the set pieces from above, the
 ## silt veil lifting and the four crate tiers opening.
+## Zone 3: the lift, first-person views in the mine gallery and the rift,
+## and overviews of the set pieces from under the roof.
+func _run_zone3() -> void:
+	await frames(10)
+	GameState.settings["start_zone"] = 3
+	main._start_solo()
+	GameState.settings["start_zone"] = 1
+	await frames(5)
+	var dv: Dive = main.dive
+	var d: Diver = dv.local_diver
+	var z: Zone = dv.zone
+	dv.hud._help.visible = false
+	var lay: ZoneLayout = z.layout
+	var sp := d.global_position
+	place(d, sp, 0.6, -0.15)
+	d.mode = Diver.Mode.SWIM
+	await hold(d, sp, Vector3.ZERO, 120)
+	await shot("90_z3_arrival", 1)
+	for e in [["kelp", "91_z3_gallery_fp"], ["terraces", "92_z3_rift_fp"]]:
+		var pts: Array = lay.path(e[0]).pts
+		var a: Vector4 = pts[2]
+		var b: Vector4 = pts[3]
+		var p := Vector3(a.x, z.floor_height(a.x, a.y) + 2.0, a.y)
+		var yaw := atan2(-(b.x - a.x), -(b.y - a.y))
+		place(d, p, yaw, -0.1)
+		d.set_flashlight(true)
+		await hold(d, p, Vector3.ZERO, 60)
+		await shot(e[1], 1)
+	var cam := Camera3D.new()
+	cam.far = 400.0
+	z.add_child(cam)
+	cam.current = true
+	var cl := OmniLight3D.new()
+	cl.omni_range = 40.0
+	cl.light_energy = 2.0
+	cl.omni_attenuation = 0.6
+	cam.add_child(cl)
+	var views := [["lagoon", "93_z3_lift", 8.0, 12.0], ["wreck_basin", "94_z3_grotto", 18.0, 30.0],
+			["ruins", "95_z3_bone_hall", 7.0, 11.0], ["coral_garden", "96_z3_springs", 8.0, 14.0],
+			["kelp_hollow", "97_z3_collapsed", 8.0, 12.0], ["sink_rim", "98_z3_shaft", 12.0, 20.0]]
+	for v in views:
+		var c: Vector2 = lay.basin(v[0]).c
+		var fy := z.floor_height(c.x, c.y)
+		var cp := Vector3(c.x + v[3] * 0.6, 0, c.y + v[3])
+		cp.y = minf(z.floor_height(cp.x, cp.z) + v[2], z.roof_height(cp.x, cp.z) - 2.0)
+		cam.global_position = cp
+		cam.look_at(Vector3(c.x, fy + 1.0, c.y))
+		await shot(v[1], 8)
+	cam.current = false
+	get_tree().quit()
+
+
 func _run_zone2() -> void:
 	await frames(10)
 	GameState.settings["start_zone"] = 2

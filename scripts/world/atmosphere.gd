@@ -155,13 +155,13 @@ func update_for(cam_pos: Vector3, zone: Zone, delta: float) -> void:
 		env.background_color = fc
 		env.fog_light_color = fc
 		env.fog_light_energy = 1.0
-		env.fog_density = 0.03 + d01 * 0.045 + murk * 0.12
+		env.fog_density = (0.03 + d01 * 0.045) * zone.fog_scale + murk * 0.12
 		env.fog_sky_affect = 1.0
 		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 		env.ambient_light_color = Color(0.5, 0.85, 0.95).lerp(Color(0.12, 0.2, 0.4), d01)
 		env.ambient_light_energy = light * (1.0 - d01 * 0.85) * 0.7 + 0.05
 		sun.light_energy = day_factor * pow(1.0 - d01, 2.5) * 0.85
-		env.volumetric_fog_density = 0.012 + d01 * 0.02
+		env.volumetric_fog_density = (0.012 + d01 * 0.02) * zone.fog_scale
 		env.volumetric_fog_albedo = fc.lightened(0.3)
 		env.volumetric_fog_emission = Color(0, 0, 0)
 		env.volumetric_fog_anisotropy = 0.6

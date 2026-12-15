@@ -28,20 +28,20 @@ func _ready() -> void:
 	var body_mat := SeaLife.creature_mat(0, {"length": BODY_LEN, "amp": 0.05, "speed": 2.2, "sheen": 0.45})
 	var head_mat := SeaLife.creature_mat(0, {"length": BODY_LEN, "amp": 0.0, "sheen": 0.45})
 	var body := MeshInstance3D.new()
-	body.mesh = MeshLib.cached("moray4_body", _build_body)
+	body.mesh = MeshLib.cached("moray5_body", _build_body)
 	body.material_override = body_mat
 	_eel.add_child(body)
 	_head = Node3D.new()
 	_eel.add_child(_head)
 	var head := MeshInstance3D.new()
-	head.mesh = MeshLib.cached("moray4_head", _build_head)
+	head.mesh = MeshLib.cached("moray5_head", _build_head)
 	head.material_override = head_mat
 	_head.add_child(head)
 	_jaw = Node3D.new()
 	_jaw.position = Vector3(0, MOUTH_Y, 0.02)  # hinge at the back of the mouth
 	_head.add_child(_jaw)
 	var jaw := MeshInstance3D.new()
-	jaw.mesh = MeshLib.cached("moray4_jaw", _build_jaw)
+	jaw.mesh = MeshLib.cached("moray5_jaw", _build_jaw)
 	jaw.material_override = head_mat
 	_jaw.add_child(jaw)
 
@@ -190,7 +190,7 @@ static func _build_head() -> ArrayMesh:
 			var y := maxf(sin(a) * float(s[3]), MOUTH_Y)
 			ring.append(Vector3(cos(a) * float(s[2]), y, float(s[0])))
 		rings.append(ring)
-	_skin_rings(st, rings, Color(0.22, 0.05, 0.05), MOUTH_Y)
+	_skin_rings(st, rings, Color(0.1, 0.075, 0.07), MOUTH_Y)
 	# Eyes: small, high and forward, with a gold ring.
 	for sx in [-1.0, 1.0]:
 		MeshLib.sphere_into(st, Vector3(sx * 0.056, 0.05, -0.18), Vector3(0.008, 0.013, 0.013), Color(0.6, 0.5, 0.2), 8, 5)
@@ -219,7 +219,7 @@ static func _build_jaw() -> ArrayMesh:
 			var y := minf(sin(a) * float(s[2]), 0.0)
 			ring.append(Vector3(cos(a) * float(s[1]), y, float(s[0]) - 0.02))
 		rings.append(ring)
-	_skin_rings(st, rings, Color(0.2, 0.045, 0.045), 0.0)
+	_skin_rings(st, rings, Color(0.09, 0.068, 0.062), 0.0)
 	for i in 6:
 		var z := -0.29 + i * 0.04
 		var hw := lerpf(0.018, 0.06, float(i) / 5.0)

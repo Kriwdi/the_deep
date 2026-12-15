@@ -199,10 +199,19 @@ static func thigh(suit: Color, side: float) -> Mesh:
 		var dark := suit.darkened(0.45)
 		_limb(st, [[-0.04, 0.0, 0.09, 0.09], [0.02, 0.0, 0.11, 0.115], [0.14, 0.0, 0.112, 0.115],
 				[0.3, 0.0, 0.088, 0.093], [0.42, 0.0, 0.074, 0.078]], 14,
-				func(_t: float, a: float, _p: Vector3) -> Color:
-					if cos(a) * side > 0.8:
-						return dark
+				func(t: float, a: float, _p: Vector3) -> Color:
+					var ca := cos(a) * side
+					if ca > 0.8:
+						return dark  # outer stretch panel
+					if absf(ca - 0.8) < 0.07 or absf(cos(a + 0.4)) < 0.05:
+						return suit.darkened(0.6)  # stitched seams
+					if t > 0.82 and sin(a) < -0.3:
+						return suit.lightened(0.08)  # knee flex zone
 					return suit)
+		# Thigh pocket on the outer left leg.
+		if side < 0.0:
+			MeshLib.box_into(hd, Vector3(-0.112, -0.16, 0.0), Vector3(0.012, 0.07, 0.05), dark)
+			MeshLib.box_into(hd, Vector3(-0.118, -0.105, 0.0), Vector3(0.01, 0.014, 0.052), BLACK)
 		if side > 0.0:  # dive knife strapped to the outer right thigh
 			var kp := Vector3(0.105, -0.24, 0.0)
 			MeshLib.box_into(hd, kp, Vector3(0.012, 0.08, 0.025), BLACK)
@@ -221,7 +230,11 @@ static func shin(suit: Color) -> Mesh:
 				[0.22, 0.01, 0.07, 0.08], [0.34, 0.0, 0.056, 0.06], [0.38, 0.0, 0.052, 0.055]], 14,
 				func(t: float, a: float, _p: Vector3) -> Color:
 					if t < 0.3 and sin(a) < -0.5:
+						if absf(sin(a) + 0.82) < 0.05 or absf(t - 0.15) < 0.02:
+							return Color(0.06, 0.06, 0.07)  # pad seam / tread
 						return Color(0.12, 0.12, 0.14)  # knee pad
+					if absf(cos(a)) < 0.06:
+						return suit.darkened(0.6)  # side seam
 					if t > 0.85:
 						return dark
 					return suit)

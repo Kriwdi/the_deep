@@ -16,7 +16,7 @@ signal exit_reached(diver: Node)
 const SEA_LEVEL := 0.0
 const STEP := 1.25
 const CHUNK := 40  # terrain cells per chunk side
-const LAST_ZONE := 2  # zones built so far
+const LAST_ZONE := 3  # zones built so far
 const CELLS_NEEDED := 3
 const BAND := 30.0  # detailed terrain continues this far past the map edge
 const WALL := 26.0  # invisible walls this far past the edge
@@ -31,6 +31,7 @@ var light_offset := 0.0  # the underwater light fades as if this much shallower
 var ambient_light := -1.0  # fixed light level without a day cycle (-1 = use the day)
 var water_shallow := Color(0.12, 0.62, 0.72)
 var water_deep := Color(0.01, 0.04, 0.12)
+var fog_scale := 1.0  # underwater fog density multiplier (still cave water is clearer)
 var cold_spots: Array[Dictionary] = []  # {c: Vector3, r: float, temp: float}
 var boat_node: Node3D  # Zone 1's dive boat
 var shore: Shore  # Zone 1's land above the sea
@@ -71,6 +72,15 @@ func _ready() -> void:
 		ambient_light = 0.55
 		water_shallow = Color(0.07, 0.36, 0.52)
 		water_deep = Color(0.01, 0.025, 0.08)
+	elif zone_index == 3:
+		use_day_cycle = false
+		tint_depth = 200.0
+		strain_free_depth = 126.0
+		light_offset = 110.0
+		ambient_light = 0.5
+		water_shallow = Color(0.1, 0.4, 0.42)
+		water_deep = Color(0.02, 0.06, 0.075)
+		fog_scale = 0.55
 	layout.generate(seed_value, zone_index)
 	caves = Caves.new(seed_value)
 	for t in layout.tunnels:
@@ -84,13 +94,16 @@ func _ready() -> void:
 	_far_noise.frequency = 0.004
 	_far_noise.fractal_octaves = 4
 	_build_terrain()
-	_build_roofs()
+	if zone_index != 3:
+		_build_roofs()  # Zone 3's roof is lifted over its air pockets: built after them
 	_build_backdrop()
 	_build_caves()
 	_build_sea_surface()
 	if zone_index == 2:
 		var tw := TwilightWrecks.new(self)
 		tw.build_set_pieces()
+	elif zone_index == 3:
+		CavernDepths.new(self).build_set_pieces()
 	else:
 		_build_spawn_area()
 		_build_air_pocket()
@@ -103,9 +116,13 @@ func _ready() -> void:
 	_build_tunnels()
 	_build_air_bell()
 	_build_safe_room()
+	if zone_index == 3:
+		_build_roofs()
 	_build_currents()
 	if zone_index == 2:
 		TwilightWrecks.new(self).scatter_decor()
+	elif zone_index == 3:
+		CavernDepths.new(self).scatter_decor()
 	else:
 		_scatter_decor()
 	_scatter_hazards()
@@ -127,7 +144,18 @@ func _build_roofs() -> void:
 	var rf := RockRoof.new()
 	rf.name = "Roof"
 	rf.zone = self
-	if zone_index == 2:
+	if zone_index == 3:
+		# A closed cave: the roof follows the floor, low over the passages
+		# and high over the caverns.
+		rf.area = Rect2(ZoneLayout.X_MIN - BAND, ZoneLayout.Z_MIN - BAND,
+				ZoneLayout.X_MAX - ZoneLayout.X_MIN + BAND * 2.0, ZoneLayout.Z_MAX - ZoneLayout.Z_MIN + BAND * 2.0)
+		rf.follow = true
+		rf.relief = 2.0
+		rf.tip_chance = 0.12
+		for pk in pockets:
+			rf.lifts.append(Vector4(pk.global_position.x, pk.global_position.z,
+					maxf(pk.half_size.x, pk.half_size.z) + 4.0, pk.global_position.y + pk.height + 2.5))
+	elif zone_index == 2:
 		rf.area = Rect2(ZoneLayout.X_MIN - BAND, ZoneLayout.Z_MIN - BAND,
 				ZoneLayout.X_MAX - ZoneLayout.X_MIN + BAND * 2.0, ZoneLayout.Z_MAX - ZoneLayout.Z_MIN + BAND * 2.0)
 		rf.base_y = -34.0
@@ -180,6 +208,8 @@ func current_at(p: Vector3) -> Vector3:
 func water_temperature(depth: float) -> float:
 	if zone_index == 2:
 		return lerpf(10.0, 7.5, clampf((depth - 66.0) / 60.0, 0.0, 1.0))
+	if zone_index == 3:
+		return lerpf(7.0, 4.5, clampf((depth - 130.0) / 60.0, 0.0, 1.0))
 	var surface := lerpf(17.0, 23.0, day_factor) if use_day_cycle else 16.0
 	return lerpf(surface, 8.0, clampf(depth / 60.0, 0.0, 1.0))
 
@@ -376,6 +406,11 @@ func _terrain_tint(p: Vector3) -> Color:
 		# Grey silt with rust-brown sediment streaks.
 		var streak := smoothstep(0.2, 0.7, _noise.get_noise_2d(p.x * 0.15, p.z * 0.15 + 40.0))
 		c = Color(0.78, 0.8, 0.84).lerp(Color(0.86, 0.68, 0.55), streak * 0.5)
+	elif zone_index == 3:
+		# Dark cave rock with ochre mineral bands and pale calcite.
+		var band := smoothstep(0.25, 0.65, _noise.get_noise_3d(p.x * 0.08, p.y * 0.6, p.z * 0.08))
+		var calc := smoothstep(0.45, 0.8, _noise.get_noise_2d(p.x * 0.3 + 70.0, p.z * 0.3))
+		c = Color(0.62, 0.6, 0.6).lerp(Color(0.8, 0.6, 0.4), band * 0.55).lerp(Color(0.92, 0.92, 0.88), calc * 0.4)
 	if p.y > 0.3:
 		c = Color(1.1, 1.07, 1.0).lerp(Color(0.92, 1.0, 0.85), clampf(p.y / 15.0, 0.0, 1.0))
 	var v := 0.94 + _noise.get_noise_2d(p.x * 0.7 + 90.0, p.z * 0.7) * 0.12
@@ -1556,15 +1591,18 @@ func _scatter_hazards() -> void:
 	var hz := Node3D.new()
 	hz.name = "Hazards"
 	add_child(hz)
-	var z2 := zone_index == 2
-	for i in (26 if z2 else 40):
+	var z2 := zone_index >= 2
+	var z3 := zone_index == 3
+	for i in (14 if z3 else 26 if z2 else 40):
 		var p := _random_floor_point(0.05, 1.0, 0.8)
 		var j := Jellyfish.new()
 		j.phase = _rng.randf() * 100.0
 		j.drift = _rng.randf_range(1.0, 3.0)
 		j.hue = _rng.randf_range(0.7, 0.78) if z2 else _rng.randf_range(0.8, 0.95)
 		j.position = p + Vector3(0, _rng.randf_range(3.0, 9.0), 0)
-		j.position.y = minf(j.position.y, -1.5)
+		j.position.y = minf(j.position.y, minf(-1.5, roof_height(j.position.x, j.position.z) - 2.5))
+		if z3:
+			j.hue = _rng.randf_range(0.42, 0.52)  # pale green cave jellies
 		hz.add_child(j)
 	for i in (30 if z2 else 55):
 		var ids := ["kelp_hollow", "hollow_path"] if i < 12 else []
@@ -1575,7 +1613,7 @@ func _scatter_hazards() -> void:
 	# Moray eels hide in holes in the gorge and basin walls.
 	var placed := 0
 	for attempt in 160:
-		if placed >= (30 if z2 else 16):
+		if placed >= (38 if z3 else 30 if z2 else 16):
 			break
 		var p := _random_floor_point(0.1, 1.0, 0.2)
 		var a := _rng.randf() * TAU
@@ -1632,6 +1670,12 @@ func _scatter_loot() -> void:
 		wood_table = [["oxygen", 32], ["battery", 22], ["warmth", 22], ["flare", 14], ["medkit", 6], ["pearl", 8]]
 		rust_table = [["oxygen", 24], ["battery", 14], ["warmth", 14], ["flare", 8], ["medkit", 14], ["coin", 20], ["relic", 6]]
 		rust_share = 0.6
+	elif zone_index == 3:
+		# The mine: miners' lockers with batteries and medkits; the cold
+		# makes heat packs precious; ore and relics in the strong boxes.
+		wood_table = [["oxygen", 32], ["battery", 24], ["warmth", 24], ["flare", 12], ["medkit", 8]]
+		rust_table = [["oxygen", 24], ["battery", 16], ["warmth", 16], ["flare", 6], ["medkit", 16], ["coin", 16], ["relic", 6]]
+		rust_share = 0.55
 	var spots: Array = []  # [ids, count]
 	for e in [[["wreck_basin"], 3], [["ruins"], 3], [["coral_garden"], 2], [["kelp_hollow"], 2],
 			[["lagoon"], 1], [["sink_rim"], 2], [["cenote"], 2], [["kelp"], 3], [["terraces"], 3],
@@ -1741,7 +1785,7 @@ func _build_guide_lights() -> void:
 
 ## Sign text key for a place: "sign_<id>" in Zone 1, "sign2_<id>" in Zone 2.
 func _sk(id: String) -> String:
-	return ("sign2_" if zone_index == 2 else "sign_") + id
+	return ("sign_" if zone_index == 1 else "sign%d_" % zone_index) + id
 
 
 ## Wooden signposts at the junctions (localised, see _refresh_signs).

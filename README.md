@@ -45,8 +45,8 @@ Every push to `main` is tested and built by GitHub Actions:
 
 - Engine: Godot **4.3** (standard build, GDScript). Open `project.godot`.
 - Run the automated test: `godot --headless --path . res://tests/smoke_test.tscn` (exit code 0 = all checks pass).
-- Stuck test (a bot swims every route and tunnel): `godot --headless --path . res://tests/stuck_test.tscn -- <seed> [z2]` (`z2` = Zone 2).
-- Hole test (no way out of the level into the void): `godot --headless --path . res://tests/hole_test.tscn -- <seed> [z2]`.
+- Stuck test (a bot swims every route and tunnel): `godot --headless --path . res://tests/stuck_test.tscn -- <seed> [z2|z3]` (`z2` = Zone 2, `z3` = Zone 3).
+- Hole test (no way out of the level into the void): `godot --headless --path . res://tests/hole_test.tscn -- <seed> [z2|z3]`.
 - Top-down map of a seed: `godot --headless --path . --script res://tools/map_preview.gd -- <seed> map.png [zone]`.
 - Network test: start `godot --headless --path . res://tests/net_test.tscn -- host` and then `... -- client` in a second terminal.
 - Regenerate sounds: `python3 tools/gen_audio.py` (needs numpy).

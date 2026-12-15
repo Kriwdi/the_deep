@@ -49,6 +49,7 @@ var _nz := 0
 var _open := PackedFloat32Array()
 var _sw := PackedFloat32Array()
 var _swd := PackedFloat32Array()
+var _swc := PackedFloat32Array()  # weighted cave headroom (Zone 3)
 var _style := PackedByteArray()
 
 
@@ -72,6 +73,8 @@ func generate(seed_value: int, zone: int = 1) -> void:
 	_open.resize(_nx * _nz)
 	_sw.resize(_nx * _nz)
 	_swd.resize(_nx * _nz)
+	_swc.resize(_nx * _nz)
+	_swc.fill(0.0)
 	_style.resize(_nx * _nz)
 	_open.fill(0.0)
 	_sw.fill(0.0)
@@ -79,6 +82,8 @@ func generate(seed_value: int, zone: int = 1) -> void:
 	_style.fill(Style.PLAIN)
 	if zone_index == 2:
 		_define_z2()
+	elif zone_index == 3:
+		_define_z3()
 	else:
 		_define()
 	for b in basins:
@@ -246,6 +251,65 @@ func _define_z2() -> void:
 	route.append(Vector3(fc.x, -114.0, fc.y))
 
 
+## Zone 3 – "Cavern Depths", map "Flooded Mine" (GDD section 4): the same
+## roles as Zone 2 (start, two routes, two dead ends, a central cavern, a
+## side cavern, the shaft down, two tunnels, the deep cavern with the safe
+## room) but closed in by a rock roof that follows the floor ("clear" is
+## the headroom), so the passages are low and tight and only the caverns
+## open up.
+func _define_z3() -> void:
+	basins.append({"id": "lagoon", "c": _xz(-64, 6), "r": 22.0, "depth": 132.0, "wall": 10.0, "style": Style.BASIN, "prog": 0.0, "clear": 16.0})
+	# Mine Gallery: the old haulage way, narrow and winding (route 1).
+	paths.append({"id": "kelp", "wall": 6.0, "style": Style.PLAIN, "prog": Vector2(0.05, 0.38), "clear": 8.0, "pts": [
+			_v(-76, -16, 133.0, 5.5, 1.5), _v(-104, -48, 135.0, 5.0), _v(-96, -90, 137.0, 5.5), _v(-128, -126, 140.0, 5.0),
+			_v(-116, -170, 143.0, 5.5), _v(-74, -200, 147.0, 6.0), _v(-36, -232, 151.0, 8.0, 2.0)]})
+	# Crystal Rift: a wider natural fissure with ledges (route 2).
+	paths.append({"id": "terraces", "wall": 10.0, "style": Style.TERRACE, "prog": Vector2(0.05, 0.38), "clear": 13.0, "pts": [
+			_v(-44, -14, 133.0, 10.0, 1.5), _v(-10, -56, 136.0, 12.0), _v(38, -96, 139.0, 13.0), _v(64, -142, 142.0, 13.0),
+			_v(56, -186, 146.0, 14.0), _v(28, -214, 149.0, 12.0), _v(4, -234, 151.0, 11.0, 2.0)]})
+	paths.append({"id": "hollow_path", "wall": 6.0, "style": Style.PLAIN, "prog": Vector2(0.22, 0.24), "clear": 7.0, "pts": [
+			_v(-128, -126, 140.0, 4.5, 1.0), _v(-160, -112, 141.0, 4.5), _v(-182, -88, 143.0, 5.5, 2.0)]})
+	basins.append({"id": "kelp_hollow", "c": _xz(-188, -78), "r": 15.0, "depth": 145.0, "wall": 8.0, "style": Style.BASIN, "prog": 0.24, "clear": 12.0})
+	paths.append({"id": "garden_path", "wall": 8.0, "style": Style.PLAIN, "prog": Vector2(0.25, 0.27), "clear": 8.0, "pts": [
+			_v(64, -142, 142.0, 6.0, 1.0), _v(104, -150, 144.0, 6.0), _v(134, -176, 146.0, 7.0, 2.0)]})
+	basins.append({"id": "coral_garden", "c": _xz(140, -186), "r": 16.0, "depth": 148.0, "wall": 9.0, "style": Style.BASIN, "prog": 0.27, "clear": 13.0})
+	basins.append({"id": "wreck_basin", "c": _xz(-14, -276), "r": 44.0, "depth": 156.0, "wall": 11.0, "style": Style.BASIN, "prog": 0.42, "clear": 26.0})
+	paths.append({"id": "ruins_path", "wall": 7.0, "style": Style.PLAIN, "prog": Vector2(0.45, 0.47), "clear": 8.0, "pts": [
+			_v(-46, -294, 157.0, 6.0, 1.0), _v(-86, -312, 159.0, 6.0), _v(-118, -304, 161.0, 7.0, 2.0)]})
+	basins.append({"id": "ruins", "c": _xz(-130, -300), "r": 20.0, "depth": 163.0, "wall": 9.0, "style": Style.BASIN, "prog": 0.47, "clear": 16.0})
+	paths.append({"id": "to_sink", "wall": 10.0, "style": Style.PLAIN, "prog": Vector2(0.48, 0.52), "clear": 11.0, "pts": [
+			_v(12, -314, 157.0, 11.0, 1.0), _v(22, -330, 158.0, 11.0, 1.0)]})
+	var sc := _xz(28, -364)
+	sink = {"c": sc, "r_top": 27.0, "r_out": 23.0, "r_in": 18.0, "r_bot": 11.0, "top": 160.0, "bottom": 186.0}
+	basins.append({"id": "sink_rim", "c": sc, "r": 31.0, "depth": 160.0, "wall": 9.0, "style": Style.BASIN, "prog": 0.55, "clear": 18.0})
+	basins.append({"id": "cenote", "c": _xz(8, -510), "r": 34.0, "depth": 190.0, "wall": 8.0, "style": Style.BASIN, "prog": 0.92, "clear": 22.0})
+	var fc: Vector2 = basins[-1].c
+	var long_pts: Array[Vector3] = [
+		_p3(sc + _xz(0.85, -0.5).normalized() * 8.0, -183.2),
+		_p3(_jxz(70, -388), -184.5), _p3(_jxz(88, -420), -185.0), _p3(_jxz(76, -452), -186.5),
+		_p3(_jxz(46, -480), -187.5), _p3(fc + _xz(0.55, 0.84).normalized() * 28.0, -187.0)]
+	tunnels.append({"id": "tunnel_long", "pts": long_pts, "r": 3.1, "prog": Vector2(0.66, 0.88)})
+	var short_pts: Array[Vector3] = [
+		_p3(sc + _xz(-0.45, -0.9).normalized() * 8.0, -183.4),
+		_p3(_jxz(12, -402), -185.0), _p3(_jxz(2, -440), -186.0), _p3(fc + _xz(-0.2, 1.0).normalized() * 28.0, -187.2)]
+	tunnels.append({"id": "tunnel_short", "pts": short_pts, "r": 2.5, "prog": Vector2(0.66, 0.8)})
+	bell = {"c": long_pts[2] + Vector3(0, 4.5, 0), "r": Vector3(7.0, 6.0, 7.0)}
+	route.clear()
+	var st: Dictionary = basins[0]
+	route.append(Vector3(st.c.x, -st.depth + 6.0, st.c.y))
+	for v in path("terraces").pts:
+		route.append(Vector3(v.x, -v.z + 4.0, v.y))
+	var wb := basin("wreck_basin")
+	route.append(Vector3(wb.c.x, -wb.depth + 6.0, wb.c.y))
+	for v in path("to_sink").pts:
+		route.append(Vector3(v.x, -v.z + 4.0, v.y))
+	route.append(Vector3(sc.x, -170.0, sc.y))
+	route.append(Vector3(sc.x, -180.0, sc.y))
+	for v in short_pts:
+		route.append(v)
+	route.append(Vector3(fc.x, -180.0, fc.y))
+
+
 func basin(id: String) -> Dictionary:
 	for b in basins:
 		if b.id == id:
@@ -299,12 +363,13 @@ func _cell_pos(ix: int, iz: int) -> Vector2:
 	return Vector2(X_MIN + ix * CELL, Z_MAX - iz * CELL)
 
 
-func _write(i: int, a: float, depth: float, style: int) -> void:
+func _write(i: int, a: float, depth: float, style: int, clear: float = 0.0) -> void:
 	if a <= 0.0:
 		return
 	var w := a * a * a * a + 0.0001
 	_sw[i] += w
 	_swd[i] += w * depth
+	_swc[i] += w * clear
 	if a > _open[i]:
 		_open[i] = a
 		_style[i] = style
@@ -325,8 +390,11 @@ func _stamp_basin(b: Dictionary) -> void:
 			var re := r * (1.0 + 0.16 * _land2.get_noise_2d(cos(ang) * 40.0 + c.x, sin(ang) * 40.0 + c.y))
 			var a := 1.0 - clampf((d - re) / wall, 0.0, 1.0)
 			var bowl := 1.0 - clampf(d / r, 0.0, 1.0)
-			var depth: float = b.depth * (0.8 + 0.2 * bowl * bowl)
-			_write(iz * _nx + ix, a, depth, b.style)
+			# A bowl: the rim is shallower (in the deep caves by at most 6 m,
+			# or the rims would rise into walls between the passages).
+			var rise: float = b.depth * 0.2 if zone_index < 3 else minf(b.depth * 0.2, 6.0)
+			var depth: float = b.depth - rise * (1.0 - bowl * bowl)
+			_write(iz * _nx + ix, a, depth, b.style, float(b.get("clear", 0.0)))
 	var n := int(PI * r * r / 45.0)
 	for k in n:
 		var ang2 := _rng.randf() * TAU
@@ -365,7 +433,7 @@ func _stamp_path(path: Dictionary) -> void:
 				var d := _cell_pos(ix, iz).distance_to(c)
 				if d > reach:
 					continue
-				_write(iz * _nx + ix, 1.0 - clampf((d - w) / wall, 0.0, 1.0), v.z, path.style)
+				_write(iz * _nx + ix, 1.0 - clampf((d - w) / wall, 0.0, 1.0), v.z, path.style, float(path.get("clear", 0.0)))
 		if j % 3 == 0:
 			samples.append({"p": c, "depth": v.z, "w": w, "id": path.id,
 					"prog": lerpf(prog.x, prog.y, float(j) / dense.size())})
@@ -395,6 +463,29 @@ func field(x: float, z: float) -> Vector3:
 	var d := lerpf(lerpf(_dep(i00), _dep(i10), tx), lerpf(_dep(i01), _dep(i11), tx), tz)
 	var st := _style[(iz + int(tz + 0.5)) * _nx + ix + int(tx + 0.5)]
 	return Vector3(o, d, st)
+
+
+## Cave headroom (Zone 3): how far the roof stays above the carved floor
+## depth here, blended between the passages and caverns like the depth.
+func headroom(x: float, z: float) -> float:
+	var fx := clampf((x - X_MIN) / CELL, 0.0, _nx - 1.001)
+	var fz := clampf((Z_MAX - z) / CELL, 0.0, _nz - 1.001)
+	var ix := int(fx)
+	var iz := int(fz)
+	var tx := fx - ix
+	var tz := fz - iz
+	var i00 := iz * _nx + ix
+	var i01 := i00 + _nx
+	return lerpf(lerpf(_clr(i00), _clr(i00 + 1), tx), lerpf(_clr(i01), _clr(i01 + 1), tx), tz)
+
+
+## The carved floor depth (without the wall and terrace shaping).
+func carved_depth(x: float, z: float) -> float:
+	return field(x, z).y
+
+
+func _clr(i: int) -> float:
+	return _swc[i] / _sw[i] if _sw[i] > 0.0 else 0.0
 
 
 func _dep(i: int) -> float:

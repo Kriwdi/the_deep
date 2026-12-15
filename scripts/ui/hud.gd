@@ -146,7 +146,7 @@ func _ready() -> void:
 	show_title(Loc.t("zone_title_top", [zi]), Loc.t("zone_short_%d" % zi), Loc.t("zone_depths_%d" % zi), 1.5)
 	show_message(Loc.t("goal") if zi == 1 else Loc.t("goal_%d" % zi))
 	if dive.zone.supply_crate and not dive.zone.supply_crate.opened:
-		show_message(Loc.t("msg_supply_%d" % mini(zi, 2)))
+		show_message(Loc.t("msg_supply_%d" % mini(zi, Zone.LAST_ZONE)))
 
 
 ## A big centred title card that fades in, holds and fades out: the zone's

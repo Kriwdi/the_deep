@@ -17,9 +17,10 @@ func _ready() -> void:
 
 func _run() -> void:
 	var args := Array(OS.get_cmdline_user_args())
-	# "z2" anywhere in the arguments tests zone 2 instead of zone 1.
-	var zone_i := 2 if args.has("z2") else 1
+	# "z2" / "z3" anywhere in the arguments tests that zone instead of zone 1.
+	var zone_i := 2 if args.has("z2") else 3 if args.has("z3") else 1
 	args.erase("z2")
+	args.erase("z3")
 	await get_tree().process_frame
 	Net.start_solo()
 	GameState.new_seed()

@@ -19,19 +19,43 @@ var disc := Vector3.ZERO
 ## Mean roof height and how much it varies.
 var base_y := -30.0
 var relief := 5.0
+## Zone 3: the roof follows the carved floor at the layout's headroom
+## instead of a fixed height (low passages, tall caverns).
+var follow := false
+## Spots where the roof is pushed up (x, z, radius, min height): air pockets.
+var lifts: Array[Vector4] = []
+## Share of cells that grow a stalactite.
+var tip_chance := 0.05
 
 var _noise := FastNoiseLite.new()
 var _crag := FastNoiseLite.new()
 
 
 func height(x: float, z: float) -> float:
-	var h := base_y + _noise.get_noise_2d(x, z) * relief
-	h -= maxf(0.0, _crag.get_noise_2d(x, z)) * 4.0  # hanging ribs and knobs
+	var h: float
+	if follow:
+		var room := zone.layout.headroom(x, z)
+		h = -zone.layout.carved_depth(x, z) + room + _noise.get_noise_2d(x, z) * relief * clampf(room / 10.0, 0.5, 2.0)
+		h -= maxf(0.0, _crag.get_noise_2d(x, z)) * minf(4.0, room * 0.25)
+	else:
+		h = base_y + _noise.get_noise_2d(x, z) * relief
+		h -= maxf(0.0, _crag.get_noise_2d(x, z)) * 4.0  # hanging ribs and knobs
+	for l in lifts:
+		var d := Vector2(x, z).distance_to(Vector2(l.x, l.y))
+		if d < l.z * 1.6:
+			h = maxf(h, lerpf(l.w, h, smoothstep(l.z, l.z * 1.6, d)))
 	if disc.z > 0.0:
 		# A dome: higher in the middle of the disc.
 		var r := Vector2(x, z).distance_to(Vector2(disc.x, disc.y)) / disc.z
 		h += (1.0 - clampf(r, 0.0, 1.0)) * relief * 1.2
 	return h
+
+
+func _near_lift(x: float, z: float) -> bool:
+	for l in lifts:
+		if Vector2(x, z).distance_to(Vector2(l.x, l.y)) < l.z * 1.7:
+			return true
+	return false
 
 
 func covers(x: float, z: float) -> bool:
@@ -100,10 +124,13 @@ func _chunk(x0: int, z0: int, x1: int, z1: int, nx: int, grow: PackedByteArray, 
 			# Wound to face down.
 			for tri in [[p00, p01, p10], [p10, p01, p11]]:
 				for v in tri:
-					st.set_color(col.darkened(clampf((v.y - base_y) * 0.04, -0.2, 0.3)))
+					var ref := base_y
+					if follow:
+						ref = -zone.layout.carved_depth(v.x, v.z) + zone.layout.headroom(v.x, v.z)
+					st.set_color(col.darkened(clampf((v.y - ref) * 0.04, -0.2, 0.3)))
 					st.add_vertex(v)
 					faces.append(v)
-			if rng.randf() < 0.05:
+			if rng.randf() < tip_chance and not _near_lift(xa, za):
 				tips.append(Vector3(xa + rng.randf() * STEP, 0, za + rng.randf() * STEP))
 	if not any:
 		return
@@ -111,6 +138,8 @@ func _chunk(x0: int, z0: int, x1: int, z1: int, nx: int, grow: PackedByteArray, 
 	for t in tips:
 		var top := Vector3(t.x, height(t.x, t.z) + 0.5, t.z)
 		var len := rng.randf_range(0.8, 2.6)
+		if follow:
+			len = minf(len, zone.layout.headroom(t.x, t.z) * 0.22)
 		var r := len * rng.randf_range(0.18, 0.28)
 		var pts: Array = [top, top + Vector3(rng.randf_range(-0.1, 0.1), -len * 0.5, 0), top + Vector3(rng.randf_range(-0.15, 0.15), -len, rng.randf_range(-0.1, 0.1))]
 		MeshLib.tube_into(st, pts, [r, r * 0.55, 0.02], 6, col.darkened(0.1), col.lightened(0.1))

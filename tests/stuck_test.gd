@@ -76,9 +76,10 @@ func _report_blockers() -> void:
 
 func _run() -> void:
 	var args := Array(OS.get_cmdline_user_args())
-	# "z2" anywhere in the arguments tests zone 2 instead of zone 1.
-	var zone_i := 2 if args.has("z2") else 1
+	# "z2" / "z3" anywhere in the arguments tests that zone instead of zone 1.
+	var zone_i := 2 if args.has("z2") else 3 if args.has("z3") else 1
 	args.erase("z2")
+	args.erase("z3")
 	await get_tree().process_frame
 	Net.start_solo()
 	GameState.new_seed()
@@ -152,7 +153,7 @@ func _run() -> void:
 				await get_tree().physics_frame
 			var p0 := d.global_position
 			var away := (Vector3(s.p.x, -2.0, s.p.y) - p0).normalized()
-			if zone_i == 2:
+			if zone_i >= 2:
 				# Deep zone: back to the middle of the channel, not straight
 				# up (that would be into a deck when pushed into a hull).
 				away = (Vector3(s.p.x, z.floor_height(s.p.x, s.p.y) + 4.0, s.p.y) - p0)

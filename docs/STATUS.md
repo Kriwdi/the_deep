@@ -2,6 +2,20 @@
 
 What exists in the game today, mapped to the GDD. Update this file with every feature.
 
+## v0.9 – Zone 3 "Cavern Depths"
+
+- **Zone 3 – Cavern Depths**, map "Flooded Mine" (130–190 m, `ZoneLayout._define_z3`, `CavernDepths`): a closed cave system. The rock roof follows the floor (`ZoneLayout.headroom`, `RockRoof.follow`), so the passages are low and tight (about 8 m) and only the caverns open up; the roof is pushed up over the air pockets. Dark, with a green-black water colour, and cold (7 → 4.5 °C), so heat packs matter.
+  - Arrival in the old **mine lift**: a timber-and-iron cage with a caged lamp, its cable running up into the shaft; the start pack rode down in it.
+  - **Mine Gallery** (narrow route): timber sets every few metres (round colliders on the posts), rails on sleepers, hanging lamps, ore carts.
+  - **Crystal Rift** (wider route with ledges and the air pocket): glowing crystal clusters along the walls.
+  - **Crystal Grotto** (the great cavern): giant cyan, violet and green crystal clusters that light the cave, a crystal pillar from floor to roof, the old rescue bell, pale cave fish.
+  - Side caverns: the **Bone Hall** (the skeleton of a giant: spine, ribs to swim between, a huge skull), the **Collapsed Shaft** (caved-in timbers, a tipped cart, rubble) and the **Warm Springs** (mineral chimneys, glowing mats, bubbles, warm water that eases the cold).
+  - The **Shaft** (160–186 m), the two tunnels and the deep cavern with the safe room (190 m).
+  - Stalagmites, glowing cave fungus, mine debris, pale crabs and cave fish; pale green jellyfish, more morays in the walls; miners' lockers with more batteries and heat packs.
+- Zone 2's hatch now leads down to Zone 3 (the menu's start zone goes up to 3).
+- **Polish:** the moray's mouth is dark inside (no longer pink); the wetsuit legs have seams, a thigh pocket and a treaded knee pad; reef fish have more natural, less saturated colours.
+- Tests: smoke covers the descent to Zone 3 (roof, warm springs, pockets cleared by the roof); stuck and hole tests take `z3`; screenshots have a `zone3` mode.
+
 ## v0.8.1 – first-person body and fish polish
 
 - **Looking down in first person** shows your two legs and the big fins below you: the chest, vest and tank (which hung into the view as dark blocks) are hidden in first person, and the body hangs upright when you stay still.

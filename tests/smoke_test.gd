@@ -293,6 +293,43 @@ func _run() -> void:
 	await wait(0.2)
 	check(dv.hud._overlay_kind == "complete", "Zone 2 can be completed")
 	get_tree().paused = false
+	# Zone 3: down the hatch again.
+	main.host_next_zone()
+	await wait(1.5)
+	dv = main.dive
+	d = dv.local_diver
+	z = dv.zone
+	check(z.zone_index == 3 and dv.data.get("zone") == 3, "Zone 2's hatch leads down to Zone 3")
+	check(d.underwater and d.global_position.y < -120.0, "Zone 3 starts deep in the mine at the lift")
+	check(z.pockets.size() == 4, "Zone 3 has an air pocket, a rescue bell, an air bell and a safe room")
+	check(z.cell_spots.size() == Zone.CELLS_NEEDED, "power cells are hidden in Zone 3")
+	check(z.find_children("MineLift", "", true, false).size() == 1, "the mine lift is at the start")
+	var crates3 := z.find_children("*", "LootCrate", true, false).size()
+	check(crates3 >= 25, "Zone 3 has loot crates (%d)" % crates3)
+	# A closed cave: a roof everywhere over the route, low in the passages.
+	var roofed := 0
+	var low := 0
+	for k in 20:
+		var rp := z.route_point(k / 19.0 * 0.5)
+		var rh := z.roof_height(rp.x, rp.z)
+		if rh < INF:
+			roofed += 1
+			if rh - z.floor_height(rp.x, rp.z) < 30.0:
+				low += 1
+	check(roofed == 20 and low >= 15, "Zone 3 is roofed over, with low passages (%d/%d)" % [roofed, low])
+	for pk3 in z.pockets:
+		var top: float = pk3.global_position.y + pk3.height + 1.0
+		if z.roof_height(pk3.global_position.x, pk3.global_position.z) < top:
+			check(false, "the roof clears the air pocket %s" % pk3.name)
+	var spring: Vector2 = z.layout.basin("coral_garden").c
+	var wp := Vector3(spring.x, z.floor_height(spring.x, spring.y) + 2.0, spring.y)
+	check(z.water_temperature_at(wp) > 15.0 and z.water_temperature_at(z.route_point(0.3)) < 7.0, "the warm springs are warm in the cold mine")
+	var fc3: Vector2 = z.layout.basin("cenote").c
+	check(z.floor_height(fc3.x, fc3.y) < -180.0, "Zone 3 goes below 180 m")
+	dv._rpc_zone_complete()
+	await wait(0.2)
+	check(dv.hud._overlay_kind == "complete", "Zone 3 can be completed")
+	get_tree().paused = false
 	main.leave_to_menu()
 	await wait(0.5)
 

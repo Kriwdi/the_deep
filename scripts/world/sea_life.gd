@@ -5,12 +5,13 @@ class_name SeaLife
 static var _mats: Dictionary = {}
 
 const FISH := {
-	"reef": {"len": 0.22, "w": 0.045, "h": 0.075, "body": Color(1.0, 0.45, 0.08), "fin": Color(1.0, 0.5, 0.1), "pattern": "bands"},
-	"tang": {"len": 0.3, "w": 0.035, "h": 0.12, "body": Color(0.12, 0.32, 0.95), "fin": Color(1.0, 0.85, 0.1), "pattern": "tang"},
-	"yellow": {"len": 0.2, "w": 0.03, "h": 0.1, "body": Color(1.0, 0.88, 0.1), "fin": Color(1.0, 0.95, 0.5), "pattern": "plain"},
+	"reef": {"len": 0.22, "w": 0.045, "h": 0.075, "body": Color(0.88, 0.42, 0.12), "fin": Color(0.8, 0.4, 0.14), "pattern": "bands"},
+	"tang": {"len": 0.3, "w": 0.035, "h": 0.12, "body": Color(0.16, 0.3, 0.72), "fin": Color(0.85, 0.72, 0.2), "pattern": "tang"},
+	"yellow": {"len": 0.2, "w": 0.03, "h": 0.1, "body": Color(0.9, 0.78, 0.2), "fin": Color(0.85, 0.8, 0.5), "pattern": "plain"},
 	"sardine": {"len": 0.18, "w": 0.024, "h": 0.034, "body": Color(0.82, 0.86, 0.92), "fin": Color(0.7, 0.75, 0.8), "pattern": "sardine"},
-	"angel": {"len": 0.24, "w": 0.028, "h": 0.15, "body": Color(0.95, 0.85, 0.25), "fin": Color(0.2, 0.4, 0.9), "pattern": "angel"},
-	"parrot": {"len": 0.55, "w": 0.09, "h": 0.14, "body": Color(0.15, 0.75, 0.6), "fin": Color(1.0, 0.5, 0.7), "pattern": "scales"},
+	"angel": {"len": 0.24, "w": 0.028, "h": 0.15, "body": Color(0.82, 0.74, 0.3), "fin": Color(0.22, 0.36, 0.7), "pattern": "angel"},
+	"parrot": {"len": 0.55, "w": 0.09, "h": 0.14, "body": Color(0.2, 0.58, 0.5), "fin": Color(0.78, 0.48, 0.56), "pattern": "scales"},
+	"cave": {"len": 0.14, "w": 0.02, "h": 0.034, "body": Color(0.86, 0.8, 0.78), "fin": Color(0.9, 0.84, 0.82), "pattern": "plain"},
 	"grouper": {"len": 0.85, "w": 0.16, "h": 0.2, "body": Color(0.45, 0.33, 0.25), "fin": Color(0.35, 0.25, 0.2), "pattern": "spots"},
 }
 
@@ -76,7 +77,7 @@ static func _fish_profile(t: float) -> float:
 
 
 static func fish_mesh(kind: String) -> ArrayMesh:
-	return MeshLib.cached("fish2_" + kind, func() -> ArrayMesh:
+	return MeshLib.cached("fish3_" + kind, func() -> ArrayMesh:
 		var f: Dictionary = FISH[kind]
 		var L: float = f.len
 		var body_len := L * 0.78
