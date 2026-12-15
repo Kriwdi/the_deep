@@ -492,7 +492,7 @@ func _run_zone3() -> void:
 	dv.hud._help.visible = false
 	var lay: ZoneLayout = z.layout
 	var sp := d.global_position
-	place(d, sp, 0.6, -0.15)
+	place(d, sp, z.spawn_yaw, -0.15)
 	d.mode = Diver.Mode.SWIM
 	await hold(d, sp, Vector3.ZERO, 120)
 	await shot("90_z3_arrival", 1)
@@ -506,6 +506,12 @@ func _run_zone3() -> void:
 		d.set_flashlight(true)
 		await hold(d, p, Vector3.ZERO, 60)
 		await shot(e[1], 1)
+		if e[0] == "kelp":
+			for k in 4:
+				var q := p + Vector3(-sin(yaw), 0, -cos(yaw)) * (2.0 + k * 2.5)
+				z.silt.stir(Vector3(q.x, z.floor_height(q.x, q.z) + 0.6, q.z), 1.0)
+			await hold(d, p, Vector3.ZERO, 90)
+			await shot("91b_z3_silt", 1)
 	var cam := Camera3D.new()
 	cam.far = 400.0
 	z.add_child(cam)

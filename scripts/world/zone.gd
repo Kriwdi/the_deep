@@ -31,6 +31,7 @@ var light_offset := 0.0  # the underwater light fades as if this much shallower
 var ambient_light := -1.0  # fixed light level without a day cycle (-1 = use the day)
 var water_shallow := Color(0.12, 0.62, 0.72)
 var water_deep := Color(0.01, 0.04, 0.12)
+var silt: SiltCloud  # Zone 3: silt kicked up near the floor
 var fog_scale := 1.0  # underwater fog density multiplier (still cave water is clearer)
 var cold_spots: Array[Dictionary] = []  # {c: Vector3, r: float, temp: float}
 var boat_node: Node3D  # Zone 1's dive boat
@@ -39,6 +40,7 @@ var blocked: Array[Vector3] = []  # (x, z, radius): set-piece footprints kept cl
 var day_factor := 1.0  # set by Atmosphere; affects water temperature
 var use_day_cycle := true  # GDD: only Zone 1 has a day cycle
 var spawn_point := Vector3.ZERO
+var spawn_yaw := 0.0  # which way divers face on arrival
 var safe_room: AirPocket
 var revive_station: ReviveStation
 var roofs: Array[RockRoof] = []
@@ -118,6 +120,9 @@ func _ready() -> void:
 	_build_safe_room()
 	if zone_index == 3:
 		_build_roofs()
+		silt = SiltCloud.new()
+		silt.name = "Silt"
+		add_child(silt)
 	_build_currents()
 	if zone_index == 2:
 		TwilightWrecks.new(self).scatter_decor()

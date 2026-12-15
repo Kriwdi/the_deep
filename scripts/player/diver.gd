@@ -44,6 +44,8 @@ var strain := 0.0
 var battery := 100.0
 var exhausted := false
 var sprinting := false
+var _silt_t := 0.0
+var _silt_last := Vector3.INF
 var drowning := false
 var money := 0
 var max_depth := 0.0
@@ -1023,8 +1025,26 @@ func _find_focus() -> Node:
 
 # ---------------------------------------------------------------- visuals
 
+## Zone 3: racing along close to the cave floor kicks up silt (runs on every
+## peer for every diver, from the synced sprint flag and position).
+func _stir_silt(delta: float) -> void:
+	if zone == null or zone.silt == null or dead or not underwater:
+		return
+	var moved := 0.0 if _silt_last == Vector3.INF else global_position.distance_to(_silt_last) / maxf(delta, 0.001)
+	_silt_last = global_position
+	_silt_t -= delta
+	if _silt_t > 0.0 or not (sprinting or moved > SWIM_SPEED * 1.15):
+		return
+	var fl := zone.floor_height(global_position.x, global_position.z)
+	var gap := global_position.y - fl
+	if gap < 1.8:
+		_silt_t = 0.3
+		zone.silt.stir(Vector3(global_position.x, fl + 0.6, global_position.z), 1.0 - gap / 2.4)
+
+
 func _process(delta: float) -> void:
 	_t += delta
+	_stir_silt(delta)
 	if is_local:
 		focus = null if dead else _find_focus()
 		# Outline what we aim at, only when it is close.

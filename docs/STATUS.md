@@ -2,6 +2,14 @@
 
 What exists in the game today, mapped to the GDD. Update this file with every feature.
 
+## v0.9.1 – Zone 3 tuning
+
+- **Silt-out** (`SiltCloud`): in the caves, racing along close to the floor (sprinting or swimming fast within about 1.8 m of it) kicks up brown silt clouds that hang for about 12 s and thicken the murk for anyone inside them. Every peer stirs the clouds from the synced sprint flag, so the whole team sees the same murk: lead slowly, or blind the divers behind you.
+- **Glow worms** hang on threads from the passage roofs, a faint starry sky in the dark.
+- The Crystal Grotto's pillar is a bundle of crystals grown together, with clusters at its foot and short ones hanging from the roof.
+- Divers arrive facing the way on (`Zone.spawn_yaw`) instead of a wall.
+- Darker, clearer cave water (`Zone.fog_scale`); the deep basins are flatter so their rims no longer rise into walls between the passages.
+
 ## v0.9 – Zone 3 "Cavern Depths"
 
 - **Zone 3 – Cavern Depths**, map "Flooded Mine" (130–190 m, `ZoneLayout._define_z3`, `CavernDepths`): a closed cave system. The rock roof follows the floor (`ZoneLayout.headroom`, `RockRoof.follow`), so the passages are low and tight (about 8 m) and only the caverns open up; the roof is pushed up over the air pockets. Dark, with a green-black water colour, and cold (7 → 4.5 °C), so heat packs matter.

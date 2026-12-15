@@ -324,6 +324,13 @@ func _run() -> void:
 	var spring: Vector2 = z.layout.basin("coral_garden").c
 	var wp := Vector3(spring.x, z.floor_height(spring.x, spring.y) + 2.0, spring.y)
 	check(z.water_temperature_at(wp) > 15.0 and z.water_temperature_at(z.route_point(0.3)) < 7.0, "the warm springs are warm in the cold mine")
+	check(z.silt != null, "Zone 3 has stirrable silt")
+	var sp3 := z.route_point(0.2)
+	d.global_position = Vector3(sp3.x, z.floor_height(sp3.x, sp3.z) + 1.0, sp3.z)
+	d.sprinting = true
+	await wait(1.2)
+	d.sprinting = false
+	check(z.silt.density_at(d.global_position) > 0.15, "racing along the floor stirs up silt (%.2f)" % z.silt.density_at(d.global_position))
 	var fc3: Vector2 = z.layout.basin("cenote").c
 	check(z.floor_height(fc3.x, fc3.y) < -180.0, "Zone 3 goes below 180 m")
 	dv._rpc_zone_complete()

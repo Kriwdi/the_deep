@@ -103,7 +103,7 @@ func _sync_divers() -> void:
 		divers_root.add_child(d)
 		var slot: int = Net.players[id].get("color", 0)
 		d.global_position = zone.spawn_point + Vector3(slot % 3 * 1.6, 0, slot / 3 * 1.6)
-		d.cam_yaw.rotation.y = 0.0
+		d.cam_yaw.rotation.y = zone.spawn_yaw
 		if d.is_local:
 			local_diver = d
 			d.died.connect(_on_local_died)

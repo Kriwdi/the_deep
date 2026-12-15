@@ -84,6 +84,11 @@ func _lift_landing() -> void:
 	var c: Vector2 = st0.c
 	var fl := z._floor(Vector3(c.x, 0, c.y))
 	z.spawn_point = fl + Vector3(-1.6, 5.0, -0.8)
+	# Face the way on: between the two route mouths.
+	var ka: Vector4 = z.layout.path("kelp").pts[0]
+	var ta: Vector4 = z.layout.path("terraces").pts[0]
+	var look := Vector2((ka.x + ta.x) * 0.5, (ka.y + ta.y) * 0.5) - Vector2(z.spawn_point.x, z.spawn_point.z)
+	z.spawn_yaw = atan2(-look.x, -look.y)
 	var root := Node3D.new()
 	root.name = "MineLift"
 	root.position = fl
@@ -386,7 +391,24 @@ func _crystal_grotto() -> void:
 	if not z.is_blocked(pp.x, pp.z) and Vector2(cos(pa), sin(pa)).dot(route) < 0.6:
 		var st := MeshLib.begin()
 		var top := _ceil(pp.x, pp.z) + 2.5
-		_prism_into(st, pp + Vector3(0, -0.5, 0), Vector3(0.05, 1, 0.03).normalized(), top - pp.y + 0.5, 1.1, Color(0.6, 0.95, 1.0))
+		var h := top - pp.y + 0.5
+		# A bundle of long crystals grown together, fanning out a little,
+		# with clusters at the foot and short ones hanging from the roof.
+		for k in 6:
+			var a := TAU * k / 6.0 + rng.randf_range(-0.3, 0.3)
+			var off := Vector3(cos(a), 0, sin(a)) * (0.0 if k == 0 else rng.randf_range(0.45, 0.8))
+			var dir := (Vector3.UP + off * rng.randf_range(0.02, 0.06)).normalized()
+			var len := h * (1.0 if k == 0 else rng.randf_range(0.45, 0.95))
+			var r := 0.75 if k == 0 else rng.randf_range(0.3, 0.55)
+			_prism_into(st, pp + off + Vector3(0, -0.5, 0), dir, len, r, Color(0.5, 0.92, 1.0).lerp(Color.WHITE, rng.randf_range(0.0, 0.3)))
+		for k in 9:
+			var a2 := rng.randf() * TAU
+			var o2 := Vector3(cos(a2), 0, sin(a2))
+			var foot := k < 6
+			var base := (pp + o2 * rng.randf_range(0.9, 1.8) + Vector3(0, -0.3, 0)) if foot else (Vector3(pp.x, top - 0.5, pp.z) + o2 * rng.randf_range(0.8, 1.6))
+			var dir2 := ((Vector3.UP if foot else Vector3.DOWN) + o2 * rng.randf_range(0.4, 0.9)).normalized()
+			var len2 := rng.randf_range(0.8, 2.2)
+			_prism_into(st, base, dir2, len2, len2 * 0.14, Color(0.45, 0.85, 1.0))
 		_add_mesh(st, crystal_mat(Color(0.3, 0.85, 1.0)), 160.0)
 		_solid_capsule(pp, Vector3(pp.x, top, pp.z), 1.0)
 		z.blocked.append(Vector3(pp.x, pp.z, 3.0))
@@ -632,6 +654,28 @@ func scatter_decor() -> void:
 	mi.material_override = Zone.terrain_material()
 	mi.visibility_range_end = 70.0
 	d.add_child(mi)
+	# Glow worms: colonies of luminous beads on sticky threads hanging from
+	# the roof of the passages, like a starry sky in the dark.
+	var threads := MeshLib.begin()
+	var beads := MeshLib.begin()
+	var thread_col := Color(0.55, 0.7, 0.75)
+	for g in 70:
+		var s: Dictionary = z.layout.samples[rng.randi() % z.layout.samples.size()]
+		var c0 := Vector2(s.p) + Vector2(rng.randf_range(-1, 1), rng.randf_range(-1, 1)) * float(s.w) * 0.7
+		for i in rng.randi_range(8, 18):
+			var x: float = c0.x + rng.randf_range(-2.5, 2.5)
+			var zz: float = c0.y + rng.randf_range(-2.5, 2.5)
+			var rh := z.roof_height(x, zz)
+			if rh == INF or rh - z.floor_height(x, zz) < 3.5:
+				continue
+			var top := Vector3(x, rh + 0.3, zz)
+			var len := rng.randf_range(0.25, 1.1)
+			MeshLib.tube_into(threads, [top, top + Vector3(0, -len, 0)], [0.006, 0.004], 3, thread_col, thread_col, false)
+			MeshLib.sphere_into(beads, top + Vector3(0, -len, 0), Vector3.ONE * 0.035, Color.WHITE, 4, 2)
+	var tm := _add_mesh(threads, BuildKit.smooth(thread_col, 0.4), 45.0)
+	tm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var bm := _add_mesh(beads, BuildKit.mat(Color(0.4, 0.95, 1.0), 5.0), 70.0)
+	bm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# Glowing cave fungus and worm threads instead of glow plants.
 	for i in 150:
 		z._glow_plant(z._random_floor_point(0.0, 1.0, 0.98))
