@@ -269,6 +269,35 @@ func _run_creatures() -> void:
 	cam.global_position = u.global_position + Vector3(0.9, 0.6, 0.9)
 	cam.look_at(u.global_position + Vector3(0, 0.15, 0))
 	await shot("84_urchin", 10)
+	u.queue_free()
+	# Every fish kind side by side, seen from the side.
+	var row := Node3D.new()
+	z.add_child(row)
+	row.global_position = base + Vector3(0, 0.5, 0)
+	var x := 0.0
+	for kind in SeaLife.FISH:
+		var f: Dictionary = SeaLife.FISH[kind]
+		var fm := MeshInstance3D.new()
+		fm.mesh = SeaLife.fish_mesh(kind)
+		fm.material_override = SeaLife.creature_mat(0, {"length": float(f.len), "amp": 0.2, "speed": 6.0, "sheen": 0.55})
+		var s := 0.5 / float(f.len)  # all shown at the same size
+		fm.scale = Vector3.ONE * s
+		fm.rotation.y = PI / 2
+		fm.position = Vector3(x, 0, 0)
+		row.add_child(fm)
+		x += 0.6
+	cam.global_position = row.global_position + Vector3(x * 0.5 - 0.3, 0.15, 2.4)
+	cam.look_at(row.global_position + Vector3(x * 0.5 - 0.3, 0, 0))
+	await shot("85_fish", 10)
+	# A current: streaks and silt drifting across the view.
+	var currents := z.find_children("*", "WaterCurrent", true, false)
+	if currents.size() > 0:
+		var wc: WaterCurrent = currents[0]
+		var flow := wc.force.normalized()
+		var across := flow.cross(Vector3.UP).normalized()
+		cam.global_position = wc.global_position
+		cam.look_at(wc.global_position + across * 5.0 + flow * 2.0)
+		await shot("86_current", 40)
 	get_tree().quit()
 
 
@@ -297,10 +326,21 @@ func _run_fp() -> void:
 	place(d, bp, 0.3, -1.3)
 	await hold(d, bp, Vector3.ZERO, 60)
 	await shot("71_look_down_idle", 1)
+	var side_cam := Camera3D.new()
+	z.add_child(side_cam)
+	var side_view := func(name: String) -> void:
+		var r: Vector3 = d.cam_yaw.global_transform.basis.x
+		side_cam.global_position = d.camera.global_position + r * 2.2 + Vector3(0, 0.3, 0)
+		side_cam.look_at(d.camera.global_position + Vector3(0, -0.6, 0))
+		side_cam.current = true
+		await shot(name, 1)
+		d.camera.current = true
+	await side_view.call("71s_side_idle")
 	var fwd := -d.cam_yaw.global_transform.basis.z
 	place(d, bp, 0.3, -1.0)
 	await hold(d, bp, fwd * 2.5, 70)
 	await shot("72_look_down_swim", 1)
+	await side_view.call("72s_side_swim")
 	place(d, bp, 0.3, -1.2)
 	await hold(d, bp, -fwd * 1.8, 70)
 	await shot("73_swim_backwards", 1)

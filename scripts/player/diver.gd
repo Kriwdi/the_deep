@@ -1059,7 +1059,9 @@ func _process(delta: float) -> void:
 	if mode == Mode.SWIM and not dead:
 		var vert := clampf(velocity.y / maxf(spd, 0.01), -1.0, 1.0)
 		var horiz_pose := -1.35 * clampf(spd / 1.5, 0.35, 1.0)
-		target_pitch = lerpf(horiz_pose, horiz_pose * 0.25, absf(vert)) if spd > 0.5 else -0.45
+		# Hanging still: a slight forward lean, upright in first person so
+		# looking down shows your legs and fins below you.
+		target_pitch = lerpf(horiz_pose, horiz_pose * 0.25, absf(vert)) if spd > 0.5 else (-0.08 if fps_view else -0.45)
 		target_pitch = lerpf(target_pitch, -0.35, rig.back)
 	rig.rotation.x = lerpf(rig.rotation.x, target_pitch, 1.0 - exp(-5.0 * delta))
 	var k := 1.0 - exp(-6.0 * delta)

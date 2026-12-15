@@ -2,6 +2,12 @@
 
 What exists in the game today, mapped to the GDD. Update this file with every feature.
 
+## v0.8.1 – first-person body and fish polish
+
+- **Looking down in first person** shows your two legs and the big fins below you: the chest, vest and tank (which hung into the view as dark blocks) are hidden in first person, and the body hangs upright when you stay still.
+- **Fish:** smoother bodies, a darker back and pale belly, soft-edged bands, a gill cover line, gold eyes.
+- Screenshots: `creatures` also renders every fish kind side by side and a current; `fp` adds side views of your own body.
+
 ## v0.8 – no surface at depth, the world above the sea, held items, start packs, creatures
 
 - **No surface at depth** (`RockRoof`): Zone 2 lies entirely under a rock overhang (about 34 m down), and Zone 1's Deep Cenote is a cavern under a rock dome, so nobody can swim up, walk over the land and drop in at the end. The roofs are collision meshes; the hole test checks them.

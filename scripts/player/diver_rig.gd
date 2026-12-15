@@ -27,6 +27,8 @@ var _shoulders: Array[Node3D] = []
 var _elbows: Array[Node3D] = []
 var _torch_glow: MeshInstance3D
 var visor: MeshInstance3D
+var _tank: MeshInstance3D
+var _chest: Array[MeshInstance3D] = []
 
 
 func _ready() -> void:
@@ -34,9 +36,9 @@ func _ready() -> void:
 	var c := suit_color
 	_body = Node3D.new()
 	add_child(_body)
-	BuildKit.mesh(_body, DiverParts.torso(c), Vector3.ZERO, m)
-	BuildKit.mesh(_body, DiverParts.vest(c), Vector3.ZERO, m)
-	BuildKit.mesh(_body, DiverParts.tank(c), Vector3.ZERO, m)
+	_chest.append(BuildKit.mesh(_body, DiverParts.torso(c), Vector3.ZERO, m))
+	_chest.append(BuildKit.mesh(_body, DiverParts.vest(c), Vector3.ZERO, m))
+	_tank = BuildKit.mesh(_body, DiverParts.tank(c), Vector3.ZERO, m)
 	head = Node3D.new()
 	head.position = Vector3(0, 0.66, 0)
 	_body.add_child(head)
@@ -101,6 +103,11 @@ func set_head_visible(on: bool) -> void:
 func set_fp(on: bool) -> void:
 	fp = on
 	head.visible = not on
+	# The chest, vest and tank sit right under the eyes and would fill the
+	# view as blocks; looking down shows the legs and fins instead.
+	_tank.visible = not on
+	for c in _chest:
+		c.visible = not on
 	for sh in _shoulders:
 		sh.visible = not on
 	# Our own body would shade the hands and whatever they hold.

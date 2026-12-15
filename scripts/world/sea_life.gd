@@ -76,7 +76,7 @@ static func _fish_profile(t: float) -> float:
 
 
 static func fish_mesh(kind: String) -> ArrayMesh:
-	return MeshLib.cached("fish_" + kind, func() -> ArrayMesh:
+	return MeshLib.cached("fish2_" + kind, func() -> ArrayMesh:
 		var f: Dictionary = FISH[kind]
 		var L: float = f.len
 		var body_len := L * 0.78
@@ -84,7 +84,7 @@ static func fish_mesh(kind: String) -> ArrayMesh:
 		var fin: Color = f.fin
 		var pattern: String = f.pattern
 		var sections := []
-		var n := 11
+		var n := 16
 		for i in n:
 			var t := float(i) / (n - 1)
 			var s := _fish_profile(t)
@@ -94,12 +94,10 @@ static func fish_mesh(kind: String) -> ArrayMesh:
 			var c := body
 			match pattern:
 				"bands":
-					for bt in [0.2, 0.5, 0.8]:
-						var d := absf(t - bt)
-						if d < 0.06:
-							c = Color(0.98, 0.98, 0.95)
-						elif d < 0.08:
-							c = Color(0.05, 0.05, 0.05)
+					for bt in [0.22, 0.5, 0.78]:
+						var d := absf(t - bt + sin(a * 2.0) * 0.015)
+						c = c.lerp(Color(0.05, 0.05, 0.05), smoothstep(0.085, 0.07, d))
+						c = c.lerp(Color(0.98, 0.98, 0.95), smoothstep(0.065, 0.05, d))
 				"tang":
 					if up > 0.2 and absf(t - 0.5) < 0.3 and up < 0.75:
 						c = Color(0.03, 0.05, 0.15)
@@ -118,13 +116,17 @@ static func fish_mesh(kind: String) -> ArrayMesh:
 				"spots":
 					if sin(t * 37.0 + a * 3.0) * sin(a * 11.0) > 0.55:
 						c = Color(0.85, 0.75, 0.55)
-			if up < -0.35 and pattern != "sardine":
-				c = c.lerp(Color(1, 1, 1), 0.45)
-			if t < 0.08:
-				c = c.darkened(0.15)
+			# Countershading: a darker back and a pale belly, blended softly.
+			if pattern != "sardine":
+				c = c.lerp(c.darkened(0.35), smoothstep(0.45, 0.95, up) * 0.8)
+				c = c.lerp(Color(0.95, 0.93, 0.88), smoothstep(-0.25, -0.75, up) * 0.5)
+			# Gill cover edge and a dark mouth at the snout.
+			c = c.lerp(c.darkened(0.4), smoothstep(0.03, 0.0, absf(t - 0.2)) * 0.8)
+			if t < 0.04:
+				c = c.darkened(0.45)
 			return c
 		var st := MeshLib.begin()
-		MeshLib.loft_into(st, sections, 10, color_fn)
+		MeshLib.loft_into(st, sections, 14, color_fn)
 		# Eyes.
 		var et := 0.12
 		var ez: float = -L * 0.5 + et * body_len
@@ -132,8 +134,8 @@ static func fish_mesh(kind: String) -> ArrayMesh:
 		var eh: float = f.h * _fish_profile(et) * 0.25
 		var er := maxf(L * 0.035, 0.008)
 		for sx in [-1.0, 1.0]:
-			MeshLib.sphere_into(st, Vector3(sx * ew, eh, ez), Vector3.ONE * er, Color(0.95, 0.95, 0.9), 6, 4)
-			MeshLib.sphere_into(st, Vector3(sx * (ew + er * 0.5), eh, ez - er * 0.1), Vector3.ONE * er * 0.65, Color(0.02, 0.02, 0.02), 6, 4)
+			MeshLib.sphere_into(st, Vector3(sx * ew, eh, ez), Vector3.ONE * er, Color(0.85, 0.65, 0.2), 8, 5)
+			MeshLib.sphere_into(st, Vector3(sx * (ew + er * 0.45), eh, ez - er * 0.1), Vector3.ONE * er * 0.62, Color(0.01, 0.01, 0.01), 7, 4)
 		var mesh := MeshLib.finish(st, true)
 		# Fins: a separate flat-shaded surface (double sided).
 		var fs := MeshLib.begin()
