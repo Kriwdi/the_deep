@@ -2,6 +2,20 @@
 
 What exists in the game today, mapped to the GDD. Update this file with every feature.
 
+## v0.8 – no surface at depth, the world above the sea, held items, start packs, creatures
+
+- **No surface at depth** (`RockRoof`): Zone 2 lies entirely under a rock overhang (about 34 m down), and Zone 1's Deep Cenote is a cavern under a rock dome, so nobody can swim up, walk over the land and drop in at the end. The roofs are collision meshes; the hole test checks them.
+- **Sea surface** (`shaders/sea_surface.gdshader`): Gerstner swell plus fine ripples, refraction of the sea floor, colour absorbed with depth (turquoise over sand, deep blue over drop-offs), sky reflection and sun glitter, foam where waves lap at rocks, beach and hull. From below: a rippling Snell's window with the sun in it, a dim mirror outside it.
+- **The world above the sea** (`Shore`, Zone 1): scanned coastal cliffs, boulders at the waterline, scrub, ferns and quiver trees on the land, driftwood on the beaches, a dry-grass ground layer, wet sand along the waterline, and a **lighthouse** on the headland by the boat whose lantern and sweeping beam light up at dusk.
+- **World border:** past the map edge the coast rears up into a steep cliff, too steep to walk, so the invisible walls behind it are never reached.
+- **Currents** (`WaterCurrent`): long soft streaks that follow the flow and wander with turbulence, plus silt and plankton swept along (they used to be small grey sticks).
+- **Start pack:** nobody starts with oxygen in the bag. Before every zone there is a **supply case** (on the boat's deck in Zone 1, in the drop cage in Zone 2) holding a few items scaled to the team (`Dive.supply_for`: an oxygen canister per diver, flares or batteries and heat packs, a medkit for 3+).
+- **Held items:** 1–5 takes the item in hand (it shows in first person); E uses it with its own animation (canister to the regulator, battery into the lamp, heat pack cracked and tucked in, medkit, flare struck); the hotbar shows the item in hand.
+- **Aim:** looking at something only shows its name, and the thing gets an outline when it is within reach (2.6 m).
+- **Own body in first person:** looking down shows your legs and big fins; swimming backwards uses a frog back-kick and the body turns with the view.
+- **Fewer plain boxes:** safe room fittings (heater, oxygen station, workbenches, shelves), chambers clad in scanned rock, the air bell shelf made of boulders, broken walls in the ruins.
+- **Creatures:** the moray lives in a lair of scanned rocks, has dark mottled skin, a slim head with small eyes and teeth, a continuous fin, watches divers that come close, breathes with its jaws and lunges with them wide open. Translucent jellyfish with gonads, radial canals, frilly oral arms and fine tentacles. Long-spined banded urchins.
+
 ## v0.7 – Zone 2 "Twilight Wrecks", descending, crate tiers
 
 - **Multi-zone run:** finishing a zone gives the host a **Descend** button; the team goes on to the next zone with their bags (minus power cells) and the dive timer. The main menu has a **start zone** option (Zone 1 or 2).

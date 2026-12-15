@@ -8,6 +8,15 @@
   "source": "https://polyhaven.com/a/Barrel_01",
   "type": "model"
  },
+ "aerial_grass_rock": {
+  "authors": [
+   "Rob Tuytel"
+  ],
+  "license": "CC0 1.0",
+  "name": "Aerial Grass Rock",
+  "source": "https://polyhaven.com/a/aerial_grass_rock",
+  "type": "texture"
+ },
  "barrel_03": {
   "authors": [
    "Serhii Khromov"
@@ -73,6 +82,16 @@
   "source": "https://polyhaven.com/a/coral_gravel",
   "type": "texture"
  },
+ "dead_tree_trunk_02": {
+  "authors": [
+   "Jenelle van Heerden",
+   "Rico Cilliers"
+  ],
+  "license": "CC0 1.0",
+  "name": "Dead Tree Trunk 02",
+  "source": "https://polyhaven.com/a/dead_tree_trunk_02",
+  "type": "model"
+ },
  "denim_fabric": {
   "authors": [
    "Rob Tuytel"
@@ -91,6 +110,16 @@
   "license": "CC0 1.0",
   "name": "Dutch Ship Large 01",
   "source": "https://polyhaven.com/a/dutch_ship_large_01",
+  "type": "model"
+ },
+ "fern_02": {
+  "authors": [
+   "Rico Cilliers",
+   "Rob Tuytel"
+  ],
+  "license": "CC0 1.0",
+  "name": "Fern 02",
+  "source": "https://polyhaven.com/a/fern_02",
   "type": "model"
  },
  "kloofendal_48d_partly_cloudy_puresky": {
@@ -177,6 +206,25 @@
   "source": "https://polyhaven.com/a/namaqualand_boulder_02",
   "type": "model"
  },
+ "namaqualand_boulder_04": {
+  "authors": [
+   "Jenelle van Heerden"
+  ],
+  "license": "CC0 1.0",
+  "name": "Namaqualand Boulder 04",
+  "source": "https://polyhaven.com/a/namaqualand_boulder_04",
+  "type": "model"
+ },
+ "namaqualand_cliff_01": {
+  "authors": [
+   "Jenelle van Heerden",
+   "Rico Cilliers"
+  ],
+  "license": "CC0 1.0",
+  "name": "Namaqualand Cliff 01",
+  "source": "https://polyhaven.com/a/namaqualand_cliff_01",
+  "type": "model"
+ },
  "ocean_buoy": {
   "authors": [
    "Mateusz Sadek"
@@ -213,6 +261,16 @@
   "license": "CC0 1.0",
   "name": "Portable Generator",
   "source": "https://polyhaven.com/a/portable_generator",
+  "type": "model"
+ },
+ "quiver_tree_02": {
+  "authors": [
+   "Dario Barresi",
+   "Rico Cilliers"
+  ],
+  "license": "CC0 1.0",
+  "name": "Quiver Tree 02",
+  "source": "https://polyhaven.com/a/quiver_tree_02",
   "type": "model"
  },
  "rock_07": {
@@ -260,6 +318,15 @@
   "name": "Rusty Metal 02",
   "source": "https://polyhaven.com/a/rusty_metal_02",
   "type": "texture"
+ },
+ "shrub_02": {
+  "authors": [
+   "Rico Cilliers"
+  ],
+  "license": "CC0 1.0",
+  "name": "Shrub 02",
+  "source": "https://polyhaven.com/a/shrub_02",
+  "type": "model"
  },
  "signal_flashlight": {
   "authors": [
@@ -314,6 +381,16 @@
   "license": "CC0 1.0",
   "name": "Vintage Radio Transceiver",
   "source": "https://polyhaven.com/a/vintage_radio_transceiver",
+  "type": "model"
+ },
+ "wild_rooibos_bush": {
+  "authors": [
+   "James Ray Cock",
+   "Jenelle van Heerden"
+  ],
+  "license": "CC0 1.0",
+  "name": "Wild Rooibos Bush",
+  "source": "https://polyhaven.com/a/wild_rooibos_bush",
   "type": "model"
  },
  "wood_floor_deck": {

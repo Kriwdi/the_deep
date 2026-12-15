@@ -27,6 +27,7 @@ TEXTURES = [
     "painted_metal_shutter",  # boat hull and cabin
     "concrete_wall_008",  # station structure
     "denim_fabric",       # weave detail on the dive suits
+    "aerial_grass_rock",  # dry grass and rock on the land above the sea
 ]
 
 # Models (glTF, 1k textures).
@@ -39,7 +40,14 @@ MODELS = [
     "steel_frame_shelves_01", "metal_tool_chest", "portable_generator",
     "vintage_radio_transceiver", "small_lpg_tank", "signal_flashlight",
     "modular_industrial_pipes_01",
+    # Above the sea: shore cliffs, scrub and trees on the headlands.
+    "namaqualand_cliff_01", "namaqualand_boulder_04", "quiver_tree_02",
+    "shrub_02", "fern_02", "wild_rooibos_bush",
+    "dead_tree_trunk_02",
 ]
+
+# Leaf cards that need their Alpha map merged in (see add_alpha).
+FOLIAGE = {"shrub_02", "fern_02", "wild_rooibos_bush"}
 
 HDRIS = ["kloofendal_48d_partly_cloudy_puresky"]
 
@@ -60,6 +68,34 @@ def fetch(url, dest):
         f.write(r.read())
     os.replace(dest + ".part", dest)
     return os.path.getsize(dest)
+
+
+def add_alpha(name, alpha_url):
+    """Foliage scans keep their leaf cut-outs in a separate Alpha map that
+    the glTF pack leaves out: merge it into an RGBA PNG and point the glTF
+    at that, so the leaves are cut out instead of drawn as black cards."""
+    from PIL import Image  # pip install pillow
+    base = os.path.join(ROOT, "models", name)
+    alpha = os.path.join(base, "textures", f"{name}_alpha_1k.jpg")
+    fetch(alpha_url, alpha)
+    diff = os.path.join(base, "textures", f"{name}_diff_1k.jpg")
+    png = os.path.join(base, "textures", f"{name}_diff_1k.png")
+    if not os.path.exists(png) and os.path.exists(diff):
+        rgb = Image.open(diff).convert("RGB")
+        a = Image.open(alpha).convert("L").resize(rgb.size)
+        rgb.putalpha(a)
+        rgb.save(png)
+    if os.path.exists(diff):
+        os.remove(diff)
+    gltf = os.path.join(base, f"{name}.gltf")
+    with open(gltf) as f:
+        doc = json.load(f)
+    for img in doc.get("images", []):
+        if img.get("uri", "").endswith(f"{name}_diff_1k.jpg"):
+            img["uri"] = img["uri"][:-4] + ".png"
+    with open(gltf, "w") as f:
+        json.dump(doc, f)
+    os.remove(alpha)
 
 
 def main():
@@ -93,6 +129,8 @@ def main():
             if not sizes_only:
                 for url, dest, _ in jobs:
                     fetch(url, dest)
+                if kind == "model" and name in FOLIAGE and "Alpha" in files:
+                    add_alpha(name, files["Alpha"]["1k"]["jpg"]["url"])
     print(f"total {total / 1e6:.1f} MB")
     if not sizes_only:
         with open(os.path.join(ROOT, "CREDITS.json"), "w") as f:

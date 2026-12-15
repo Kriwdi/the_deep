@@ -34,7 +34,7 @@ func _run() -> void:
 	check(d != null and d.is_local, "solo dive spawns the local diver")
 	d.set_fps_view(true)
 	await wait(0.2)
-	check(d.arms.visible and not d.rig.visible, "first-person view shows the arms, hides the body")
+	check(d.arms.visible and d.rig.visible and not d.rig.head.visible, "first-person view shows the arms and own fins, hides the head")
 	d.set_fps_view(false)
 	check(d.mode == Diver.Mode.SURFACE and not d.underwater, "starts floating at the surface")
 	check(z.pockets.size() == 4, "zone has an air pocket, a diving bell, an air bell and a safe room")

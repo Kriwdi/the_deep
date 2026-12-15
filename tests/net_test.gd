@@ -126,7 +126,7 @@ func _client() -> void:
 	check(not me.ghost.visible and me.camera.current, "own mermaid is hidden, orbit camera is used")
 	ok = await wait_for(func() -> bool: return not me.dead, 25.0)
 	check(ok, "called back at the recall pod")
-	check(me.fps_view and me.arms.visible and not me.rig.visible, "back in first person")
+	check(me.fps_view and me.arms.visible and me.rig.fp and not me.rig.head.visible, "back in first person")
 	ok = await wait_for(func() -> bool: return GameState.dive_seed != seed_first, 20.0)
 	check(ok, "client follows the host's new dive")
 	await wait(1.0)

@@ -32,6 +32,8 @@ var ambient_light := -1.0  # fixed light level without a day cycle (-1 = use the
 var water_shallow := Color(0.12, 0.62, 0.72)
 var water_deep := Color(0.01, 0.04, 0.12)
 var cold_spots: Array[Dictionary] = []  # {c: Vector3, r: float, temp: float}
+var boat_node: Node3D  # Zone 1's dive boat
+var shore: Shore  # Zone 1's land above the sea
 var blocked: Array[Vector3] = []  # (x, z, radius): set-piece footprints kept clear of scattered props
 var day_factor := 1.0  # set by Atmosphere; affects water temperature
 var use_day_cycle := true  # GDD: only Zone 1 has a day cycle
@@ -112,6 +114,9 @@ func _ready() -> void:
 	_build_guide_lights()
 	_build_signs()
 	_refresh_signs()
+	if zone_index == 1:
+		shore = Shore.new(self)
+		shore.build()
 	Loc.language_changed.connect(_refresh_signs)
 
 
@@ -223,8 +228,12 @@ func ground_height(x: float, z: float) -> float:
 	if d <= 0.0:
 		return h
 	var ridge := 1.0 - absf(_far_noise.get_noise_2d(x, z))
-	var rise := smoothstep(8.0, 240.0, d) * (28.0 + ridge * ridge * 70.0)
-	return maxf(h, 2.0 * smoothstep(0.0, 6.0, d)) + rise
+	# Just past the edge the land rears up into a steep coastal cliff, too
+	# steep to walk, so the invisible walls behind it are never reached;
+	# beyond it the hills roll on to the horizon.
+	var cliff := smoothstep(6.0, 20.0, d + _far_noise.get_noise_2d(x * 3.1, z * 3.1) * 4.0) * (16.0 + ridge * 12.0)
+	var rise := smoothstep(20.0, 240.0, d) * (18.0 + ridge * ridge * 60.0)
+	return maxf(h, 2.0 * smoothstep(0.0, 6.0, d)) + cliff + rise
 
 
 func _build_terrain() -> void:
@@ -350,7 +359,7 @@ static func terrain_material() -> ShaderMaterial:
 		return _terrain_mat
 	var m := ShaderMaterial.new()
 	m.shader = preload("res://shaders/terrain.gdshader")
-	for layer in [["sand", "coast_sand_01"], ["gravel", "coral_gravel"], ["rock", "rock_face_03"], ["moss", "mossy_rock"]]:
+	for layer in [["sand", "coast_sand_01"], ["gravel", "coral_gravel"], ["rock", "rock_face_03"], ["moss", "mossy_rock"], ["land", "aerial_grass_rock"]]:
 		m.set_shader_parameter(layer[0] + "_albedo", Assets.tex(layer[1], "diffuse"))
 		m.set_shader_parameter(layer[0] + "_normal", Assets.tex(layer[1], "nor_gl"))
 		m.set_shader_parameter(layer[0] + "_arm", Assets.tex(layer[1], "arm"))
@@ -663,6 +672,7 @@ func _build_spawn_area() -> void:
 	boat.position = Vector3(c.x - 3.5, SEA_LEVEL + 0.1, c.y + 8.0)
 	boat.rotation.y = 0.15
 	add_child(boat)
+	boat_node = boat
 	add_supply_crate(boat.to_global(Vector3(0.45, 0.76, 2.5)), boat.rotation.y + PI * 0.5)
 	# Buoy marking the dive start.
 	var buoy := Node3D.new()
@@ -714,21 +724,54 @@ func _chamber(pos2: Vector2, size: Vector3, yaw: float, water_off: float,
 	var rock_surface := Assets.surface("rock_face_03", 5.0, col.lightened(0.4))
 	for n in pk.find_children("*", "MeshInstance3D", true, false):
 		(n as MeshInstance3D).material_override = rock_surface
-	# Rough rocks on top so it reads as a natural dome from outside.
-	for i in 6:
-		var r := _rng.randf_range(1.5, 3.0)
-		BuildKit.mesh(pk, BuildKit.low_poly_sphere(r, 6, 4),
-				Vector3(_rng.randf_range(-size.x, size.x) * 0.4, size.y + t + r * 0.55, _rng.randf_range(-size.z, size.z) * 0.4),
-				rock_surface)
+	_encrust(pk, size, t, bottom, gap_w, gap_top)
 	# Dry ledge at the back, its top just above the water line.
 	var ledge_top := water_off + 0.2
-	BuildKit.box(pk, Vector3(0, (bottom + ledge_top) * 0.5, -size.z * 0.5 + ledge_depth * 0.5),
+	var ledge := BuildKit.box(pk, Vector3(0, (bottom + ledge_top) * 0.5, -size.z * 0.5 + ledge_depth * 0.5),
 			Vector3(size.x, ledge_top - bottom, ledge_depth), ledge_col)
+	for n in ledge.find_children("*", "MeshInstance3D", true, false):
+		(n as MeshInstance3D).material_override = Assets.surface("rock_face_03", 3.0, ledge_col.lightened(0.3))
 	# Water surface inside the chamber.
 	var wm := PlaneMesh.new()
 	wm.size = Vector2(size.x, size.z)
 	BuildKit.mesh(pk, wm, Vector3(0, water_off, 0), _pool_mat())
 	return pk
+
+
+## Covers a chamber's outside with big scanned rocks, so from the water it
+## reads as a rock mound with a dark opening, not a box. The opening and a
+## margin around it stay clear.
+func _encrust(pk: Node3D, size: Vector3, t: float, bottom: float, gap_w: float, gap_top: float) -> void:
+	var meshes := _rock_meshes()
+	var h := size.y - bottom
+	var mid := bottom + h * 0.5
+	# [centre, outward normal, u axis * half extent, v axis * half extent]
+	var faces := [
+		[Vector3(0, mid, -size.z * 0.5 - t), Vector3.BACK * -1.0, Vector3(size.x * 0.5 + t, 0, 0), Vector3(0, h * 0.5, 0)],
+		[Vector3(-size.x * 0.5 - t, mid, 0), Vector3.LEFT, Vector3(0, 0, size.z * 0.5 + t), Vector3(0, h * 0.5, 0)],
+		[Vector3(size.x * 0.5 + t, mid, 0), Vector3.RIGHT, Vector3(0, 0, size.z * 0.5 + t), Vector3(0, h * 0.5, 0)],
+		[Vector3(0, size.y + t, 0), Vector3.UP, Vector3(size.x * 0.5 + t, 0, 0), Vector3(0, 0, size.z * 0.5 + t)],
+		[Vector3(0, mid, size.z * 0.5 + t), Vector3.BACK, Vector3(size.x * 0.5 + t, 0, 0), Vector3(0, h * 0.5, 0)],
+	]
+	for fi in faces.size():
+		var f: Array = faces[fi]
+		var u: Vector3 = f[2]
+		var v: Vector3 = f[3]
+		var nu := maxi(1, int(ceil(u.length() * 2.0 / 3.6)))
+		var nv := maxi(1, int(ceil(v.length() * 2.0 / 3.6)))
+		for iu in nu + 1:
+			for iv in nv + 1:
+				var lu := lerpf(-1.0, 1.0, float(iu) / nu) + _rng.randf_range(-0.12, 0.12)
+				var lv := lerpf(-1.0, 1.0, float(iv) / nv) + _rng.randf_range(-0.12, 0.12)
+				# Pushed out by about half its size so it never pokes inside.
+				var size_r := _rng.randf_range(2.8, 4.0)
+				var lp: Vector3 = f[0] + u * lu + v * lv + (f[1] as Vector3) * size_r * 0.42
+				if fi == 4 and absf(lp.x) < gap_w * 0.5 + 2.2 and lp.y < gap_top + 2.0:
+					continue  # keep the way in open
+				var p: Vector3 = pk.to_global(lp)
+				if p.y + size_r * 0.5 < floor_height(p.x, p.z) - 0.5:
+					continue  # buried anyway
+				_rock(meshes, p - Vector3(0, size_r * 0.35, 0), size_r, false, Color(0.85, 0.85, 0.82))
 
 
 func _pool_mat() -> StandardMaterial3D:
@@ -932,6 +975,72 @@ func _build_diving_bell(ang: float = -1.0) -> void:
 	BuildKit.mesh(root, wm, Vector3(0, 1.45, 0), _pool_mat())
 
 
+## A cast concrete wall that has broken up: a jagged top, a missing chunk,
+## exposed rebar and rubble at its foot. Built along local X, standing on
+## `pos` (bottom centre). Each strip collides as its own box.
+func _broken_wall(parent: Node3D, pos: Vector3, length: float, height: float, thick: float,
+		rot: Vector3, concrete: Material, rust: Material) -> void:
+	var root := Node3D.new()
+	root.position = pos
+	root.rotation = rot
+	parent.add_child(root)
+	var st := MeshLib.begin()
+	var rebar := MeshLib.begin()
+	var n := int(length / 0.55)
+	var w := length / n
+	var hole_at := _rng.randi_range(1, n - 3)
+	var body := StaticBody3D.new()
+	root.add_child(body)
+	var col := Color(0.8, 0.82, 0.8)
+	for i in n:
+		var x := -length * 0.5 + (i + 0.5) * w
+		var edge := minf(i, n - 1 - i)
+		var h := height * clampf(_rng.randf_range(0.55, 1.0) + edge * 0.08, 0.3, 1.0)
+		if i == hole_at or i == hole_at + 1:
+			# A blown-out window: a low sill and a bit of lintel.
+			var sill := height * 0.35
+			MeshLib.box_into(st, Vector3(x, sill * 0.5, 0), Vector3(w * 0.5, sill * 0.5, thick * 0.5), col.darkened(0.05))
+			MeshLib.box_into(st, Vector3(x, h - 0.25, 0), Vector3(w * 0.5, 0.25, thick * 0.5), col)
+			for k in 2:
+				var rx := x + (k - 0.5) * w * 0.5
+				MeshLib.tube_into(rebar, [Vector3(rx, sill, 0.1), Vector3(rx + 0.05, h - 0.5, 0.12), Vector3(rx + 0.25, h - 0.9, 0.3)],
+						[0.018, 0.016, 0.014], 4, Color(0.4, 0.24, 0.14))
+			_wall_strip(body, Vector3(x, sill * 0.5, 0), Vector3(w, sill, thick))
+			continue
+		# A ragged top: the strip leans a little and chips at the corner.
+		MeshLib.box_into(st, Vector3(x, h * 0.5, 0), Vector3(w * 0.5, h * 0.5, thick * 0.5), col.darkened(_rng.randf() * 0.08))
+		MeshLib.box_into(st, Vector3(x + _rng.randf_range(-0.1, 0.1), h + 0.08, _rng.randf_range(-0.1, 0.1)),
+				Vector3(w * 0.32, 0.12, thick * 0.35), col.darkened(0.1), Basis(Vector3(0, 0, 1), _rng.randf_range(-0.4, 0.4)))
+		if _rng.randf() < 0.5:
+			var rx2 := x + _rng.randf_range(-0.15, 0.15)
+			MeshLib.tube_into(rebar, [Vector3(rx2, h - 0.2, 0.0), Vector3(rx2, h + 0.35, 0.02), Vector3(rx2 + _rng.randf_range(-0.3, 0.3), h + 0.6, 0.2)],
+					[0.018, 0.016, 0.012], 4, Color(0.4, 0.24, 0.14))
+		_wall_strip(body, Vector3(x, h * 0.5, 0), Vector3(w, h, thick))
+	# Rubble at the foot (no collision: small).
+	for k in int(length * 1.5):
+		var rp := Vector3(_rng.randf_range(-length * 0.5, length * 0.5), 0.12, _rng.randf_range(0.5, 1.5) * (1.0 if _rng.randf() < 0.5 else -1.0))
+		var rs := _rng.randf_range(0.12, 0.3)
+		MeshLib.box_into(st, rp, Vector3(rs, rs * 0.6, rs * 0.8), col.darkened(0.15),
+				Basis.from_euler(Vector3(_rng.randf() * TAU, _rng.randf() * TAU, _rng.randf() * TAU)))
+	var mi := MeshInstance3D.new()
+	mi.mesh = MeshLib.finish(st, false)
+	mi.material_override = concrete
+	root.add_child(mi)
+	var mr := MeshInstance3D.new()
+	mr.mesh = MeshLib.finish(rebar, true)
+	mr.material_override = rust
+	root.add_child(mr)
+
+
+func _wall_strip(body: StaticBody3D, c: Vector3, size: Vector3) -> void:
+	var cs := CollisionShape3D.new()
+	var bs := BoxShape3D.new()
+	bs.size = size
+	cs.shape = bs
+	cs.position = c
+	body.add_child(cs)
+
+
 ## Ruins of an older research station in a side basin off the wreck.
 func _build_ruins() -> void:
 	var b := layout.basin("ruins")
@@ -950,9 +1059,9 @@ func _build_ruins() -> void:
 			(n as MeshInstance3D).material_override = m
 	# Broken foundation slab and walls of a collapsed module.
 	place_box.call(Vector3(0, -0.2, 0), Vector3(14, 1.0, 9), Vector3(0.03, 0, -0.02), concrete)
-	place_box.call(Vector3(-6.5, 2.0, 0), Vector3(0.8, 4.5, 9), Vector3(0, 0, 0.08), concrete)
-	place_box.call(Vector3(0, 1.6, -4.2), Vector3(9, 3.6, 0.8), Vector3(0.12, 0, 0), concrete)
-	place_box.call(Vector3(4.5, 1.0, 3.8), Vector3(4, 2.0, 0.6), Vector3(-0.5, 0.3, 0.1), concrete)
+	_broken_wall(root, Vector3(-6.5, 0.0, 0), 9.0, 4.5, 0.8, Vector3(0, PI * 0.5, 0.08), concrete, rust)
+	_broken_wall(root, Vector3(0, 0.0, -4.2), 9.0, 3.6, 0.8, Vector3(0.12, 0, 0), concrete, rust)
+	_broken_wall(root, Vector3(4.5, 0.2, 3.8), 4.0, 2.0, 0.6, Vector3(-0.5, 0.3, 0.1), concrete, rust)
 	place_box.call(Vector3(2.0, 4.2, -1.0), Vector3(7, 0.4, 5), Vector3(0.35, 0.1, 0.25), plate)  # fallen roof
 	# Rusted frame and a toppled mast.
 	for fx in [-3.0, 0.5, 4.0]:
@@ -1114,10 +1223,17 @@ func _build_air_bell() -> void:
 	pockets.append(pk)
 	var shelf_dir := Vector3(1, 0, 0).rotated(Vector3.UP, _rng.randf() * TAU)
 	var top := pk.water_level + 0.25
-	var shelf := BuildKit.box(self, Vector3(c.x, top - 1.6, c.z) + shelf_dir * 4.3, Vector3(3.6, 3.2, 3.6),
-			Color(0.5, 0.48, 0.45), Vector3(0, atan2(shelf_dir.x, shelf_dir.z), 0))
-	for n in shelf.find_children("*", "MeshInstance3D", true, false):
-		(n as MeshInstance3D).material_override = Assets.surface("rock_face_03", 3.0, Color(0.75, 0.72, 0.68))
+	# A rock shelf to climb out on: a few boulders, flat side up, instead of
+	# a block.
+	var shelf_c := Vector3(c.x, top - 1.6, c.z) + shelf_dir * 4.3
+	var meshes := _rock_meshes()
+	for k in 4:
+		var off := Vector3(_rng.randf_range(-1.2, 1.2), 0, _rng.randf_range(-1.2, 1.2))
+		_rock(meshes, shelf_c + off + Vector3(0, -1.0, 0), _rng.randf_range(2.6, 3.4), true, Color(0.8, 0.78, 0.74))
+	var shelf_top := BuildKit.box(self, shelf_c + Vector3(0, 1.45, 0), Vector3(3.2, 0.3, 3.2), Color(0.5, 0.48, 0.45),
+			Vector3(0, atan2(shelf_dir.x, shelf_dir.z), 0))
+	for n in shelf_top.find_children("*", "MeshInstance3D", true, false):
+		n.visible = false  # walkable top only; the boulders are what you see
 	var wm := PlaneMesh.new()
 	wm.size = Vector2(r.x * 1.8, r.z * 1.8)
 	BuildKit.mesh(self, wm, Vector3(c.x, pk.water_level, c.z), _pool_mat())
@@ -1157,17 +1273,16 @@ func _build_safe_room() -> void:
 		l.position = Vector3(lx, size.y - 1.0, -3.0)
 		pk.add_child(l)
 		BuildKit.mesh(pk, BuildKit.low_poly_sphere(0.25), l.position, BuildKit.mat(Color(1.0, 0.8, 0.5), 4.0))
-	BuildKit.box(pk, Vector3(-7.5, fy + 0.6, -6.5), Vector3(1.6, 1.2, 1.0), Color(0.8, 0.3, 0.15))
-	BuildKit.mesh(pk, BuildKit.cylinder(0.5, 0.5, 0.1, 10), Vector3(-7.5, fy + 0.8, -5.95),
-			BuildKit.mat(Color(1.0, 0.45, 0.1), 4.0), Vector3(PI / 2, 0, 0))
-	# Oxygen refill station.
-	BuildKit.box(pk, Vector3(7.5, fy + 1.0, -6.8), Vector3(1.4, 2.0, 0.8), Color(0.85, 0.9, 0.95))
-	BuildKit.mesh(pk, BuildKit.cylinder(0.3, 0.3, 1.6, 10), Vector3(7.5, fy + 1.0, -6.3),
-			BuildKit.mat(Color(0.3, 0.9, 1.0), 2.0))
-	# Benches and a storage shelf.
-	BuildKit.box(pk, Vector3(-2.5, fy + 0.25, -2.0), Vector3(3.0, 0.5, 0.8), Color(0.6, 0.42, 0.28))
-	BuildKit.box(pk, Vector3(2.5, fy + 0.25, -2.0), Vector3(3.0, 0.5, 0.8), Color(0.6, 0.42, 0.28))
-	BuildKit.box(pk, Vector3(-4.0, fy + 1.0, -7.4), Vector3(3.0, 2.0, 0.6), Color(0.45, 0.35, 0.3))
+	Station.heater(pk, Vector3(-7.5, fy, -6.9), 0.0)
+	# Oxygen filling panel on the back wall.
+	Station.o2_station(pk, Vector3(7.5, fy, -7.65), 0.0)
+	# Workbenches and a storage shelf.
+	Station.workbench(pk, Vector3(-2.5, fy, -2.0), 0.0, 3.0)
+	Station.workbench(pk, Vector3(2.5, fy, -2.0), 0.0, 3.0)
+	var shelves := Assets.model("steel_frame_shelves_01")
+	shelves.position = Vector3(-3.6, fy, -7.45)
+	pk.add_child(shelves)
+	Station.solid(pk, Vector3(-3.6, fy + 1.0, -7.45), Vector3(1.8, 2.0, 0.5))
 	Station.dress_safe_room(pk, size, fy, -size.z * 0.5 + 11.0)
 	var sign := Label3D.new()
 	sign.name = "SafeRoomSign"
@@ -1402,8 +1517,8 @@ func scatter_rocks(starfish: bool) -> void:
 	for i in 280:
 		var p := _random_floor_point(0.0, 1.0, 0.95)
 		var target := _rng.randf_range(0.8, 3.2) * (1.7 if _rng.randf() < 0.15 else 1.0)
-		if _on_main_line(p):
-			target = minf(target, 1.2)  # keep the middle of the main route clear
+		if _on_main_line(p) or Vector2(p.x - spawn_point.x, p.z - spawn_point.z).length() < 18.0:
+			target = minf(target, 1.2)  # keep the middle of the main route and the start clear
 		var rock := _rock(rock_meshes, p, target, true)
 		if starfish and _rng.randf() < 0.3 and p.y > -40.0:
 			var top := p + Vector3(0, target * 0.45, 0)
@@ -1546,7 +1661,8 @@ func _scatter_loot() -> void:
 				style = LootCrate.STRONG
 				table = strong_table
 				n = 3
-			elif tier < 0.2:
+			elif tier < 0.2 or (_cases == 0 and placed.size() >= 6):
+				_cases += 1
 				style = LootCrate.CASE
 				table = case_table
 				n = 3
@@ -1577,6 +1693,9 @@ func add_supply_crate(p: Vector3, yaw: float) -> void:
 
 
 ## A loot crate of `style` (see LootCrate) holding `items`.
+var _cases := 0  # scattered divers' cases so far (every dive gets at least one)
+
+
 func add_crate(p: Vector3, style: String, items: Array) -> LootCrate:
 	var c := LootCrate.new()
 	c.name = "C%d" % _crate_count

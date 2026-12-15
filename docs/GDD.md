@@ -6,7 +6,7 @@ Working title: DEEP · Concept: Kriwdi · Drafted with Claude · v0.1 15 Novembe
 
 The project owner has no prior game-development experience, so all implementation is intended to be done by Claude. No development roadmap is included on purpose.
 
-**Changes in v0.2:** engine (Godot 4) and camera are now decided; see sections 14 and 17. **v0.6:** the camera is first person only while alive; fallen divers watch as spirits (see section 3). What is already built is tracked in `docs/STATUS.md`, not here.
+**Changes in v0.2:** engine (Godot 4) and camera are now decided; see sections 14 and 17. **v0.6:** the camera is first person only while alive; fallen divers watch as spirits (see section 3). **v0.8:** below the shallows there is no open surface (deep zones lie under a rock overhang, the cenote is a cavern); every zone starts with a small team supply pack scaled to the player count instead of free oxygen in the bag; items are taken in hand with 1–5 and used with E. What is already built is tracked in `docs/STATUS.md`, not here.
 
 ## 1. Vision
 

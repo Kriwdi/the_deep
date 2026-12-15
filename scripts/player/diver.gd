@@ -309,7 +309,10 @@ func set_fps_view(on: bool) -> void:
 	else:
 		spring.spring_length = 4.0
 		spring.position = Vector3(0.55, 0.25, 0)
-	rig.visible = not on
+	rig.visible = true
+	rig.set_fp(on)
+	if not on:
+		rig.position = Vector3.ZERO
 	if arms:
 		arms.visible = on
 
@@ -1039,19 +1042,34 @@ func _process(delta: float) -> void:
 			held = false
 	var hv := Vector3(velocity.x, 0, velocity.z)
 	var spd := velocity.length()
-	if is_local and hv.length() > 0.4 and not dead:
-		rig.rotation.y = lerp_angle(rig.rotation.y, atan2(-hv.x, -hv.z), 1.0 - exp(-8.0 * delta))
+	# Swimming backwards: the body keeps facing where the diver looks.
+	var look := -cam_yaw.global_transform.basis.z
+	var going_back := is_local and hv.length() > 0.4 and hv.normalized().dot(Vector3(look.x, 0, look.z).normalized()) < -0.35
+	if is_local and not dead:
+		if going_back:
+			rig.rotation.y = lerp_angle(rig.rotation.y, atan2(-look.x, -look.z), 1.0 - exp(-6.0 * delta))
+		elif hv.length() > 0.4:
+			rig.rotation.y = lerp_angle(rig.rotation.y, atan2(-hv.x, -hv.z), 1.0 - exp(-8.0 * delta))
+		elif fps_view:
+			# Idle in first person: turn the body slowly to the view.
+			rig.rotation.y = lerp_angle(rig.rotation.y, atan2(-look.x, -look.z), 1.0 - exp(-1.5 * delta))
+	rig.back = lerpf(rig.back, 1.0 if going_back else 0.0, 1.0 - exp(-4.0 * delta))
 	# Body pose: lie horizontal along the swim direction.
 	var target_pitch := 0.0
 	if mode == Mode.SWIM and not dead:
 		var vert := clampf(velocity.y / maxf(spd, 0.01), -1.0, 1.0)
 		var horiz_pose := -1.35 * clampf(spd / 1.5, 0.35, 1.0)
 		target_pitch = lerpf(horiz_pose, horiz_pose * 0.25, absf(vert)) if spd > 0.5 else -0.45
+		target_pitch = lerpf(target_pitch, -0.35, rig.back)
 	rig.rotation.x = lerpf(rig.rotation.x, target_pitch, 1.0 - exp(-5.0 * delta))
 	var k := 1.0 - exp(-6.0 * delta)
 	rig.swim = lerpf(rig.swim, 1.0 if mode == Mode.SWIM else 0.0, k)
 	rig.surface = lerpf(rig.surface, 1.0 if mode == Mode.SURFACE else 0.0, k)
 	rig.walk = lerpf(rig.walk, 1.0 if mode == Mode.LAND else 0.0, k)
+	if fps_view and not dead:
+		# First person: the body hangs from the eyes, so looking down shows
+		# your own chest, legs and fins where they really are.
+		rig.global_position += camera.global_position - rig.eye_position()
 	var max_spd := SPRINT_SPEED if sprinting else (WALK_SPEED if mode == Mode.LAND else SWIM_SPEED)
 	rig.move = lerpf(rig.move, clampf(spd / max_spd, 0.0, 1.0) * (1.0 if spd > 0.4 else 0.0), k)
 	rig.flashlight_on = flashlight_on
@@ -1066,6 +1084,7 @@ func _process(delta: float) -> void:
 		arms.walk = rig.walk
 		arms.move = rig.move
 		arms.flashlight_on = flashlight_on
+		arms.back = rig.back
 		arms.held_kind = inventory[selected_slot].kind if held and not dead else ""
 		arms.depth = depth()
 		arms.oxygen = oxygen

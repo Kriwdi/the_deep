@@ -216,3 +216,127 @@ static func _props(pk: Node3D, size: Vector3, fy: float, floor_z1: float) -> voi
 		pipes.rotation.y = PI * 0.5 * signf(-px)
 		pipes.scale = Vector3.ONE * 1.6
 		pk.add_child(pipes)
+
+
+# ---------------------------------------------------------------- safe-room fittings
+
+## Collision-only box (the mesh is drawn separately).
+static func solid(parent: Node3D, pos: Vector3, size: Vector3) -> void:
+	var body := StaticBody3D.new()
+	var cs := CollisionShape3D.new()
+	var bs := BoxShape3D.new()
+	bs.size = size
+	cs.shape = bs
+	body.add_child(cs)
+	body.position = pos
+	parent.add_child(body)
+
+
+static func _fit_mat() -> Material:
+	return SeaLife.textured_mat("painted_metal_shutter", "", 0.8, 0.45, 0.5)
+
+
+## Oil-filled radiator heater with a glowing element behind a guard.
+static func heater(parent: Node3D, pos: Vector3, yaw: float) -> void:
+	var root := Node3D.new()
+	root.position = pos
+	root.rotation.y = yaw
+	parent.add_child(root)
+	var mi := MeshInstance3D.new()
+	mi.mesh = MeshLib.cached("st_heater", func() -> ArrayMesh:
+		var hd := MeshLib.begin()
+		var red := Color(0.72, 0.24, 0.12)
+		for k in 9:
+			var x := -0.64 + k * 0.16
+			MeshLib.box_into(hd, Vector3(x, 0.62, 0), Vector3(0.055, 0.5, 0.2), red.darkened(0.05 * (k % 2)))
+		MeshLib.box_into(hd, Vector3(0, 0.08, 0), Vector3(0.76, 0.05, 0.26), DARK)
+		MeshLib.box_into(hd, Vector3(0, 1.15, 0), Vector3(0.76, 0.04, 0.24), red.darkened(0.2))
+		for sx in [-0.6, 0.6]:
+			MeshLib.box_into(hd, Vector3(sx, 0.03, 0), Vector3(0.05, 0.03, 0.34), DARK)
+		# Control box with two knobs and a pilot light housing.
+		MeshLib.box_into(hd, Vector3(0.82, 0.9, 0), Vector3(0.1, 0.18, 0.16), Color(0.85, 0.85, 0.82))
+		for ky in [0.98, 0.84]:
+			MeshLib.box_into(hd, Vector3(0.82, ky, 0.18), Vector3(0.03, 0.03, 0.02), DARK)
+		# Guard bars in front of the element.
+		for k in 7:
+			MeshLib.box_into(hd, Vector3(-0.5 + k * 0.166, 0.62, 0.27), Vector3(0.008, 0.36, 0.008), Color(0.7, 0.7, 0.72))
+		return MeshLib.finish(hd, false))
+	mi.material_override = _fit_mat()
+	root.add_child(mi)
+	var glow := MeshInstance3D.new()
+	var gm := BoxMesh.new()
+	gm.size = Vector3(1.0, 0.6, 0.02)
+	glow.mesh = gm
+	glow.position = Vector3(0, 0.62, 0.23)
+	glow.material_override = BuildKit.mat(Color(1.0, 0.45, 0.1), 4.0)
+	root.add_child(glow)
+	solid(root, Vector3(0, 0.6, 0), Vector3(1.7, 1.2, 0.6))
+
+
+## Wall-mounted oxygen filling panel: three tanks in a rack, a manifold
+## with valves and a big gauge, and a lit status tube.
+static func o2_station(parent: Node3D, pos: Vector3, yaw: float) -> void:
+	var root := Node3D.new()
+	root.position = pos
+	root.rotation.y = yaw
+	parent.add_child(root)
+	var mi := MeshInstance3D.new()
+	mi.mesh = MeshLib.cached("st_o2", func() -> ArrayMesh:
+		var st := MeshLib.begin()
+		var white := Color(0.86, 0.9, 0.92)
+		MeshLib.box_into(st, Vector3(0, 1.1, -0.05), Vector3(0.75, 1.05, 0.04), white)
+		for k in 3:
+			var x := -0.42 + k * 0.42
+			MeshLib.tube_into(st, [Vector3(x, 0.08, 0.16), Vector3(x, 1.35, 0.16)], [0.15, 0.15], 16, Color(0.95, 0.85, 0.2), Color(0.95, 0.85, 0.2))
+			MeshLib.sphere_into(st, Vector3(x, 1.38, 0.16), Vector3(0.15, 0.09, 0.15), Color(0.95, 0.85, 0.2), 14, 5)
+			MeshLib.tube_into(st, [Vector3(x, 1.45, 0.16), Vector3(x, 1.58, 0.16)], [0.04, 0.035], 8, Color(0.6, 0.6, 0.62))
+			# Hose from the valve to the manifold.
+			MeshLib.tube_into(st, [Vector3(x, 1.58, 0.16), Vector3(x, 1.75, 0.12), Vector3(x * 0.6, 1.82, 0.02)], [0.014, 0.014, 0.014], 5, Color(0.12, 0.12, 0.14))
+			# Rack straps.
+			for sy in [0.45, 1.05]:
+				MeshLib.tube_into(st, [Vector3(x - 0.16, sy, 0.0), Vector3(x - 0.16, sy, 0.17), Vector3(x + 0.16, sy, 0.17), Vector3(x + 0.16, sy, 0.0)],
+						[0.012, 0.012, 0.012, 0.012], 4, DARK)
+		MeshLib.tube_into(st, [Vector3(-0.6, 1.82, 0.0), Vector3(0.6, 1.82, 0.0)], [0.035, 0.035], 8, Color(0.6, 0.6, 0.62))
+		# Gauge and valve wheel.
+		MeshLib.tube_into(st, [Vector3(0.52, 1.55, -0.01), Vector3(0.52, 1.55, 0.05)], [0.11, 0.11], 18, Color(0.15, 0.15, 0.16))
+		MeshLib.tube_into(st, [Vector3(0.52, 1.55, 0.05), Vector3(0.52, 1.55, 0.06)], [0.095, 0.095], 18, Color(0.95, 0.95, 0.92))
+		var wheel: Array = []
+		var rad: Array = []
+		for k in 13:
+			var a := TAU * k / 12.0
+			wheel.append(Vector3(-0.52 + cos(a) * 0.09, 1.55 + sin(a) * 0.09, 0.06))
+			rad.append(0.012)
+		MeshLib.tube_into(st, wheel, rad, 5, Color(0.8, 0.15, 0.1), Color(0.8, 0.15, 0.1), false)
+		MeshLib.box_into(st, Vector3(0, 0.03, 0.1), Vector3(0.72, 0.03, 0.22), DARK)
+		return MeshLib.finish(st, true))
+	mi.material_override = _fit_mat()
+	root.add_child(mi)
+	BuildKit.mesh(root, BuildKit.cylinder(0.04, 0.04, 1.0, 10), Vector3(0.7, 1.1, 0.02), BuildKit.mat(Color(0.3, 0.9, 1.0), 2.5))
+	solid(root, Vector3(0, 0.9, 0.1), Vector3(1.5, 1.8, 0.5))
+
+
+## A sturdy workbench: wooden top, steel frame, a shelf underneath.
+static func workbench(parent: Node3D, pos: Vector3, yaw: float, length: float) -> void:
+	var root := Node3D.new()
+	root.position = pos
+	root.rotation.y = yaw
+	parent.add_child(root)
+	var mi := MeshInstance3D.new()
+	mi.mesh = MeshLib.cached("st_bench_%s" % length, func() -> ArrayMesh:
+		var hd := MeshLib.begin()
+		var hl := length * 0.5
+		for k in 4:
+			var z := -0.3 + k * 0.2
+			var c := Color(0.55, 0.38, 0.24).darkened(0.04 * (k % 3))
+			MeshLib.box_into(hd, Vector3(0, 0.48, z), Vector3(hl, 0.025, 0.095), c)
+		for sx in [-1.0, 1.0]:
+			for sz in [-1.0, 1.0]:
+				MeshLib.box_into(hd, Vector3(sx * (hl - 0.06), 0.23, sz * 0.32), Vector3(0.03, 0.23, 0.03), DARK)
+			MeshLib.box_into(hd, Vector3(sx * (hl - 0.06), 0.43, 0), Vector3(0.025, 0.025, 0.34), DARK)
+		MeshLib.box_into(hd, Vector3(0, 0.12, 0), Vector3(hl - 0.08, 0.015, 0.3), Color(0.42, 0.42, 0.44))
+		for sz in [-0.32, 0.32]:
+			MeshLib.box_into(hd, Vector3(0, 0.43, sz), Vector3(hl - 0.04, 0.025, 0.025), DARK)
+		return MeshLib.finish(hd, false))
+	mi.material_override = SeaLife.textured_mat("rusty_metal_02", "wood_floor_deck", 0.8, 0.6, 0.6)
+	root.add_child(mi)
+	solid(root, Vector3(0, 0.25, 0), Vector3(length, 0.5, 0.8))

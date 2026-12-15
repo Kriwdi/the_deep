@@ -11,6 +11,8 @@ var walk := 0.0    # 0..1 blend: walking on land
 var move := 0.0    # 0..1 how hard the diver moves
 var dead := false
 var flashlight_on := false
+var back := 0.0   # 0..1 blend: swimming backwards (sculling, frog back-kick)
+var fp := false   # first person: own head and arms hidden, body and fins shown
 
 var _ph := 0.0      # walking / treading cycle (radians)
 var _kick := 0.0    # flutter kick (radians)
@@ -93,6 +95,25 @@ func set_head_visible(on: bool) -> void:
 	_body.visible = on
 
 
+## First person: the camera sits in the head, so the head and the rig's own
+## arms (FPArms draws those) are hidden; looking down shows the chest, legs
+## and the big fins.
+func set_fp(on: bool) -> void:
+	fp = on
+	head.visible = not on
+	for sh in _shoulders:
+		sh.visible = not on
+	# Our own body would shade the hands and whatever they hold.
+	for g in find_children("*", "GeometryInstance3D", true, false):
+		(g as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if on \
+				else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+
+
+## Where the eyes are, in world space (the camera goes here in first person).
+func eye_position() -> Vector3:
+	return head.global_transform * Vector3(0, 0.04, -0.12)
+
+
 ## Breaststroke arm pose for stroke phase p (0..1): a slow pull, a quick
 ## recovery that shoots the hands forward, then a long glide. Returns
 ## (shoulder pitch, shoulder spread, elbow bend).
@@ -141,6 +162,11 @@ func _process(delta: float) -> void:
 		var s_hip := Vector3(kick * amp, 0, side * 0.04)
 		var s_knee := Vector3(-maxf(0.0, sin(_kick + opp + 0.9)) * (0.22 + move * 0.35), 0, 0)
 		var s_ankle := Vector3(-1.35 + sin(_kick + opp + 1.6) * 0.18, 0, 0)
+		# Backwards: a slow frog back-kick (knees out, fins pushing forward).
+		var bk := sin(_kick * 0.7)
+		s_hip = s_hip.lerp(Vector3(0.55 + bk * 0.25, 0, side * (0.25 + bk * 0.12)), back)
+		s_knee = s_knee.lerp(Vector3(-0.9 - bk * 0.35, 0, 0), back)
+		s_ankle = s_ankle.lerp(Vector3(-0.5 + bk * 0.3, 0, 0), back)
 		# Resting: arms along the body with a gentle scull.
 		var rest := Vector3(0.15 + sin(_ph * 0.8) * 0.08, side * (0.25 + sin(_ph * 0.9 + opp) * 0.06), 0.3)
 		var a := rest.lerp(pose, smoothstep(0.0, 1.0, _stroke_on))

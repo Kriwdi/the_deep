@@ -16,6 +16,7 @@ var horizon := Color(0.75, 0.85, 0.95)
 var _snow: GPUParticles3D
 ## Stirred-up silt on arrival in a new zone: thick murk that settles (1 → 0).
 var murk := 0.0
+static var sky_light := 1.0  # the sun's share of the light (0 at night), for props
 
 
 func _ready() -> void:
@@ -140,6 +141,7 @@ func update_for(cam_pos: Vector3, zone: Zone, delta: float) -> void:
 	var under := cam_pos.y < zone.water_level_at(cam_pos)
 	RenderingServer.global_shader_parameter_set("day_light", light)
 	RenderingServer.global_shader_parameter_set("caustic_strength", day_factor * 1.3)
+	sky_light = day_factor
 	_snow.global_position = cam_pos
 	_snow.visible = under
 	env.volumetric_fog_enabled = under and bool(env.get_meta("allow_volumetric", true))

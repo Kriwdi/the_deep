@@ -16,6 +16,7 @@ var move := 0.0
 var flashlight_on := false
 var depth := 0.0
 var oxygen := 100.0
+var back := 0.0  # swimming backwards: palms push water forward
 ## The item in the right hand ("" = empty hand), and the one being used.
 var held_kind := ""
 var _shown_kind := ""
@@ -203,6 +204,10 @@ func _target(i: int) -> Vector3:
 	var swim_t := glide.lerp(stroke, smoothstep(0.0, 1.0, _stroke_on))
 	var scull := Vector3(side * (0.3 + sin(_ph * 1.3 + opp) * 0.09), -0.33, -0.38 + cos(_ph * 1.3) * 0.04)
 	var walk_t := Vector3(side * 0.24, -0.5 + absf(sin(_ph + opp)) * 0.03, -0.3 + sin(_ph + opp) * 0.12 * move)
+	# Backwards: both hands push forward and out, then sweep back in.
+	var bp := fposmod(_ph * 0.45, 1.0)
+	var push := Vector3(side * (0.16 + 0.18 * sin(bp * PI)), -0.3, -0.52 + 0.2 * smoothstep(0.0, 1.0, bp))
+	swim_t = swim_t.lerp(push, back)
 	var t := walk_t.lerp(scull, surface).lerp(swim_t, swim)
 	if i == 0 and flashlight_on:
 		var aim := Vector3(-0.17, -0.2, -0.5) + Vector3(sin(_ph * 0.7), cos(_ph * 0.9), 0) * 0.006

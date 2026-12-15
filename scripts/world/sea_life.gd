@@ -424,30 +424,42 @@ static func kelp_mesh(variant: int, h: float) -> ArrayMesh:
 ## Jellyfish: bell (y >= 0), frilly oral arms and tentacles (y < 0).
 ## Vertex alpha marks the inner pattern for the jelly shader.
 static func jelly_mesh(variant: int) -> ArrayMesh:
-	return MeshLib.cached("jelly%d" % variant, func() -> ArrayMesh:
+	return MeshLib.cached("jelly2_%d" % variant, func() -> ArrayMesh:
 		var st := MeshLib.begin()
 		var sections := []
-		for i in 9:
-			var t := float(i) / 8.0
-			sections.append([t * 0.45, 0.0, 0.5 * pow(cos(t * PI * 0.5), 0.55) + 0.001, 0.5 * pow(cos(t * PI * 0.5), 0.55) + 0.001])
-		MeshLib.loft_into(st, sections, 18, func(t: float, a: float, _p: Vector3) -> Color:
-			var g := 1.0 if (t > 0.35 and t < 0.75 and cos(a * 4.0) > 0.6) else 0.0
-			return Color(1, 1, 1, g),
+		# Bell: a flattened dome that flares into a thin, scalloped margin.
+		for i in 13:
+			var t := float(i) / 12.0
+			var r := 0.5 * pow(sin((1.0 - t) * PI * 0.5 + 0.05), 0.7) + 0.001
+			var y := 0.32 * pow(t, 0.8) - 0.05 * (1.0 - smoothstep(0.0, 0.25, t))
+			sections.append([y, 0.0, r, r])
+		MeshLib.loft_into(st, sections, 32, func(t: float, a: float, _p: Vector3) -> Color:
+			# Four horseshoe gonads around the crown and fine radial canals.
+			var g := smoothstep(0.55, 0.8, cos(a * 4.0)) * smoothstep(0.35, 0.5, t) * (1.0 - smoothstep(0.7, 0.85, t))
+			var canal := smoothstep(0.93, 1.0, cos(a * 16.0 + PI)) * (1.0 - t) * 0.6
+			var margin := smoothstep(0.12, 0.0, t) * 0.3
+			return Color(1, 1, 1, clampf(g + canal + margin, 0.0, 1.0)),
 			Transform3D(Basis(Vector3.RIGHT, -PI / 2), Vector3.ZERO))
+		# Four long, ruffled oral arms.
 		for i in 4:
 			var a := TAU * i / 4.0 + 0.4
 			var d := Vector3(cos(a), 0, sin(a))
+			var side := d.cross(Vector3.UP)
 			var pts := []
 			var radii := []
-			for k in 7:
-				var t := float(k) / 6.0
-				pts.append(d * (0.06 + 0.05 * sin(t * 5.0)) + Vector3(0, -0.02 - t * 0.9, 0))
-				radii.append(0.05 * (1.0 - t * 0.7) * (1.0 + 0.35 * sin(t * 18.0)))
-			MeshLib.tube_into(st, pts, radii, 6, Color(1, 1, 1, 0.8), Color(1, 1, 1, 0.3))
-		for i in 16:
-			var a := TAU * i / 16.0
+			for k in 12:
+				var t := float(k) / 11.0
+				pts.append(d * (0.05 + 0.06 * sin(t * 4.0)) + side * 0.04 * sin(t * 9.0 + i) + Vector3(0, -0.04 - t * 1.25, 0))
+				radii.append(0.055 * (1.0 - t * 0.75) * (1.0 + 0.45 * absf(sin(t * 26.0 + i))))
+			MeshLib.tube_into(st, pts, radii, 7, Color(1, 1, 1, 0.75), Color(1, 1, 1, 0.2))
+		# Fine marginal tentacles hanging from the scallops.
+		for i in 28:
+			var a := TAU * i / 28.0
 			var d := Vector3(cos(a), 0, sin(a))
-			var l := 1.2 + 0.5 * sin(i * 2.3 + variant)
-			MeshLib.tube_into(st, [d * 0.46 + Vector3(0, -0.02, 0), d * 0.44 + Vector3(0, -l * 0.5, 0), d * 0.4 + Vector3(0, -l, 0)],
-					[0.008, 0.006, 0.003], 3, Color(1, 1, 1, 0.5), Color(1, 1, 1, 0.0), false)
+			var l := 1.4 + 0.7 * sin(i * 2.3 + variant)
+			var pts2 := []
+			for k in 6:
+				var t := float(k) / 5.0
+				pts2.append(d * (0.49 - t * 0.08) + Vector3(0, -0.04 - l * t, 0) + d.cross(Vector3.UP) * 0.03 * sin(t * 6.0 + i))
+			MeshLib.tube_into(st, pts2, [0.006, 0.005, 0.004, 0.003, 0.002, 0.001], 3, Color(1, 1, 1, 0.45), Color(1, 1, 1, 0.0), false)
 		return MeshLib.finish(st, true))

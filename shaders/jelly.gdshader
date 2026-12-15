@@ -21,11 +21,13 @@ void vertex() {
 }
 
 void fragment() {
-	float rim = pow(1.0 - abs(dot(NORMAL, VIEW)), 2.0);
+	// COLOR.a: 1 = gonads / radial canals (opaque, coloured), 0 = clear jelly.
+	float rim = pow(1.0 - abs(dot(NORMAL, VIEW)), 2.5);
 	vec3 c = tint.rgb * COLOR.rgb;
-	ALBEDO = c * 0.5;
-	EMISSION = c * (0.25 + rim * 1.6) * (0.8 + 0.2 * COLOR.a);
-	ALPHA = clamp(0.18 + rim * 0.6 + COLOR.a * 0.25, 0.0, 0.92);
+	float body = COLOR.a;
+	ALBEDO = mix(vec3(0.75, 0.82, 0.9), c, 0.35 + body * 0.65) * 0.45;
+	EMISSION = c * (0.05 + rim * 0.9 + body * 0.35);
+	ALPHA = clamp(0.06 + rim * 0.55 + body * 0.5, 0.0, 0.85);
 	ROUGHNESS = 0.2;
 	SPECULAR = 0.8;
 }

@@ -19,6 +19,12 @@ func _ready() -> void:
 		_run_spirit()
 	elif args.size() > 1 and args[1] == "zone2":
 		_run_zone2()
+	elif args.size() > 1 and args[1] == "creatures":
+		_run_creatures()
+	elif args.size() > 1 and args[1] == "fp":
+		_run_fp()
+	elif args.size() > 1 and args[1] == "surface":
+		_run_surface()
 	elif args.size() > 1 and args[1] == "bubbles":
 		_run_bubbles()
 	else:
@@ -206,7 +212,202 @@ func _run() -> void:
 	get_tree().quit()
 
 
+## Close-ups of the hazards: moray (idle and lunging), jellyfish, urchin.
+func _run_creatures() -> void:
+	await frames(10)
+	main._start_solo()
+	await frames(5)
+	var dv: Dive = main.dive
+	var d: Diver = dv.local_diver
+	var z: Zone = dv.zone
+	dv.hud.visible = false
+	var lag: Vector2 = z.layout.basin("lagoon").c
+	var base := z._floor(Vector3(lag.x, 0, lag.y)) + Vector3(0, 2.0, 0)
+	d.global_position = base + Vector3(40, 30, 40)
+	d.process_mode = Node.PROCESS_MODE_DISABLED
+	d.visible = false
+	var cam := Camera3D.new()
+	cam.near = 0.02
+	z.add_child(cam)
+	cam.current = true
+	var lamp := OmniLight3D.new()
+	lamp.omni_range = 8.0
+	lamp.light_energy = 1.6
+	cam.add_child(lamp)
+	lamp.position = Vector3(0.6, 0.8, 0)
+	var eel := Moray.new()
+	z.add_child(eel)
+	eel.global_position = base
+	eel.look_at(base + Vector3(0, 0, -1), Vector3.UP)
+	cam.global_position = base + Vector3(0.9, 0.25, -1.6)
+	cam.look_at(base + Vector3(0, 0, -0.4))
+	await shot("80_moray", 12)
+	cam.global_position = base + Vector3(0.35, 0.08, -0.85)
+	cam.look_at(base + Vector3(0, 0.02, -0.55))
+	await shot("81_moray_head", 6)
+	eel._lunge = 0.8
+	eel._cooldown = 99.0
+	cam.global_position = base + Vector3(1.6, 0.4, -2.2)
+	cam.look_at(base + Vector3(0, 0, -1.4))
+	await frames(4)
+	await shot("82_moray_lunge", 1)
+	eel.queue_free()
+	var j := Jellyfish.new()
+	j.hue = 0.8
+	z.add_child(j)
+	j._base = base
+	cam.global_position = base + Vector3(0, 0.0, 2.2)
+	cam.look_at(base + Vector3(0, -0.3, 0))
+	await frames(2)
+	j.set_process(false)
+	j.position = base
+	await shot("83_jellyfish", 10)
+	j.queue_free()
+	var u := Urchin.new()
+	z.add_child(u)
+	u.global_position = z._floor(base)
+	cam.global_position = u.global_position + Vector3(0.9, 0.6, 0.9)
+	cam.look_at(u.global_position + Vector3(0, 0.15, 0))
+	await shot("84_urchin", 10)
+	get_tree().quit()
+
+
+## First person: own body and fins looking down, swimming backwards, an
+## item in hand and being used, the aim outline, the start pack on the boat
+## and the Zone 1 cenote roof.
+func _run_fp() -> void:
+	await frames(10)
+	main._start_solo()
+	await frames(5)
+	var dv: Dive = main.dive
+	var d: Diver = dv.local_diver
+	var z: Zone = dv.zone
+	dv.hud._help.visible = false
+	# The start pack on the boat's deck.
+	var sc: LootCrate = z.supply_crate
+	var sp := sc.global_position + Vector3(1.8, 1.6, 1.8)
+	var to := sc.global_position - sp
+	place(d, sp, atan2(-to.x, -to.z), atan2(to.y, Vector2(to.x, to.z).length()))
+	d.mode = Diver.Mode.LAND
+	await hold(d, sp, Vector3.ZERO, 30)
+	await shot("70_start_pack", 1)
+	var bp := z.route_point(0.12)
+	d.mode = Diver.Mode.SWIM
+	d.set_flashlight(true)
+	place(d, bp, 0.3, -1.3)
+	await hold(d, bp, Vector3.ZERO, 60)
+	await shot("71_look_down_idle", 1)
+	var fwd := -d.cam_yaw.global_transform.basis.z
+	place(d, bp, 0.3, -1.0)
+	await hold(d, bp, fwd * 2.5, 70)
+	await shot("72_look_down_swim", 1)
+	place(d, bp, 0.3, -1.2)
+	await hold(d, bp, -fwd * 1.8, 70)
+	await shot("73_swim_backwards", 1)
+	place(d, bp, 0.3, -0.1)
+	await hold(d, bp, -fwd * 1.8, 30)
+	await shot("74_swim_backwards_ahead", 1)
+	# An item in hand, then used.
+	d.add_item("oxygen")
+	d.add_item("flare")
+	d.select_slot(0, true)
+	place(d, bp, 0.3, -0.15)
+	await hold(d, bp, Vector3.ZERO, 40)
+	await shot("75_holding_oxygen", 1)
+	d.oxygen = 40.0
+	d.begin_use(0)
+	await hold(d, bp, Vector3.ZERO, 8)
+	await shot("76_using_oxygen", 1)
+	await hold(d, bp, Vector3.ZERO, 40)
+	d.select_slot(1, true)
+	await hold(d, bp, Vector3.ZERO, 30)
+	await shot("77_holding_flare", 1)
+	# The aim outline on a pickup in reach.
+	var pu := Pickup.new()
+	pu.kind = "battery"
+	z.add_child(pu)
+	pu.global_position = bp + fwd * 1.3 + Vector3.DOWN * 0.3
+	place(d, bp, 0.3, -0.25)
+	await hold(d, bp, Vector3.ZERO, 30)
+	await shot("78_outline", 1)
+	# Under the cenote roof.
+	var cb: Dictionary = z.layout.basin("cenote")
+	var cp := Vector3(cb.c.x, -20.0, cb.c.y)
+	place(d, cp, 0.0, 0.9)
+	await hold(d, cp, Vector3.ZERO, 40)
+	await shot("79_cenote_roof", 1)
+	get_tree().quit()
+
+
 ## Quick check of the first-person breathing bubbles.
+## Above the sea: the water surface from the boat and from the air, the
+## coast (cliffs, scrub, lighthouse), the map edge, and the surface seen
+## from below (Snell's window).
+func _run_surface() -> void:
+	await frames(10)
+	main._start_solo()
+	await frames(5)
+	var dv: Dive = main.dive
+	var d: Diver = dv.local_diver
+	var z: Zone = dv.zone
+	dv.hud.visible = false
+	d.process_mode = Node.PROCESS_MODE_DISABLED
+	d.visible = false
+	var cam := Camera3D.new()
+	cam.far = 1500.0
+	z.add_child(cam)
+	cam.current = true
+	var boat: Vector3 = z.boat_node.position
+	var lh: Node3D = null
+	for n in z.find_children("*", "Lighthouse", true, false):
+		lh = n
+	cam.global_position = boat + Vector3(-2.0, 3.2, 6.0)
+	if lh:
+		cam.look_at(lh.global_position + Vector3(0, 6, 0))
+	else:
+		cam.look_at(boat + Vector3(0, 0, -40))
+	await shot("90_from_boat", 30)
+	cam.global_position = boat + Vector3(0, 1.4, 0) + Vector3(5, 0, 3)
+	cam.look_at(boat + Vector3(40, -2.0, -30))
+	await shot("91_water_close", 10)
+	cam.global_position = boat + Vector3(-40, 45, 70)
+	cam.look_at(boat + Vector3(30, 0, -60))
+	await shot("92_aerial_coast", 10)
+	if lh:
+		var lp := lh.global_position
+		cam.global_position = lp + Vector3(18, 9, 22)
+		cam.look_at(lp + Vector3(0, 8, 0))
+		await shot("93_lighthouse", 10)
+	# The map edge: the coast rears up into cliffs.
+	var sh: Shore = z.shore
+	print("shore: ", sh.cliffs.size(), " cliffs, ", sh.plants.size(), " plants")
+	if sh.cliffs.size() > 0:
+		var cl: Vector3 = sh.cliffs[sh.cliffs.size() / 2].global_position
+		var mid := Vector3(0, 0, (ZoneLayout.Z_MIN + ZoneLayout.Z_MAX) * 0.5)
+		var inward := (mid - Vector3(cl.x, 0, cl.z)).normalized()
+		cam.global_position = Vector3(cl.x, 0, cl.z) + inward * 60.0 + Vector3(0, 12, 0)
+		cam.look_at(cl + Vector3(0, 8, 0))
+		await shot("94_edge_cliff", 10)
+	if sh.plants.size() > 0:
+		var pl: Vector3 = sh.plants[0].global_position
+		cam.global_position = pl + Vector3(6, 2.5, 6)
+		cam.look_at(pl + Vector3(0, 0.8, 0))
+		await shot("98_scrub", 10)
+	cam.global_position = Vector3(0, 60, ZoneLayout.Z_MAX - 80)
+	cam.look_at(Vector3(0, 0, ZoneLayout.Z_MAX - 300))
+	await shot("95_aerial_bay", 10)
+	# Under the surface, looking up.
+	cam.global_position = boat + Vector3(6, -3.0, -4)
+	cam.rotation = Vector3(1.1, 0.4, 0)
+	await shot("96_snell_window", 10)
+	dv.atmosphere.time_of_day = 0.8
+	cam.global_position = boat + Vector3(-2.0, 3.2, 6.0)
+	if lh:
+		cam.look_at(lh.global_position + Vector3(0, 6, 0))
+	await shot("97_dusk", 30)
+	get_tree().quit()
+
+
 func _run_bubbles() -> void:
 	await frames(10)
 	main._start_solo()

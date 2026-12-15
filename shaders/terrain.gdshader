@@ -17,7 +17,11 @@ uniform sampler2D moss_albedo : source_color, filter_linear_mipmap_anisotropic, 
 uniform sampler2D moss_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D moss_arm : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
 
+uniform sampler2D land_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D land_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D land_arm : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float sand_tile = 3.0;
+uniform float land_tile = 11.0;
 uniform float gravel_tile = 2.5;
 uniform float rock_tile = 7.0;
 uniform float moss_tile = 4.0;
@@ -144,6 +148,25 @@ void fragment() {
 	nw += tri_n(unpack_n(texture(rock_normal, rx)), unpack_n(texture(rock_normal, ry)), unpack_n(texture(rock_normal, rz)), n, w) * rock_w;
 	nw += tri_n(unpack_n(texture(moss_normal, mx)), unpack_n(texture(moss_normal, my)), unpack_n(texture(moss_normal, mz)), n, w) * moss_w;
 
+	// Above the sea: dark wet sand along the waterline, then dry grass and
+	// scrub on the flats (the moss scan, bleached and yellowed in patches),
+	// bare rock on the cliffs.
+	float land = smoothstep(0.9, 3.2, wpos.y + (big - 0.5) * 2.5) * smoothstep(0.55, 0.8, up + (mid - 0.5) * 0.2);
+	if (land > 0.001) {
+		// Two lookups at different scales and angles hide the tiling.
+		vec2 ul = wpos.xz / land_tile + 0.13;
+		vec2 ul2 = mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)) * wpos.xz / (land_tile * 2.9) + 0.71;
+		float mx2 = smoothstep(0.3, 0.7, vnoise(wpos * 0.06 + 11.0));
+		vec3 g = mix(texture(land_albedo, ul).rgb, texture(land_albedo, ul2).rgb, mx2);
+		float dry = smoothstep(0.35, 0.7, big + (mid - 0.5) * 0.5);
+		vec3 grass = g * mix(vec3(0.95, 1.05, 0.8), vec3(1.2, 1.08, 0.8), dry);
+		alb = mix(alb, grass, land);
+		arm = mix(arm, mix(texture(land_arm, ul).rgb, texture(land_arm, ul2).rgb, mx2), land);
+		nw = mix(nw, top_n(unpack_n(texture(land_normal, ul)), n), land);
+	}
+	float wet = smoothstep(-0.8, -0.2, wpos.y) * (1.0 - smoothstep(0.3, 1.1, wpos.y + (mid - 0.5) * 0.4));
+	alb *= 1.0 - wet * 0.38;
+	arm.g *= 1.0 - wet * 0.55;
 	alb *= mix(0.82, 1.12, big) * tint;
 	vec3 wn = normalize(nw);
 	NORMAL = normalize((VIEW_MATRIX * vec4(wn, 0.0)).xyz);
