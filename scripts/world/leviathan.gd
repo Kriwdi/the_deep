@@ -16,10 +16,19 @@ var _body: MeshInstance3D
 
 func _ready() -> void:
 	_body = MeshInstance3D.new()
-	_body.mesh = MeshLib.cached("leviathan2", _build.bind(length))
-	_body.material_override = SeaLife.creature_mat(0, {"length": length, "amp": 1.2, "speed": 0.7, "sheen": 0.05, "glow": 1.6})
+	_body.mesh = MeshLib.cached("leviathan3", _build.bind(length))
+	_body.material_override = SeaLife.creature_mat(0, {"length": length, "amp": 1.2, "speed": 0.7, "sheen": 0.14, "glow": 2.4})
 	_body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_body)
+	# A cold light under its head: when it passes over, the water and the
+	# floor below turn blue for a moment.
+	var lamp := OmniLight3D.new()
+	lamp.light_color = Color(0.35, 0.75, 1.0)
+	lamp.light_energy = 1.4
+	lamp.omni_range = length * 0.75
+	lamp.omni_attenuation = 1.6
+	lamp.position = Vector3(0, -length * 0.06, -length * 0.3)
+	add_child(lamp)
 
 
 static func _build(len: float) -> ArrayMesh:
@@ -40,7 +49,14 @@ static func _build(len: float) -> ArrayMesh:
 		var s := pow(sin(clampf(t * 1.08, 0.0, 1.0) * PI), 0.6) * (1.0 - 0.45 * t)
 		for sx: float in [-1.0, 1.0]:
 			var p := Vector3(sx * (len * 0.06 * s + 0.05) * 0.92, -len * 0.02 * s, -len * 0.5 + t * len)
-			MeshLib.sphere_into(st, p, Vector3.ONE * len * 0.006, Color(0.45, 0.95, 1.0), 5, 3)
+			MeshLib.sphere_into(st, p, Vector3.ONE * len * 0.01, Color(0.45, 0.95, 1.0), 7, 4)
+	# Pale eyes and a lure dangling from the brow.
+	var hs := pow(sin(0.1 * 1.08 * PI), 0.6) * 0.955
+	for sx: float in [-1.0, 1.0]:
+		MeshLib.sphere_into(st, Vector3(sx * len * 0.06 * hs, len * 0.012, -len * 0.42), Vector3.ONE * len * 0.016, Color(0.8, 1.0, 1.0), 7, 4)
+	var stalk: Array = [Vector3(0, len * 0.05, -len * 0.42), Vector3(0, len * 0.1, -len * 0.5), Vector3(0, len * 0.06, -len * 0.58)]
+	MeshLib.tube_into(st, stalk, [len * 0.004, len * 0.003, len * 0.002], 5, dark)
+	MeshLib.sphere_into(st, stalk[2] + Vector3(0, -len * 0.01, 0), Vector3.ONE * len * 0.018, Color(0.6, 1.0, 0.95), 7, 4)
 	# Long pectoral fins and a split tail (as flat double-sided blades).
 	var fs := MeshLib.begin()
 	for sx: float in [-1.0, 1.0]:
@@ -61,8 +77,8 @@ func _process(delta: float) -> void:
 	# Every few loops it sweeps lower and closer, then rises away.
 	var dip := pow(maxf(0.0, sin(a * 0.5 + phase)), 6.0)
 	var r := radius * (1.0 - 0.45 * dip)
-	var p := centre + Vector3(cos(a) * r, -dip * 14.0 + sin(a * 2.0) * 3.0, sin(a) * r)
-	var ahead := centre + Vector3(cos(a + 0.05) * r, -dip * 14.0 + sin((a + 0.05) * 2.0) * 3.0, sin(a + 0.05) * r)
+	var p := centre + Vector3(cos(a) * r, -dip * 18.0 + sin(a * 2.0) * 3.0, sin(a) * r)
+	var ahead := centre + Vector3(cos(a + 0.05) * r, -dip * 18.0 + sin((a + 0.05) * 2.0) * 3.0, sin(a + 0.05) * r)
 	global_position = p
 	if p.distance_to(ahead) > 0.01:
 		look_at(ahead, Vector3.UP)  # the head is at -Z

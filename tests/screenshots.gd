@@ -557,6 +557,8 @@ func _run_zone4() -> void:
 	d.set_flashlight(true)
 	await hold(d, sp, Vector3.ZERO, 120)
 	await shot("A0_z4_arrival", 1)
+	await hold(d, sp, Vector3.ZERO, 240)
+	await shot("A0b_z4_beacons", 1)
 	var vents := z.find_children("*", "ThermalVent", true, false)
 	if not vents.is_empty():
 		var v: ThermalVent = vents[0]
@@ -565,6 +567,15 @@ func _run_zone4() -> void:
 		await hold(d, p, Vector3.ZERO, 60)
 		await shot("A1_z4_vent_fp", 1)
 	var mimics := z.find_children("*", "LootCrate", true, false).filter(func(n: Node) -> bool: return n.mimic)
+	if mimics.is_empty():
+		# This seed rolled none: put one beside the landing spot.
+		var fake := LootCrate.new()
+		fake.style = LootCrate.STRONG
+		fake.mimic = true
+		fake.contents = ["pearl"]
+		fake.position = z._floor(sp + Vector3(6.0, 0, 0)) + Vector3(0, -0.06, 0)
+		z.add_child(fake)
+		mimics = [fake]
 	if not mimics.is_empty():
 		var mc: LootCrate = mimics[0]
 		var mp := mc.global_transform * Vector3(0, 1.2, 2.6)
@@ -598,6 +609,12 @@ func _run_zone4() -> void:
 	await frames(2)
 	cam.look_at(lv.global_position)
 	await shot("A8_z4_shadow", 4)
+	# And close, as it sweeps past.
+	lv.set_process(false)
+	var head := lv.global_transform * Vector3(0, 0, -lv.length * 0.3)
+	cam.global_position = lv.global_transform * Vector3(lv.length * 0.55, -lv.length * 0.2, -lv.length * 0.1)
+	cam.look_at(head)
+	await shot("A9_z4_leviathan_close", 4)
 	cam.current = false
 	get_tree().quit()
 

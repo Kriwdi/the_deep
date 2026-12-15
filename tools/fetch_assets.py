@@ -28,6 +28,8 @@ TEXTURES = [
     "concrete_wall_008",  # station structure
     "denim_fabric",       # weave detail on the dive suits
     "aerial_grass_rock",  # dry grass and rock on the land above the sea
+    "seaworn_sandstone_brick",  # the lost city's walls and buildings
+    "large_sandstone_blocks",   # the lost city's plazas and steps
 ]
 
 # Models (glTF, 1k textures).

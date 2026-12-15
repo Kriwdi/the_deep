@@ -2,6 +2,15 @@
 
 What exists in the game today, mapped to the GDD. Update this file with every feature.
 
+## v0.10.1 – Zone 4 tuning
+
+- The descent sphere has a work light, and two lines of green guide beacons lead from it towards both routes.
+- Thermal vents glow: hot seams of mineral run up the chimneys, the throat light is brighter and reaches further, and orange sparks rise in the plume, so you can see where it burns.
+- The leviathans have pale eyes, a glowing lure and larger photophores. A cold blue light under the head lights up the water as one passes, and its dives come lower.
+- Mimics have a tell: now and then a thin stream of bubbles leaks from the seam of the lid.
+- The screenshots' `zone4` mode adds the beacons, a mimic (one is placed if the seed rolled none) and a close pass of the leviathan.
+- Two CC0 sandstone textures from Poly Haven, for the next zone.
+
 ## v0.10 – Zone 4 "Midnight Abyss"
 
 - **Zone 4 – Midnight Abyss** (200–260 m, `ZoneLayout._define_z4`, `MidnightAbyss`): open black water under a high rock ceiling, with no daylight left. The land outside the routes lies 130 m lower here, so only the deep cliffs show. Pressure strain builds from 160 m, the water cools from 4 to 2.5 °C and the deep-blue fog swallows the flashlight.

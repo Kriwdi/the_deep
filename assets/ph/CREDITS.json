@@ -141,6 +141,15 @@
   "source": "https://polyhaven.com/a/lambis_shell",
   "type": "model"
  },
+ "large_sandstone_blocks": {
+  "authors": [
+   "Rob Tuytel"
+  ],
+  "license": "CC0 1.0",
+  "name": "Large Sandstone Blocks",
+  "source": "https://polyhaven.com/a/large_sandstone_blocks",
+  "type": "texture"
+ },
  "lifebuoy": {
   "authors": [
    "Hank Kaamura"
@@ -317,6 +326,15 @@
   "license": "CC0 1.0",
   "name": "Rusty Metal 02",
   "source": "https://polyhaven.com/a/rusty_metal_02",
+  "type": "texture"
+ },
+ "seaworn_sandstone_brick": {
+  "authors": [
+   "Dimitrios Savva"
+  ],
+  "license": "CC0 1.0",
+  "name": "Seaworn Sandstone Brick",
+  "source": "https://polyhaven.com/a/seaworn_sandstone_brick",
   "type": "texture"
  },
  "shrub_02": {

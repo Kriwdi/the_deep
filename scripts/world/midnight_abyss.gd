@@ -118,8 +118,41 @@ func _descent_sphere() -> void:
 	lamp.rotation.x = -0.12
 	root.add_child(lamp)
 	BuildKit.mesh(root, BuildKit.low_poly_sphere(0.14), lamp.position, BuildKit.mat(Color(1.0, 0.95, 0.8), 5.0))
+	# Work light over the landing spot.
+	var work := OmniLight3D.new()
+	work.light_color = Color(1.0, 0.85, 0.6)
+	work.light_energy = 1.4
+	work.omni_range = 16.0
+	work.position = ctr + Vector3(0, 3.5, 0)
+	root.add_child(work)
+	# The expedition's guide beacons lead off towards both routes.
+	for id in ["kelp", "terraces"]:
+		var to: Vector4 = z.layout.path(id).pts[1]
+		var from := Vector2(fl.x, fl.z)
+		var dir := Vector2(to.x, to.y) - from
+		for k in 3:
+			var q := from + dir * (0.3 + 0.3 * k)
+			_beacon(z._floor(Vector3(q.x, 0, q.y)))
 	z.blocked.append(Vector3(fl.x, fl.z, 5.0))
 	z.add_supply_crate(root.to_global(Vector3(1.9, 0.0, -0.8)) + Vector3(0, 0.05, 0), z.spawn_yaw)
+
+
+## A marker beacon on a short tripod: a green lamp in the dark.
+func _beacon(p: Vector3) -> void:
+	var st := MeshLib.begin()
+	var steel := Color(0.3, 0.31, 0.33)
+	for k in 3:
+		var a := TAU * k / 3.0
+		MeshLib.tube_into(st, [p + Vector3(cos(a) * 0.45, -0.05, sin(a) * 0.45), p + Vector3(0, 1.1, 0)], [0.03, 0.03], 4, steel)
+	MeshLib.tube_into(st, [p + Vector3(0, 1.05, 0), p + Vector3(0, 1.3, 0)], [0.08, 0.08], 8, Color(0.85, 0.45, 0.12))
+	_add_mesh(st, SeaLife.reef_mat(0.1), 80.0)
+	BuildKit.mesh(z._decor, BuildKit.low_poly_sphere(0.09), p + Vector3(0, 1.38, 0), BuildKit.mat(Color(0.4, 1.0, 0.6), 6.0))
+	var l := OmniLight3D.new()
+	l.light_color = Color(0.4, 1.0, 0.6)
+	l.light_energy = 0.9
+	l.omni_range = 7.0
+	l.position = p + Vector3(0, 1.6, 0)
+	z._decor.add_child(l)
 
 
 # ---------------------------------------------------------------- plain

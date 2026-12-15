@@ -43,6 +43,8 @@ Downloaded by `tools/fetch_assets.py` (1k textures, glTF models, one 2k HDRI); t
 | Wooden Crate 01 (`wooden_crate_01`, model) | [Poly Haven](https://polyhaven.com/a/wooden_crate_01) – James Ray Cock | CC0 1.0 |
 | Coast Sand 01 (`coast_sand_01`, texture) | [Poly Haven](https://polyhaven.com/a/coast_sand_01) – Rob Tuytel | CC0 1.0 |
 | Concrete Wall 008 (`concrete_wall_008`, texture) | [Poly Haven](https://polyhaven.com/a/concrete_wall_008) – Charlotte Baglioni, Dario Barresi | CC0 1.0 |
+| Large Sandstone Blocks (`large_sandstone_blocks`, texture) | [Poly Haven](https://polyhaven.com/a/large_sandstone_blocks) – Rob Tuytel | CC0 1.0 |
+| Seaworn Sandstone Brick (`seaworn_sandstone_brick`, texture) | [Poly Haven](https://polyhaven.com/a/seaworn_sandstone_brick) – Dimitrios Savva | CC0 1.0 |
 | Coral Gravel (`coral_gravel`, texture) | [Poly Haven](https://polyhaven.com/a/coral_gravel) – Rob Tuytel | CC0 1.0 |
 | Metal Plate (`metal_plate`, texture) | [Poly Haven](https://polyhaven.com/a/metal_plate) – Rob Tuytel | CC0 1.0 |
 | Mossy Rock (`mossy_rock`, texture) | [Poly Haven](https://polyhaven.com/a/mossy_rock) – Rob Tuytel | CC0 1.0 |

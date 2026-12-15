@@ -33,6 +33,7 @@ var opened := false
 var mimic := false
 var _mimic_t := -1.0
 var _idle_t := 0.0
+var _breath := 4.0
 var _body: Node3D
 var _lid: Node3D
 var _locks: Array[Node3D] = []
@@ -323,6 +324,14 @@ func _mimic_process(delta: float) -> void:
 	_idle_t += delta
 	if _mimic_t < 0.0:
 		_lid.rotation.x = -0.03 - 0.035 * (0.5 + 0.5 * sin(_idle_t * 1.4))
+		# Now and then it breathes out a thin stream of bubbles from the
+		# seam: the one tell a careful diver can spot.
+		_breath -= delta
+		if _breath <= 0.0:
+			_breath = randf_range(5.0, 9.0)
+			var cam := get_viewport().get_camera_3d()
+			if cam and cam.global_position.distance_to(global_position) < 18.0:
+				_puff(false)
 		return
 	_mimic_t += delta
 	var t := _mimic_t
