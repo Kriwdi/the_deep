@@ -37,6 +37,16 @@ var _upper: Array[MeshInstance3D] = []
 var _fore: Array[MeshInstance3D] = []
 var _hand: Array[Node3D] = []
 var _hand_pos: Array[Vector3] = [Vector3(-0.2, -0.35, -0.4), Vector3(0.2, -0.35, -0.4)]
+var _fingers: Array = [[], []]  # per hand: 4 x [proximal pivot, distal pivot]
+var _thumb: Array = [null, null]  # per hand: [base pivot, tip pivot]
+var _curl: Array[float] = [0.3, 0.3]
+var _roll: Array[float] = [0.0, 0.0]
+var _pitch: Array[float] = [0.0, 0.0]
+var _point := 0.0  # index finger out (pressing, poking)
+var _wake: Array[GPUParticles3D] = []
+var _prev_hand: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
+## Forward surge of the head with the stroke (read by the diver's camera).
+var surge := 0.0
 var _screen: Label3D
 var _torch_glow: MeshInstance3D
 var torch_tip: Node3D
@@ -52,8 +62,11 @@ func _ready() -> void:
 		_fore.append(BuildKit.mesh(self, DiverParts.fp_segment(suit_color, L_FORE, 0.046, 0.036, true), Vector3.ZERO, m))
 		var hand := Node3D.new()
 		add_child(hand)
-		BuildKit.mesh(hand, DiverParts.glove(suit_color, side), Vector3(0, 0.0, 0), m, Vector3.ZERO, Vector3.ONE * 1.45)
+		_build_hand(hand, i, m)
 		_hand.append(hand)
+		var wake := _make_wake()
+		add_child(wake)
+		_wake.append(wake)
 	# Left wrist: torch (on the outside) and dive computer (on top).
 	var lh := _hand[0]
 	BuildKit.mesh(lh, BuildKit.cylinder(0.024, 0.026, 0.11, 12), Vector3(-0.055, 0.07, 0), grey)
@@ -79,6 +92,135 @@ func _ready() -> void:
 	_screen.position = Vector3(0, 0.08, 0.064)
 	_screen.rotation = Vector3(0, PI, PI)  # face the camera, upright
 	lh.add_child(_screen)
+
+
+## A glove with jointed fingers (camera-space hand: fingers along -Y,
+## spread along X, palm towards -Z, back of the hand +Z), 1.45x life size
+## like the old one-piece glove so it reads at arm's length.
+func _build_hand(hand: Node3D, i: int, m: Material) -> void:
+	var side := float(i * 2 - 1)
+	var sc := 1.45
+	var rubber := Color(0.13, 0.135, 0.15)
+	var back := suit_color.darkened(0.6)
+	var root := Node3D.new()
+	root.scale = Vector3.ONE * sc
+	hand.add_child(root)
+	var palm := MeshLib.cached("fp|palm|%s" % suit_color.to_html(), func() -> Mesh:
+		var st := MeshLib.begin()
+		MeshLib.sphere_into(st, Vector3(0, -0.038, 0), Vector3(0.046, 0.05, 0.024), rubber, 12, 6)
+		MeshLib.sphere_into(st, Vector3(0, -0.04, 0.014), Vector3(0.03, 0.034, 0.012), back, 16, 6)
+		MeshLib.loft_into(st, [[-0.02, 0.0, 0.04, 0.034], [0.015, 0.0, 0.042, 0.036]], 12,
+				func(_t: float, _a: float, _p: Vector3) -> Color: return suit_color.darkened(0.5), Transform3D(Basis(Vector3.RIGHT, PI), Vector3.ZERO))
+		return MeshLib.finish(st))
+	BuildKit.mesh(root, palm, Vector3.ZERO, m)
+	var lens: Array = [0.05, 0.057, 0.053, 0.042]  # index .. little
+	for f in 4:
+		var x: float = side * (0.03 - f * 0.02)
+		var l: float = lens[f]
+		var prox := Node3D.new()
+		prox.position = Vector3(x, -0.078, -0.004)
+		root.add_child(prox)
+		BuildKit.mesh(prox, _phalanx(l * 0.55, 0.0115), Vector3.ZERO, m)
+		var dist := Node3D.new()
+		dist.position = Vector3(0, -l * 0.55, 0)
+		prox.add_child(dist)
+		BuildKit.mesh(dist, _phalanx(l * 0.45, 0.0102), Vector3.ZERO, m)
+		_fingers[i].append([prox, dist])
+	var tb := Node3D.new()
+	tb.position = Vector3(side * 0.04, -0.03, -0.014)
+	tb.rotation = Vector3(0.3, 0, side * 0.6)
+	root.add_child(tb)
+	BuildKit.mesh(tb, _phalanx(0.03, 0.0125), Vector3.ZERO, m)
+	var tt := Node3D.new()
+	tt.position = Vector3(0, -0.03, 0)
+	tb.add_child(tt)
+	BuildKit.mesh(tt, _phalanx(0.026, 0.011), Vector3.ZERO, m)
+	_thumb[i] = [tb, tt]
+
+
+## One finger bone: a rounded tube from the joint down along -Y.
+static func _phalanx(l: float, r: float) -> Mesh:
+	return MeshLib.cached("fp|phal|%.4f|%.4f" % [l, r], func() -> Mesh:
+		var st := MeshLib.begin()
+		var g := Color(0.13, 0.135, 0.15)
+		MeshLib.tube_into(st, [Vector3(0, 0.004, 0), Vector3(0, -l * 0.5, 0), Vector3(0, -l, 0)], [r, r * 0.97, r * 0.9], 6, g, g, true)
+		MeshLib.sphere_into(st, Vector3(0, 0.0, 0), Vector3(r, r, r) * 1.05, g, 6, 3)
+		return MeshLib.finish(st))
+
+
+## Small bubbles shed by a hand sweeping fast through the water.
+func _make_wake() -> GPUParticles3D:
+	var b := GPUParticles3D.new()
+	b.amount = 16
+	b.lifetime = 1.4
+	b.randomness = 0.5
+	b.emitting = false
+	b.local_coords = false
+	b.visibility_aabb = AABB(Vector3(-2, -2, -2), Vector3(4, 5, 4))
+	var pm := ParticleProcessMaterial.new()
+	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
+	pm.emission_sphere_radius = 0.06
+	pm.direction = Vector3(0, 1, 0)
+	pm.spread = 70.0
+	pm.initial_velocity_min = 0.05
+	pm.initial_velocity_max = 0.25
+	pm.gravity = Vector3(0, 1.2, 0)
+	pm.damping_min = 1.0
+	pm.damping_max = 2.0
+	pm.scale_min = 0.3
+	pm.scale_max = 1.0
+	b.process_material = pm
+	var q := QuadMesh.new()
+	q.size = Vector2(0.022, 0.022)
+	var sm := ShaderMaterial.new()
+	sm.shader = preload("res://shaders/bubble.gdshader")
+	q.material = sm
+	b.draw_pass_1 = q
+	return b
+
+
+## Wrist roll and flex, finger curl for hand i this frame (targets).
+func _hand_pose(i: int) -> Vector3:
+	var side := float(i * 2 - 1)
+	var p := _stroke
+	# Breaststroke: palms turn out and tip down to catch the water, sweep
+	# in under the chin, then come together flat for the shoot forward.
+	var roll := 0.0
+	var pitch := 0.0
+	var curl := 0.18
+	if p < 0.42:
+		var k := sin(clampf(p / 0.42, 0.0, 1.0) * PI * 0.5)
+		roll = -side * 0.85 * k
+		pitch = 0.45 * k
+		curl = 0.28
+	elif p < 0.53:
+		var k2 := (p - 0.42) / 0.11
+		roll = lerpf(-side * 0.85, side * 0.7, smoothstep(0.0, 1.0, k2))
+		pitch = lerpf(0.45, 0.3, k2)
+		curl = 0.35
+	elif p < 0.64:
+		var k3 := (p - 0.53) / 0.11
+		roll = lerpf(side * 0.7, side * 0.25, smoothstep(0.0, 1.0, k3))
+		pitch = lerpf(0.3, 0.1, k3)
+		curl = 0.12
+	else:
+		roll = side * 0.25 * (1.0 - (p - 0.64) / 0.36)
+		pitch = 0.1
+		curl = 0.15
+	var swim_pose := Vector3(roll * _stroke_on, pitch * _stroke_on, lerpf(0.4, curl, _stroke_on))
+	# Backwards: palms face forward and push.
+	swim_pose = swim_pose.lerp(Vector3(-side * 0.3, -0.9, 0.2), back)
+	# Sculling at the surface: palms rock side to side in a figure of eight.
+	var scull := Vector3(side * 0.6 * sin(_ph * 1.3 + PI * i), 0.15 * cos(_ph * 2.6), 0.45)
+	var walk_pose := Vector3(0.0, 0.2, 0.75 + 0.1 * sin(_ph * 0.7 + i))
+	var pose := walk_pose.lerp(scull, surface).lerp(swim_pose, swim)
+	if i == 0 and flashlight_on:
+		pose = pose.lerp(Vector3(0.0, 0.1, 0.55), 0.85)
+	if i == 1 and (_shown_kind != "" or held_kind != ""):
+		pose = pose.lerp(Vector3(0.0, 0.25, 1.15), 0.9)  # a grip round the item
+	if _use_kind != "" and i == 1:
+		pose.z = 1.15
+	return pose
 
 
 static func _ik_elbow(s: Vector3, h: Vector3, pole: Vector3) -> Vector3:
@@ -227,6 +369,24 @@ func _target(i: int) -> Vector3:
 	return t
 
 
+func _pose_fingers(i: int) -> void:
+	var side := float(i * 2 - 1)
+	var c := _curl[i]
+	for f in 4:
+		var fp: Array = _fingers[i][f]
+		var fc := c * (1.0 + f * 0.08) + sin(_ph * 0.9 + f * 0.7 + i) * 0.04
+		if i == 1 and f == 0:
+			fc = lerpf(fc, -0.05, _point)  # the index finger points
+		elif i == 1:
+			fc = lerpf(fc, 1.3, _point)
+		var spread := (1.5 - f) * 0.07 * (1.0 - clampf(c, 0.0, 1.0)) * side
+		(fp[0] as Node3D).rotation = Vector3(fc * 0.95, 0, spread)
+		(fp[1] as Node3D).rotation = Vector3(fc * 1.15, 0, 0)
+	var tp: Array = _thumb[i]
+	(tp[0] as Node3D).rotation = Vector3(0.3 + c * 0.5, 0, side * (0.6 - c * 0.45))
+	(tp[1] as Node3D).rotation = Vector3(c * 0.7, 0, 0)
+
+
 func _process(delta: float) -> void:
 	_ph += delta * (1.2 + move * (2.0 if walk < 0.5 else 7.0))
 	_stroke_on = move_toward(_stroke_on, 1.0 if move > 0.15 else 0.0, delta * 1.5)
@@ -243,17 +403,45 @@ func _process(delta: float) -> void:
 	_torch_glow.visible = flashlight_on
 	_screen.text = "%5.1f m\nO2 %3d%%" % [depth, int(round(oxygen))]
 	_screen.modulate = Color(1.0, 0.35, 0.3) if oxygen < 25.0 else Color(0.45, 1.0, 0.8)
+	# The stroke moves the shoulders: back while pulling, reaching forward
+	# on the shoot, and the head surges forward with it.
+	var pull_w := 0.0
+	var reach_w := 0.0
+	if _stroke < 0.42:
+		pull_w = sin(_stroke / 0.42 * PI)
+	elif _stroke < 0.64:
+		reach_w = sin((_stroke - 0.42) / 0.22 * PI)
+	pull_w *= _stroke_on * swim * (1.0 - back)
+	reach_w *= _stroke_on * swim * (1.0 - back)
+	surge = lerpf(surge, reach_w * 0.035 - pull_w * 0.012, 1.0 - exp(-6.0 * delta))
+	_point = move_toward(_point, 1.0 if _poke > 0.0 else 0.0, delta * 8.0)
 	for i in 2:
 		var side := float(i * 2 - 1)
 		var target := _target(i)
 		_hand_pos[i] = _hand_pos[i].lerp(target, 1.0 - exp(-8.0 * delta))
-		var s := Vector3(side * 0.25, -0.38, 0.02)
+		var torch_hold := 1.0 if i == 0 and flashlight_on else 0.0
+		var stroking := 1.0 - torch_hold
+		var s := Vector3(side * 0.25, -0.38 + 0.02 * pull_w * stroking, 0.02 + (0.03 * pull_w - 0.06 * reach_w) * stroking)
 		var h := _hand_pos[i]
-		var e := _ik_elbow(s, h, Vector3(side * 1.0, -1.0, 0.3))
+		# High elbows while pulling: the forearm catches the water.
+		var pole := Vector3(side * 1.0, -1.0, 0.3).lerp(Vector3(side * 1.0, 0.35, 0.15), pull_w * stroking)
+		var e := _ik_elbow(s, h, pole)
 		_upper[i].transform = Transform3D(_segment_basis(s, e, Vector3.UP), (s + e) * 0.5)
 		_fore[i].transform = Transform3D(_segment_basis(e, h, Vector3.UP), (e + h) * 0.5)
 		# Hand continues the forearm; palm faces inward/down, back of the left
 		# hand (with the computer) faces the eyes.
+		var pose := _hand_pose(i)
+		var kk := 1.0 - exp(-10.0 * delta)
+		_roll[i] = lerpf(_roll[i], pose.x, kk)
+		_pitch[i] = lerpf(_pitch[i], pose.y, kk)
+		_curl[i] = lerpf(_curl[i], pose.z, kk)
 		var hb := _segment_basis(e, h, Vector3.UP)
-		hb = hb.rotated(hb.y, side * 0.4)
+		hb = hb.rotated(hb.y, side * 0.4 + _roll[i])
+		hb = hb.rotated(hb.x, _pitch[i])
 		_hand[i].transform = Transform3D(hb, h)
+		_pose_fingers(i)
+		# Wake bubbles from a hand sweeping fast under water.
+		var spd := (h - _prev_hand[i]).length() / maxf(delta, 0.001)
+		_prev_hand[i] = h
+		_wake[i].global_position = _hand[i].global_position
+		_wake[i].emitting = swim > 0.5 and depth > 0.8 and spd > 0.55

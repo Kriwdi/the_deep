@@ -1110,6 +1110,10 @@ func _process(delta: float) -> void:
 		arms.held_kind = inventory[selected_slot].kind if held and not dead else ""
 		arms.depth = depth()
 		arms.oxygen = oxygen
+		# The head surges with the stroke: a slight widening of the view on
+		# the shoot forward, a dip of the head on the pull.
+		camera.fov = 75.0 + (arms.surge * 60.0 if fps_view else 0.0)
+		camera.rotation.x = (-arms.surge * 0.5 if fps_view else 0.0)
 		if fps_view:
 			flashlight.global_position = arms.torch_tip.global_position
 		else:

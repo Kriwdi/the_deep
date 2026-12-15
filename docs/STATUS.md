@@ -2,6 +2,12 @@
 
 What exists in the game today, mapped to the GDD. Update this file with every feature.
 
+## v0.15 – finer details
+
+- **Hands in first person** (`FPArms`): each glove is now a palm, four two-jointed fingers and a jointed thumb, scaled to read on screen. Through the breaststroke the wrists turn: palms out and tipped down to catch the water in the pull, turned in for the insweep, flat for the shoot and glide; the fingers close slightly while pulling (each a little out of step) and spread when relaxed. High-elbow pull (the elbow pole rises during the catch), the shoulders reach forward on the shoot, a light camera surge (FOV and pitch) on each stroke, and fast-moving hands shed a trail of bubbles. Backwards the palms push forward; at the surface they scull in a figure of eight; holding an item or the torch closes the grip; the poke points the index finger.
+- **Wrists for the third-person diver** (`DiverRig`): the glove sits on its own wrist joint and turns through the same stroke (`DiverRig.wrist_pose`), so teammates see the catch and the glide.
+- Screenshot mode `stroke`: ten frames through the stroke, torch, point, holding, three third-person frames.
+
 ## v0.14 – the Dive Station, more detail
 
 - **The lobby is now indoors**: the Dive Station (`Lobby`), a closed hall of concrete and steel under roof trusses and hanging lamps, with portholes onto the sea. A tiled training pool (`shaders/pool_tile.gdshader`, caustics under the water) fills half of it, 9 m deep with a 20 m well in one corner; swim-out ramps and ladders, underwater lamps, a practice wreck (cannon, barrels, a little reef) and a chest at the bottom of the well. The tower, the seven-ring course (now in the pool), the shells (two at the bottom of the well), the bell and the Dive Planner moved inside. New furnishing: the gear wall (lockers, tank racks, wetsuits, benches with fins), an aquarium with reef growth and fish, the **records board** (deepest dive, dives, zones, best lap, highest jump, shell hunts), a big screen with the **last dive's depth chart** (`GameState.run_log` is kept in the lobby), the **endings trophy case** and a chart table of the five zones. `Zone.indoor` gives the hall lamp light instead of the sun and sky (`Atmosphere`).

@@ -27,6 +27,8 @@ func _ready() -> void:
 		_run_zone5()
 	elif args.size() > 1 and args[1] == "camps":
 		_run_camps()
+	elif args.size() > 1 and args[1] == "stroke":
+		_run_stroke()
 	elif args.size() > 1 and args[1] == "detail":
 		_run_detail(args.slice(2))
 	elif args.size() > 1 and args[1] == "route":
@@ -1071,4 +1073,43 @@ func _run_detail(zones: Array) -> void:
 			place(d, eye, atan2(-(c.x - eye.x), -(c.z - eye.z)), -0.35)
 			await hold(d, eye, Vector3.ZERO, 70)
 			await shot("D%d_%d" % [zi, k], 1)
+	get_tree().quit()
+
+
+## The first-person stroke, frame by frame: hands, fingers and wake.
+func _run_stroke() -> void:
+	await frames(10)
+	main._start_solo(false)
+	await frames(5)
+	var dv: Dive = main.dive
+	var d: Diver = dv.local_diver
+	var z: Zone = dv.zone
+	dv.hud._help.visible = false
+	var bp := z.route_point(0.1)
+	bp.y = z.floor_height(bp.x, bp.z) + 4.0
+	d.mode = Diver.Mode.SWIM
+	place(d, bp, 0.3, -0.25)
+	var fwd := -d.cam_yaw.global_transform.basis.z
+	await hold(d, bp, fwd * 2.8, 90)
+	for k in 10:
+		await hold(d, bp, fwd * 2.8, 9)
+		await shot("S%02d_stroke" % k, 1)
+	# Torch on: the left hand holds the light steady.
+	d.set_flashlight(true)
+	await hold(d, bp, fwd * 2.8, 60)
+	await shot("S10_torch", 1)
+	d.set_flashlight(false)
+	# Pointing at something (interaction poke) and holding an item.
+	d.arms.poke()
+	await hold(d, bp, Vector3.ZERO, 8)
+	await shot("S11_point", 1)
+	d.add_item("flare")
+	d.select_slot(0, true)
+	await hold(d, bp, Vector3.ZERO, 60)
+	await shot("S12_hold", 1)
+	# Third person: the stroke with turning wrists, as teammates see it.
+	d.set_fps_view(false)
+	for k in 3:
+		await hold(d, bp, fwd * 2.8, 14)
+		await shot("S%02d_third" % (13 + k), 1)
 	get_tree().quit()

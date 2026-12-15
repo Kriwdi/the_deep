@@ -285,8 +285,8 @@ static func upper_arm(suit: Color, side: float) -> Mesh:
 		return MeshLib.finish(st))
 
 
-static func forearm(suit: Color, side: float, gear: bool) -> Mesh:
-	return MeshLib.cached(_key("farm", suit, "%s%s" % [side, gear]), func() -> Mesh:
+static func forearm(suit: Color, side: float, gear: bool, hand := true) -> Mesh:
+	return MeshLib.cached(_key("farm", suit, "%s%s%s" % [side, gear, hand]), func() -> Mesh:
 		var st := MeshLib.begin()
 		var dark := suit.darkened(0.45)
 		_limb(st, [[-0.04, 0.0, 0.058, 0.058], [0.02, 0.0, 0.064, 0.062], [0.1, 0.0, 0.064, 0.058],
@@ -297,7 +297,8 @@ static func forearm(suit: Color, side: float, gear: bool) -> Mesh:
 					if cos(a) * side > 0.8:
 						return dark
 					return suit)
-		glove_into(st, Vector3(0, -0.29, 0), side, suit)
+		if hand:
+			glove_into(st, Vector3(0, -0.29, 0), side, suit)
 		if gear:  # dive computer strap on the wrist
 			_limb(st, [[0.21, 0.0, 0.054, 0.05], [0.235, 0.0, 0.052, 0.048]], 12,
 					func(_t: float, _a: float, _p: Vector3) -> Color: return BLACK)
@@ -341,6 +342,14 @@ static func torch() -> Mesh:
 
 
 ## Stand-alone glove mesh (first-person hands). Palm faces -Z, back +Z.
+## A glove on its own, wrist at the origin, for rigs that turn the hand.
+static func wrist_glove(suit: Color, side: float) -> Mesh:
+	return MeshLib.cached(_key("wglove", suit, side), func() -> Mesh:
+		var st := MeshLib.begin()
+		glove_into(st, Vector3.ZERO, side, suit)
+		return MeshLib.finish(st))
+
+
 static func glove(suit: Color, side: float) -> Mesh:
 	return MeshLib.cached(_key("glove", suit, side), func() -> Mesh:
 		var st := MeshLib.begin()

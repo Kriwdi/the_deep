@@ -25,6 +25,7 @@ var _knees: Array[Node3D] = []
 var _ankles: Array[Node3D] = []
 var _shoulders: Array[Node3D] = []
 var _elbows: Array[Node3D] = []
+var _wrists: Array[Node3D] = []
 var _torch_glow: MeshInstance3D
 var visor: MeshInstance3D
 var _tank: MeshInstance3D
@@ -78,7 +79,12 @@ func _ready() -> void:
 		var el := Node3D.new()
 		el.position = Vector3(0, -0.3, 0)
 		sh.add_child(el)
-		BuildKit.mesh(el, DiverParts.forearm(c, side, side < 0.0), Vector3.ZERO, m)
+		BuildKit.mesh(el, DiverParts.forearm(c, side, side < 0.0, false), Vector3.ZERO, m)
+		var wr := Node3D.new()
+		wr.position = Vector3(0, -0.29, 0)
+		el.add_child(wr)
+		BuildKit.mesh(wr, DiverParts.wrist_glove(c, side), Vector3.ZERO, m)
+		_wrists.append(wr)
 		if side < 0.0:
 			BuildKit.mesh(el, DiverParts.torch(), Vector3(-0.075, -0.04, 0.0), m)
 			_torch_glow = BuildKit.mesh(el, BuildKit.cylinder(0.034, 0.034, 0.01, 12), Vector3(-0.075, -0.265, 0),
@@ -136,6 +142,25 @@ static func stroke_pose(p: float) -> Vector3:
 	return Vector3(2.9 - sin(g * PI) * 0.05, 0.12 + sin(g * PI) * 0.04, 0.05)
 
 
+## Wrist (flex, twist) for the stroke: palms turn out and back to catch the
+## water in the pull, in during the insweep, and lie flat in the glide.
+static func wrist_pose(p: float, side: float, on: float, back_w: float) -> Vector3:
+	var flex := 0.0
+	var twist := 0.0
+	if p < 0.42:
+		var k := sin(clampf(p / 0.42, 0.0, 1.0) * PI * 0.5)
+		flex = 0.35 * k
+		twist = side * 1.0 * k
+	elif p < 0.64:
+		var k2 := smoothstep(0.0, 1.0, (p - 0.42) / 0.22)
+		flex = lerpf(0.35, -0.1, k2)
+		twist = lerpf(side * 1.0, -side * 0.2, k2)
+	else:
+		twist = -side * 0.2 * (1.0 - (p - 0.64) / 0.36)
+	var swim_w := Vector3(flex, twist, 0.0) * on
+	return swim_w.lerp(Vector3(-0.6, side * 0.4, 0.0), back_w * on)
+
+
 func _process(delta: float) -> void:
 	var rate := 1.2 + move * 2.0
 	if walk > 0.5:
@@ -157,6 +182,7 @@ func _process(delta: float) -> void:
 			_knees[i].rotation = _knees[i].rotation.lerp(Vector3(-0.4, 0, 0), delta)
 			_shoulders[i].rotation = _shoulders[i].rotation.lerp(Vector3(0.4, 0, (i * 2 - 1) * -0.7), delta)
 			_elbows[i].rotation = _elbows[i].rotation.lerp(Vector3(0.5, 0, 0), delta)
+			_wrists[i].rotation = _wrists[i].rotation.lerp(Vector3(0.5, 0, 0), delta)
 		return
 
 	var pose := stroke_pose(_stroke)
@@ -210,5 +236,6 @@ func _process(delta: float) -> void:
 		_ankles[i].rotation = _ankles[i].rotation.lerp(ankle, k)
 		_shoulders[i].rotation = _shoulders[i].rotation.lerp(shv, k)
 		_elbows[i].rotation = _elbows[i].rotation.lerp(elv, k)
+		_wrists[i].rotation = _wrists[i].rotation.lerp(wrist_pose(_stroke, side, _stroke_on * swim, back), k)
 	# Body bob.
 	_body.position.y = sin(_ph * 2.0) * 0.02 * (walk * move + surface)
