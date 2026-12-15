@@ -142,8 +142,47 @@ func _ready() -> void:
 	diver.message.connect(show_message)
 	diver.damaged.connect(func(_a: float) -> void: _damage_flash = 0.6)
 	Loc.language_changed.connect(_rebuild_overlay)
-	show_message(Loc.t("zone_name"))
-	show_message(Loc.t("goal"))
+	var zi: int = dive.zone.zone_index
+	show_title(Loc.t("zone_title_top", [zi]), Loc.t("zone_short_%d" % zi), Loc.t("zone_depths_%d" % zi), 1.5)
+	show_message(Loc.t("goal") if zi == 1 else Loc.t("goal_%d" % zi))
+
+
+## A big centred title card that fades in, holds and fades out: the zone's
+## name on arrival, and the next zone's when the way down opens.
+func show_title(top: String, big: String, sub: String, delay: float = 0.0) -> void:
+	var box := VBoxContainer.new()
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.alignment = BoxContainer.ALIGNMENT_CENTER
+	box.add_theme_constant_override("separation", 4)
+	add_child(box)
+	box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	box.offset_bottom = -220
+	var cols := [Color(0.55, 0.93, 1.0), Color(0.95, 0.97, 1.0), Color(0.7, 0.8, 0.85)]
+	var sizes := [24, 64, 22]
+	var texts := [top, big, sub]
+	for i in 3:
+		var l := _label(box, sizes[i])
+		l.text = texts[i]
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.add_theme_color_override("font_color", cols[i])
+		l.add_theme_constant_override("outline_size", 8)
+		if i == 1:
+			var line := ColorRect.new()
+			line.color = Color(0.45, 0.93, 1.0, 0.7)
+			line.custom_minimum_size = Vector2(0, 2)
+			line.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+			line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			box.add_child(line)
+			var lw := create_tween()
+			lw.tween_interval(delay)
+			lw.tween_property(line, "custom_minimum_size:x", 420.0, 1.6).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	box.modulate.a = 0.0
+	var tw := create_tween()
+	tw.tween_interval(delay)
+	tw.tween_property(box, "modulate:a", 1.0, 1.2)
+	tw.tween_interval(3.5)
+	tw.tween_property(box, "modulate:a", 0.0, 1.5)
+	tw.tween_callback(box.queue_free)
 
 
 ## A small translucent panel in the HUD style (dark glass, cyan rim).
@@ -432,12 +471,23 @@ func _rebuild_overlay() -> void:
 			_text(Loc.t("hud_max_depth", [diver.max_depth]))
 			_host_or_wait(host, true)
 		"complete":
-			_title(Loc.t("complete_title"))
+			var zi: int = dive.zone.zone_index
+			_title(Loc.t("complete_title_n", [zi]))
 			var secs := int(dive.elapsed)
 			_text(Loc.t("complete_body", [diver.max_depth, "%d:%02d" % [secs / 60, secs % 60], diver.money]))
 			_text(Loc.t("complete_banked", [int(GameState.profile.coins)]))
-			_text(Loc.t("complete_next"))
-			_host_or_wait(host, false)
+			if zi < Zone.LAST_ZONE:
+				_text(Loc.t("complete_next_%d" % zi))
+				if host:
+					_button(Loc.t("btn_descend"), func() -> void: _app().host_next_zone())
+				else:
+					_text(Loc.t("wait_host"))
+				if host:
+					_button(Loc.t("btn_new_dive"), func() -> void: _app().host_restart(true))
+				_button(Loc.t("btn_leave"), func() -> void: _app().leave_to_menu())
+			else:
+				_text(Loc.t("complete_next_last"))
+				_host_or_wait(host, false)
 
 
 func _host_or_wait(host: bool, allow_retry: bool) -> void:

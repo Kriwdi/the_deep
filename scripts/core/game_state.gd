@@ -21,10 +21,13 @@ var settings := {
 	"graphics": "high",
 	"player_name": "",
 	"last_ip": "127.0.0.1",
+	"start_zone": 1,
 }
 var profile := {"coins": 0, "best_depth": 0.0, "dives": 0, "zones_completed": 0}
 ## Difficulty of the running dive (set by the host for everyone).
 var session_difficulty := ""
+## The local diver's bag and flashlight charge, taken down to the next zone.
+var carry := {}
 
 const PROFILE_PATH := "user://profile.cfg"
 
@@ -47,6 +50,17 @@ func difficulty() -> String:
 
 func diff() -> Dictionary:
 	return DIFFICULTY[difficulty()]
+
+
+## Which zone a new dive starts in (the menu lets players pick any zone that
+## is built, so the deeper zones can be played without the ones before).
+func start_zone() -> int:
+	return clampi(int(settings.get("start_zone", 1)), 1, Zone.LAST_ZONE)
+
+
+func cycle_start_zone() -> void:
+	settings["start_zone"] = start_zone() % Zone.LAST_ZONE + 1
+	save_settings()
 
 
 func cycle_difficulty() -> void:

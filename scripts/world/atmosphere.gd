@@ -14,6 +14,8 @@ var sun := DirectionalLight3D.new()
 var _sky_mat := PanoramaSkyMaterial.new()
 var horizon := Color(0.75, 0.85, 0.95)
 var _snow: GPUParticles3D
+## Stirred-up silt on arrival in a new zone: thick murk that settles (1 → 0).
+var murk := 0.0
 
 
 func _ready() -> void:
@@ -130,7 +132,9 @@ func update_for(cam_pos: Vector3, zone: Zone, delta: float) -> void:
 	if not is_equal_approx(sky_e, _sky_mat.energy_multiplier):
 		_sky_mat.energy_multiplier = sky_e
 	var light := 0.15 + 0.85 * day_factor
-	var depth := maxf(0.0, Zone.SEA_LEVEL - cam_pos.y)
+	if zone.ambient_light >= 0.0:
+		light = zone.ambient_light
+	var depth := maxf(0.0, Zone.SEA_LEVEL - cam_pos.y - zone.light_offset)
 	var d01 := clampf(depth / 70.0, 0.0, 1.0)
 	var pocket := zone.pocket_at(cam_pos)
 	var under := cam_pos.y < zone.water_level_at(cam_pos)
@@ -141,15 +145,15 @@ func update_for(cam_pos: Vector3, zone: Zone, delta: float) -> void:
 	env.volumetric_fog_enabled = under and bool(env.get_meta("allow_volumetric", true))
 
 	if under:
-		var shallow := Color(0.12, 0.62, 0.72)
-		var deep := Color(0.01, 0.04, 0.12)
+		var shallow := zone.water_shallow
+		var deep := zone.water_deep
 		var fc := shallow.lerp(deep, pow(d01, 0.6)) * light
 		fc.a = 1.0
 		env.background_mode = Environment.BG_COLOR
 		env.background_color = fc
 		env.fog_light_color = fc
 		env.fog_light_energy = 1.0
-		env.fog_density = 0.03 + d01 * 0.045
+		env.fog_density = 0.03 + d01 * 0.045 + murk * 0.12
 		env.fog_sky_affect = 1.0
 		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 		env.ambient_light_color = Color(0.5, 0.85, 0.95).lerp(Color(0.12, 0.2, 0.4), d01)

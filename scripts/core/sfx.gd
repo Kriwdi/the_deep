@@ -4,7 +4,7 @@ extends Node
 ## Under water the whole mix goes through a low-pass filter.
 
 const LOOPS := ["amb_under", "amb_surface", "drone", "breath", "heartbeat"]
-const ONESHOTS := ["pickup", "coin", "hurt", "splash", "gasp", "click", "hiss", "hatch"]
+const ONESHOTS := ["pickup", "coin", "hurt", "splash", "gasp", "click", "hiss", "hatch", "sonar"]
 
 var _loops := {}
 var _streams := {}

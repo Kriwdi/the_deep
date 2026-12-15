@@ -1,6 +1,10 @@
 class_name ZoneLayout
 extends RefCounted
-## The shape of Zone 1 ("Coral Canyon"), generated from the dive seed.
+## The shape of a zone, generated from the dive seed: Zone 1 ("Coral Canyon")
+## or Zone 2 ("Cargo Graveyard", see _define_z2). Both use the same roles
+## (start basin, two routes, three side dead ends, a central basin, a deep
+## drop, two tunnels and the final basin), so the generic builders in Zone
+## work for every zone.
 ##
 ## The map is a network of flooded gorges and basins cut into rocky land that
 ## rises above the sea, so the cliffs are the natural map boundary: there is
@@ -26,6 +30,7 @@ const Z_MAX := 80.0
 const Z_MIN := -565.0
 
 var mirror := 1.0
+var zone_index := 1
 var paths: Array[Dictionary] = []    # {id, pts: Array[Vector4](x, z, depth, half width), wall, style, prog: Vector2}
 var basins: Array[Dictionary] = []   # {id, c: Vector2, r, depth, wall, style, prog}
 var sink := {}                       # {c: Vector2, r_top, r_in, r_out, r_bot, top, bottom}
@@ -47,8 +52,9 @@ var _swd := PackedFloat32Array()
 var _style := PackedByteArray()
 
 
-func generate(seed_value: int) -> void:
-	_rng.seed = seed_value * 7919 + 13
+func generate(seed_value: int, zone: int = 1) -> void:
+	zone_index = zone
+	_rng.seed = seed_value * 7919 + 13 + (zone - 1) * 104729
 	_land.seed = seed_value + 101
 	_land.frequency = 0.008
 	_land.fractal_octaves = 4
@@ -71,7 +77,10 @@ func generate(seed_value: int) -> void:
 	_sw.fill(0.0)
 	_swd.fill(0.0)
 	_style.fill(Style.PLAIN)
-	_define()
+	if zone_index == 2:
+		_define_z2()
+	else:
+		_define()
 	for b in basins:
 		_stamp_basin(b)
 	for p in paths:
@@ -175,6 +184,66 @@ func _define() -> void:
 	for v in short_pts:
 		route.append(v)
 	route.append(Vector3(fc.x, -50.0, fc.y))
+
+
+## Zone 2, "Cargo Graveyard": a trench 66–126 m deep where a whole fleet
+## went down. Same roles as Zone 1, a different shape:
+##
+##   Drop cage (start) ─┬─ Hull Run (narrow, winding) ── Anchor Field (dead end)
+##                      └─ Container Terraces (wide, stepped, air pocket) ── Cold Seep
+##   both ── Freighter Graveyard (broken freighter, diving bell) ── Ferry Wreck (dead end)
+##        └─ The Drop (spiral ledge, 94 → 120 m)
+##             ├─ Long Tunnel (dark, air bell)            ─┐
+##             └─ Old Pipeline (tight, current against you) ┴─ Graveyard Deep (safe room)
+func _define_z2() -> void:
+	basins.append({"id": "lagoon", "c": _xz(70, 10), "r": 30.0, "depth": 66.0, "wall": 14.0, "style": Style.BASIN, "prog": 0.0})
+	paths.append({"id": "kelp", "wall": 8.0, "style": Style.KELP, "prog": Vector2(0.05, 0.38), "pts": [
+			_v(46, -14, 67.0, 7.5, 2.0), _v(8, -46, 69.0, 7.0), _v(-40, -78, 72.0, 7.5), _v(-92, -112, 75.0, 6.5),
+			_v(-112, -160, 78.0, 7.0), _v(-80, -204, 82.0, 8.0), _v(-30, -232, 86.0, 10.0, 2.0)]})
+	paths.append({"id": "terraces", "wall": 12.0, "style": Style.TERRACE, "prog": Vector2(0.05, 0.38), "pts": [
+			_v(82, -20, 67.0, 12.0, 2.0), _v(106, -64, 70.0, 15.0), _v(118, -112, 73.0, 16.0), _v(100, -160, 77.0, 15.0),
+			_v(66, -200, 82.0, 14.0), _v(30, -224, 85.0, 12.0), _v(8, -236, 87.0, 12.0, 2.0)]})
+	paths.append({"id": "hollow_path", "wall": 8.0, "style": Style.KELP, "prog": Vector2(0.22, 0.24), "pts": [
+			_v(-92, -112, 75.0, 6.0, 1.0), _v(-128, -100, 76.0, 6.0), _v(-156, -78, 78.0, 7.0, 2.0)]})
+	basins.append({"id": "kelp_hollow", "c": _xz(-162, -70), "r": 17.0, "depth": 80.0, "wall": 10.0, "style": Style.BASIN, "prog": 0.24})
+	paths.append({"id": "garden_path", "wall": 10.0, "style": Style.PLAIN, "prog": Vector2(0.25, 0.27), "pts": [
+			_v(118, -112, 73.0, 8.0, 1.0), _v(150, -128, 76.0, 8.0), _v(166, -156, 78.0, 9.0, 2.0)]})
+	basins.append({"id": "coral_garden", "c": _xz(168, -164), "r": 18.0, "depth": 82.0, "wall": 11.0, "style": Style.BASIN, "prog": 0.27})
+	basins.append({"id": "wreck_basin", "c": _xz(-8, -272), "r": 50.0, "depth": 92.0, "wall": 13.0, "style": Style.BASIN, "prog": 0.42})
+	paths.append({"id": "ruins_path", "wall": 9.0, "style": Style.PLAIN, "prog": Vector2(0.45, 0.47), "pts": [
+			_v(-44, -290, 93.0, 8.0, 1.0), _v(-84, -306, 95.0, 8.0), _v(-116, -296, 97.0, 9.0, 2.0)]})
+	basins.append({"id": "ruins", "c": _xz(-128, -292), "r": 21.0, "depth": 99.0, "wall": 10.0, "style": Style.BASIN, "prog": 0.47})
+	paths.append({"id": "to_sink", "wall": 12.0, "style": Style.PLAIN, "prog": Vector2(0.48, 0.52), "pts": [
+			_v(14, -312, 93.0, 14.0, 1.0), _v(22, -328, 94.0, 14.0, 1.0)]})
+	var sc := _xz(26, -362)
+	sink = {"c": sc, "r_top": 29.0, "r_out": 25.0, "r_in": 20.0, "r_bot": 11.0, "top": 94.0, "bottom": 120.0}
+	basins.append({"id": "sink_rim", "c": sc, "r": 33.0, "depth": 94.0, "wall": 10.0, "style": Style.BASIN, "prog": 0.55})
+	basins.append({"id": "cenote", "c": _xz(10, -508), "r": 36.0, "depth": 124.0, "wall": 9.0, "style": Style.BASIN, "prog": 0.92})
+	var fc: Vector2 = basins[-1].c
+	var long_pts: Array[Vector3] = [
+		_p3(sc + _xz(0.85, -0.5).normalized() * 8.0, -117.2),
+		_p3(_jxz(66, -384), -118.5), _p3(_jxz(84, -416), -119.0), _p3(_jxz(74, -450), -120.5),
+		_p3(_jxz(48, -478), -121.5), _p3(fc + _xz(0.55, 0.84).normalized() * 30.0, -121.0)]
+	tunnels.append({"id": "tunnel_long", "pts": long_pts, "r": 3.3, "prog": Vector2(0.66, 0.88)})
+	var short_pts: Array[Vector3] = [
+		_p3(sc + _xz(-0.45, -0.9).normalized() * 8.0, -117.4),
+		_p3(_jxz(14, -400), -119.0), _p3(_jxz(4, -438), -120.0), _p3(fc + _xz(-0.2, 1.0).normalized() * 30.0, -121.2)]
+	tunnels.append({"id": "tunnel_short", "pts": short_pts, "r": 2.6, "prog": Vector2(0.66, 0.8)})
+	bell = {"c": long_pts[2] + Vector3(0, 4.5, 0), "r": Vector3(7.5, 6.5, 7.5)}
+	route.clear()
+	var st: Dictionary = basins[0]
+	route.append(Vector3(st.c.x, -60.0, st.c.y))
+	for v in path("terraces").pts:
+		route.append(Vector3(v.x, -v.z + 4.0, v.y))
+	var wb := basin("wreck_basin")
+	route.append(Vector3(wb.c.x, -wb.depth + 6.0, wb.c.y))
+	for v in path("to_sink").pts:
+		route.append(Vector3(v.x, -v.z + 5.0, v.y))
+	route.append(Vector3(sc.x, -104.0, sc.y))
+	route.append(Vector3(sc.x, -114.0, sc.y))
+	for v in short_pts:
+		route.append(v)
+	route.append(Vector3(fc.x, -114.0, fc.y))
 
 
 func basin(id: String) -> Dictionary:
@@ -351,10 +420,10 @@ func floor_height(x: float, z: float) -> float:
 	var h := lerpf(flo, land_height(x, z), prof)
 	# Craggy, ledged walls.
 	h += _crag.get_noise_2d(x, z) * 5.0 * u * (1.0 - u) * 4.0 * (1.0 - absf(prof - 0.5))
-	# Sunny beach on the north side of the lagoon.
+	# Sunny beach on the north side of the lagoon (Zone 1 only).
 	var lag: Dictionary = basins[0]
 	var dz: float = z - lag.c.y
-	if dz > 0.0 and f.x > 0.3:
+	if zone_index == 1 and dz > 0.0 and f.x > 0.3:
 		h = lerpf(h, 1.4 + n * 0.3, smoothstep(lag.r * 0.4, lag.r * 0.95, dz) * smoothstep(0.3, 0.8, f.x))
 	# The sinkhole with its spiral ledge.
 	var sc: Vector2 = sink.c

@@ -645,7 +645,7 @@ func _update_stats(delta: float) -> void:
 	if pk and pk.warm and breathing_air:
 		warmth += 15.0 * delta
 	elif mode != Mode.LAND:
-		var temp := zone.water_temperature(d)
+		var temp := zone.water_temperature_at(global_position)
 		warmth -= maxf(0.0, 21.0 - temp) * 0.06 * float(diff.cold) * delta
 	else:
 		warmth += 3.0 * delta
@@ -653,14 +653,19 @@ func _update_stats(delta: float) -> void:
 	if warmth <= 0.0:
 		_hurt(2.5 * delta, "death_cold", false)
 	_warn_once("cold", warmth < 25.0, warmth > 40.0, "msg_freezing")
+	var icy := underwater and zone.in_cold_spot(global_position)
+	_warn_once("cold_spot", icy, not icy, "msg_cold_spot")
 
 	# Pressure strain, light version (5.5): never kills on its own.
+	# Deeper zones count from their own base depth (the team is acclimatised
+	# by the time it arrives), so Zone 2 is not one long strain warning.
+	var rd := d - zone.strain_free_depth
 	if underwater:
-		if d > 25.0:
-			strain += (d - 25.0) * 0.025 * float(diff.strain) * delta
+		if rd > 25.0:
+			strain += (rd - 25.0) * 0.025 * float(diff.strain) * delta
 		if velocity.y > 3.0 and d > 8.0:
 			strain += (velocity.y - 3.0) * 2.0 * delta
-		if d < 12.0:
+		if rd < 12.0:
 			strain -= 1.5 * delta
 	else:
 		strain -= 8.0 * delta
@@ -815,6 +820,22 @@ func _take_one(i: int) -> void:
 	inventory[i].n = int(inventory[i].n) - 1
 	if int(inventory[i].n) <= 0:
 		inventory[i] = {"kind": "", "n": 0}
+
+
+## What a diver takes down to the next zone: the bag (minus power cells,
+## which belong to the hatch they were found for) and the flashlight charge.
+func carry_state() -> Dictionary:
+	var inv: Array = []
+	for s in inventory:
+		inv.append({"kind": "", "n": 0} if s.kind == "cell" else s.duplicate())
+	return {"inventory": inv, "battery": battery}
+
+
+func apply_carry(c: Dictionary) -> void:
+	var inv: Array = c.get("inventory", [])
+	for i in mini(inv.size(), inventory.size()):
+		inventory[i] = {"kind": str(inv[i].get("kind", "")), "n": int(inv[i].get("n", 0))}
+	battery = float(c.get("battery", battery))
 
 
 ## The host hands us an item we asked for. If the inventory filled up in the

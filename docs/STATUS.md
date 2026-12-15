@@ -2,6 +2,25 @@
 
 What exists in the game today, mapped to the GDD. Update this file with every feature.
 
+## v0.7 – Zone 2 "Twilight Wrecks", descending, crate tiers
+
+- **Multi-zone run:** finishing a zone gives the host a **Descend** button; the team goes on to the next zone with their bags (minus power cells) and the dive timer. The main menu has a **start zone** option (Zone 1 or 2).
+- **Zone 2 – Twilight Wrecks** (66–126 m, `ZoneLayout._define_z2`, `TwilightWrecks`, `Wrecks`): no daylight and cold water (10 → 7.5 °C).
+  - Arrival in a **drop cage** with a lamp on a cable.
+  - **Freighter Graveyard:** a cargo ship broken in two (bow and stern halves you can swim into, bridge and funnel), spilled shipping containers and a diving bell.
+  - **Container Terraces** (stacks and open containers) and the **Hull Run** route.
+  - Side areas: the **Ferry** on its side (holed hull, decks), the **Anchor Field** (huge anchors and chain) and the **Cold Seep** (bacterial mats, tube worms, mussels, methane bubbles; near-freezing water chills divers fast).
+  - The **Drop** (sinkhole, 94–120 m), the two tunnels (one through a rusted pipeline) and the **Abyssal Cenote** (124 m) with the safe room.
+  - Violet jellyfish, more morays and urchins; more batteries and heat packs in the loot.
+- **The way down is veiled** (`DepthVeil`): in every final basin a shaft under a grate is hidden by a thick cloud of silt. When the team powers the hatch, a sonar beacon fires (deep ping, a ring of light sweeping through the water), the silt settles, the shaft lights up and a **title card** shows the next zone's name. Every zone also opens with its own title card, and arriving in a deeper zone stirs up silt that settles over a few seconds.
+- **Four crate tiers** (`LootCrate`), each with its own model, lock and opening:
+  - wooden crate (common supplies);
+  - rusty steel locker (more supplies, coins);
+  - yellow **diver's case** (rare: medkits, batteries, oxygen; two side latches);
+  - iron-bound **captain's strongbox** (rarest: relics, coins, pearls; a padlock that falls off, a golden glow). The landmark treasure chests are strongboxes now.
+- **Animated opening:** the lock gives (hasp flips, latches snap, padlock drops), the crate shudders, air and silt hiss out of the seam, then the lid swings up past its stop and settles. The contents float up out of the crate one by one once the lid is up (host-timed, synced).
+- Tests: the stuck and hole tests take `z2` to check Zone 2; the smoke test covers the descent, Zone 2, crate tiers, the opening delay and the silt veil.
+
 ## v0.6 – first person, remains, spirits and the recall pod
 
 - **First person only** while alive (the V toggle and the camera option are gone).
@@ -73,4 +92,4 @@ What exists in the game today, mapped to the GDD. Update this file with every fe
 
 ## Not built yet
 
-Proximity voice chat, Steam lobbies and invites, carrying a teammate, rope and towing, the submarine lobby, the shop, XP and gear levels, Zones 2–5 and alternative maps, vehicles, creatures that hunt, chaos items, story logs and the radio operator, music, the remaining languages (de, es, it, ru, pl), controller support, the checkpoint item.
+Proximity voice chat, Steam lobbies and invites, carrying a teammate, rope and towing, the submarine lobby, the shop, XP and gear levels, Zones 3–5 and alternative maps, vehicles, creatures that hunt, chaos items, story logs and the radio operator, music, the remaining languages (de, es, it, ru, pl), controller support, the checkpoint item. Zone 3 (named on the veil title card) is not built yet.

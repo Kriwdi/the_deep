@@ -107,6 +107,10 @@ func _run() -> void:
 	# Loot crates: plenty of them; opening one pops its contents out.
 	var crates := z.get_children().filter(func(n: Node) -> bool: return n is LootCrate)
 	check(crates.size() >= 20, "supplies are in crates (%d)" % crates.size())
+	var styles := {}
+	for c in crates:
+		styles[c.style] = int(styles.get(c.style, 0)) + 1
+	check(styles.has(LootCrate.STRONG) and styles.has(LootCrate.CASE) and styles.has(LootCrate.WOOD), "several crate tiers %s" % str(styles))
 	var crate: LootCrate = crates[0]
 	var n_items := crate.contents.size()
 	var drops_before := z.get_children().filter(func(n: Node) -> bool: return n is Pickup).size()
@@ -115,7 +119,10 @@ func _run() -> void:
 	await wait(0.3)
 	check(crate.get_prompt() != "", "a closed crate can be opened")
 	crate.interact(d)
-	await wait(0.4)
+	await wait(0.3)
+	check(crate.opened and z.get_children().filter(func(n: Node) -> bool: return n is Pickup).size() == drops_before,
+			"the lid animates before the contents come out")
+	await wait(LootCrate.release_time(crate.style) + 0.4)
 	var drops_after := z.get_children().filter(func(n: Node) -> bool: return n is Pickup).size()
 	check(crate.opened and drops_after == drops_before + n_items, "opening a crate pops out its %d items" % n_items)
 	check(crate.get_prompt() == "" and not crate.is_in_group("interactable"), "an open crate is empty")
@@ -184,12 +191,14 @@ func _run() -> void:
 	z.exit_reached.emit(d)
 	await wait(0.2)
 	check(not dv.finished and dv.cells_in == 0, "the hatch stays shut without power")
+	check(z.veil != null and not z.veil.is_lifted, "silt veils the way down")
 	for i in Zone.CELLS_NEEDED:
 		d.add_item("cell")
 	check(d.item_count("cell") == Zone.CELLS_NEEDED and d.inventory[1].kind == "", "power cells stack in one slot")
 	z.exit_reached.emit(d)
 	await wait(0.2)
 	check(dv.cells_in == Zone.CELLS_NEEDED and d.item_count("cell") == 0, "carried power cells are installed")
+	check(z.veil.is_lifted, "powering the hatch clears the silt over the way down")
 	z.exit_reached.emit(d)
 	await wait(0.2)
 	check(dv.finished, "exit hatch completes the zone (whole team in the safe room)")
@@ -218,6 +227,54 @@ func _run() -> void:
 	main.leave_to_menu()
 	await wait(0.5)
 	check(main.dive == null and main.menu.visible, "leaving returns to the main menu")
+
+	# Zone 2: complete Zone 1 and go down with the bag.
+	Net.start_solo()
+	main._begin(main._new_data(4242, 1))
+	await wait(1.0)
+	dv = main.dive
+	d = dv.local_diver
+	for i in Diver.SLOTS:
+		d.inventory[i] = {"kind": "", "n": 0}
+	d.add_item("battery")
+	d.add_item("cell")
+	dv._rpc_zone_complete()
+	await wait(0.2)
+	check(dv.hud._overlay_kind == "complete", "the zone-complete screen opens")
+	get_tree().paused = false
+	main.host_next_zone()
+	await wait(1.5)
+	dv = main.dive
+	d = dv.local_diver
+	z = dv.zone
+	check(z.zone_index == 2 and dv.data.get("zone") == 2, "the hatch leads down to Zone 2")
+	check(d.item_count("battery") == 1 and d.item_count("cell") == 0, "the bag comes along (power cells stay behind)")
+	check(d.underwater and d.global_position.y < -55.0, "Zone 2 starts deep under water at the drop cage")
+	check(not z.use_day_cycle and not dv.atmosphere.use_day_cycle, "Zone 2 has no day cycle")
+	check(z.pockets.size() == 4, "Zone 2 has an air pocket, a diving bell, an air bell and a safe room")
+	check(z.cell_spots.size() == Zone.CELLS_NEEDED, "power cells are hidden in Zone 2")
+	check(z.find_children("FreighterBow", "", true, false).size() == 1 and z.find_children("FreighterStern", "", true, false).size() == 1,
+			"the broken freighter lies in the graveyard")
+	check(z.find_children("Ferry", "", true, false).size() == 1, "the ferry wreck is there")
+	var containers := z.find_children("*", "StaticBody3D", true, false).filter(func(n: Node) -> bool: return n.has_meta("container")).size()
+	check(containers >= 12, "shipping containers lie along the terraces (%d)" % containers)
+	var crates2 := z.find_children("*", "LootCrate", true, false).size()
+	check(crates2 >= 25, "Zone 2 has loot crates (%d)" % crates2)
+	var seep: Vector2 = z.layout.basin("coral_garden").c
+	var sp := Vector3(seep.x, z.floor_height(seep.x, seep.y) + 2.0, seep.y)
+	check(z.water_temperature_at(sp) < 4.0 and z.water_temperature_at(z.route_point(0.3)) > 7.0, "the cold seep is near freezing")
+	var fc2: Vector2 = z.layout.basin("cenote").c
+	check(z.floor_height(fc2.x, fc2.y) < -100.0, "Zone 2 goes below 100 m")
+	d.global_position = z.route_point(0.3)
+	d.strain = 0.0
+	await wait(1.0)
+	check(d.strain < 5.0, "no pressure strain right away at Zone 2 depths")
+	dv._rpc_zone_complete()
+	await wait(0.2)
+	check(dv.hud._overlay_kind == "complete", "Zone 2 can be completed")
+	get_tree().paused = false
+	main.leave_to_menu()
+	await wait(0.5)
 
 	print("\n%d failure(s)" % failures)
 	get_tree().quit(1 if failures > 0 else 0)

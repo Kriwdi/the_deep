@@ -57,7 +57,7 @@ func _host() -> void:
 	ok = await wait_for(func() -> bool: return main.dive.zone.get_node_or_null("P0") == null, 15.0)
 	check(ok, "client's pickup request removed the item on the host")
 	var crate := main.dive.zone.get_node("C1") as LootCrate
-	ok = await wait_for(func() -> bool: return crate.opened, 15.0)
+	ok = await wait_for(func() -> bool: return crate.opened and main.dive.zone.has_node("D1"), 15.0)
 	check(ok and main.dive.zone.has_node("D1"), "client opened a crate: open on the host, contents popped out")
 	var remote: Diver = null
 	for d in main.dive.divers():

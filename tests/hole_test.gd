@@ -16,13 +16,16 @@ func _ready() -> void:
 
 
 func _run() -> void:
-	var args := OS.get_cmdline_user_args()
+	var args := Array(OS.get_cmdline_user_args())
+	# "z2" anywhere in the arguments tests zone 2 instead of zone 1.
+	var zone_i := 2 if args.has("z2") else 1
+	args.erase("z2")
 	await get_tree().process_frame
 	Net.start_solo()
 	GameState.new_seed()
 	if args.size() > 0:
 		GameState.dive_seed = int(args[0])
-	main._begin(main._new_data(GameState.dive_seed))
+	main._begin(main._new_data(GameState.dive_seed, zone_i))
 	for i in 5:
 		await get_tree().physics_frame
 	var z: Zone = main.dive.zone

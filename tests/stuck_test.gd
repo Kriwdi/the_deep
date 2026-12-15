@@ -75,13 +75,16 @@ func _report_blockers() -> void:
 
 
 func _run() -> void:
-	var args := OS.get_cmdline_user_args()
+	var args := Array(OS.get_cmdline_user_args())
+	# "z2" anywhere in the arguments tests zone 2 instead of zone 1.
+	var zone_i := 2 if args.has("z2") else 1
+	args.erase("z2")
 	await get_tree().process_frame
 	Net.start_solo()
 	GameState.new_seed()
 	if args.size() > 0:
 		GameState.dive_seed = int(args[0])
-	main._begin(main._new_data(GameState.dive_seed))
+	main._begin(main._new_data(GameState.dive_seed, zone_i))
 	await physics(10)
 	Engine.max_physics_steps_per_frame = 16
 	Engine.time_scale = 4.0
@@ -99,19 +102,19 @@ func _run() -> void:
 		for id in ["terraces", "kelp"]:
 			var pts: Array = []
 			var lag: Vector2 = lay.basin("lagoon").c
-			d.global_position = Vector3(lag.x, -3.0, lag.y)
+			d.global_position = Vector3(lag.x, -3.0 if zone_i == 1 else z.floor_height(lag.x, lag.y) + 6.0, lag.y)
 			d.velocity = Vector3.ZERO
 			for s in lay.samples:
 				if s.id == id:
 					pts.append(Vector3(s.p.x, z.floor_height(s.p.x, s.p.y) + 3.0, s.p.y))
 			var wb: Vector2 = lay.basin("wreck_basin").c
-			pts.append(Vector3(wb.x, -20.0, wb.y))
+			pts.append(Vector3(wb.x, -20.0 if zone_i == 1 else z.floor_height(wb.x, wb.y) + 13.0, wb.y))
 			for s in lay.samples:
 				if s.id == "to_sink":
 					pts.append(Vector3(s.p.x, z.floor_height(s.p.x, s.p.y) + 3.0, s.p.y))
 			var sc: Vector2 = lay.sink.c
-			pts.append(Vector3(sc.x, -40.0, sc.y))
-			pts.append(Vector3(sc.x, -52.0, sc.y))
+			pts.append(Vector3(sc.x, -float(lay.sink.top) - 10.0, sc.y))
+			pts.append(Vector3(sc.x, -float(lay.sink.bottom) + 4.0, sc.y))
 			unstuck_count = 0
 			var failed := await follow(pts)
 			check(failed < 0, "bot swims the %s route down to the sinkhole floor" % id)
@@ -149,6 +152,11 @@ func _run() -> void:
 				await get_tree().physics_frame
 			var p0 := d.global_position
 			var away := (Vector3(s.p.x, -2.0, s.p.y) - p0).normalized()
+			if zone_i == 2:
+				# Deep zone: back to the middle of the channel, not straight
+				# up (that would be into a deck when pushed into a hull).
+				away = (Vector3(s.p.x, z.floor_height(s.p.x, s.p.y) + 4.0, s.p.y) - p0)
+				away = (Vector3(away.x, 0, away.z).normalized() * 2.0 + away.normalized()).normalized()
 			for f in 200:
 				keep_alive()
 				d.move_override = (away + Vector3.UP * 0.3).normalized()

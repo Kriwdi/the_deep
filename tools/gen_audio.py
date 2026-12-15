@@ -149,6 +149,17 @@ def main():
                 for f, a, d in ((180, 1, 0.5), (433, 0.6, 0.35), (721, 0.4, 0.25), (1187, 0.25, 0.15)))
     save("hatch", clank + oneshot_noise(1.6, 100, 600) * env(tk, 0.001, 0.05), 0.7)
 
+    # Sonar beacon: a deep boom and a ringing ping with long echoes.
+    ts = t_axis(4.0)
+    ping = np.zeros_like(ts)
+    for k, (delay, gain) in enumerate(((0.0, 1.0), (0.45, 0.45), (0.95, 0.22), (1.5, 0.1))):
+        tt = np.maximum(ts - delay, 0.0)
+        f = 1150 - 180 * np.minimum(tt / 0.6, 1.0)
+        tone = np.sin(2 * np.pi * np.cumsum(f) / SR)
+        ping += gain * tone * env(tt, 0.004, 0.55) * (ts >= delay)
+    boom = np.sin(2 * np.pi * 48 * ts) * env(ts, 0.01, 0.9) + oneshot_noise(4.0, 30, 220) * env(ts, 0.02, 0.6) * 0.6
+    save("sonar", ping * 0.7 + boom, 0.75)
+
 
 if __name__ == "__main__":
     main()

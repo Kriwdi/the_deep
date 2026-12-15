@@ -33,6 +33,7 @@ func _ready() -> void:
 	zone = Zone.new()
 	zone.name = "Zone"
 	zone.seed_value = GameState.dive_seed
+	zone.zone_index = clampi(int(data.get("zone", 1)), 1, Zone.LAST_ZONE)
 	add_child(zone)
 	for pname in taken:
 		var p := zone.get_node_or_null(NodePath(pname))
@@ -52,6 +53,14 @@ func _ready() -> void:
 	add_child(divers_root)
 	_sync_divers()
 	Net.players_changed.connect(_sync_divers)
+	if cells_in >= Zone.CELLS_NEEDED and zone.veil:
+		zone.veil.lift(false)
+	if zone.zone_index > 1 and taken.is_empty():  # silt stirred up by the arrival
+		atmosphere.murk = 1.0
+		create_tween().tween_property(atmosphere, "murk", 0.0, 7.0).set_delay(1.0)
+	if local_diver and not GameState.carry.is_empty():
+		local_diver.apply_carry(GameState.carry)
+		GameState.carry = {}
 
 	hud = Hud.new()
 	hud.dive = self
@@ -66,7 +75,8 @@ func _ready() -> void:
 
 func snapshot() -> Dictionary:
 	return {"seed": GameState.dive_seed, "difficulty": GameState.difficulty(),
-			"time_of_day": atmosphere.time_of_day, "elapsed": elapsed, "taken": taken}
+			"time_of_day": atmosphere.time_of_day, "elapsed": elapsed, "taken": taken,
+			"cells_in": cells_in, "zone": zone.zone_index}
 
 
 # ---------------------------------------------------------------- divers
@@ -285,10 +295,15 @@ func _rpc_request_open_crate(cname: String) -> void:
 		return
 	taken.append(cname)
 	_rpc_crate_opened.rpc(cname)
-	var n := c.contents.size()
+	# The contents come out once the lid is up (see LootCrate.release_time).
+	var items := c.contents.duplicate()
+	await get_tree().create_timer(LootCrate.release_time(c.style)).timeout
+	if not is_instance_valid(c):
+		return
+	var n := items.size()
 	for i in n:
 		_drop_count += 1
-		_rpc_spawn_drop.rpc("D%d" % _drop_count, str(c.contents[i]), c.drop_point(i, n))
+		_rpc_spawn_crate_item.rpc("D%d" % _drop_count, str(items[i]), c.inside_point(), c.drop_point(i, n), 0.18 * i)
 
 
 @rpc("authority", "call_local", "reliable")
@@ -326,6 +341,18 @@ func _rpc_spawn_drop(pname: String, kind: String, pos: Vector3) -> void:
 	pu.name = pname
 	zone.add_child(pu)
 	pu.global_position = pos
+
+
+@rpc("authority", "call_local", "reliable")
+func _rpc_spawn_crate_item(pname: String, kind: String, from: Vector3, pos: Vector3, delay: float) -> void:
+	if zone.has_node(NodePath(pname)):
+		return
+	var pu := Pickup.new()
+	pu.kind = kind
+	pu.name = pname
+	zone.add_child(pu)
+	pu.global_position = pos
+	pu.rise_from(from, delay)
 
 
 func request_flare(pos: Vector3, vel: Vector3) -> void:
@@ -371,8 +398,15 @@ func _rpc_add_cells(n: int) -> void:
 
 @rpc("authority", "call_local", "reliable")
 func _rpc_set_cells(n: int) -> void:
+	var was := cells_in
 	cells_in = n
 	Sfx.play("hatch" if n >= Zone.CELLS_NEEDED else "click")
+	if n >= Zone.CELLS_NEEDED and was < Zone.CELLS_NEEDED and zone.veil and not zone.veil.is_lifted:
+		zone.veil.lift(true)
+		if hud:
+			var nz := zone.zone_index + 1
+			hud.show_title(Loc.t("veil_open"), Loc.t("zone_short_%d" % nz),
+					Loc.t("zone_depths_%d" % nz), 1.2)
 	if hud:
 		hud.show_message(Loc.t("msg_hatch_ready") if n >= Zone.CELLS_NEEDED else Loc.t("msg_cells_in", [n, Zone.CELLS_NEEDED]))
 	zone._refresh_signs()

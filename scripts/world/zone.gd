@@ -1,9 +1,12 @@
 class_name Zone
 extends Node3D
-## Zone 1 – "Sunlit Shallows" (GDD section 4), map "Coral Canyon".
+## One zone of the dive (GDD section 4). Zone 1 – "Sunlit Shallows", map
+## "Coral Canyon" – is built here; Zone 2 – "Twilight Wrecks", map "Cargo
+## Graveyard" – shares the terrain, caves, safe room and scattering code and
+## gets its own set pieces from TwilightWrecks.
 ## The whole map comes from the seed (see ZoneLayout for the shape): a
-## network of flooded gorges and basins walled in by cliffs, a sinkhole and
-## real cave tunnels down to a deep cenote with the safe room. Set pieces are
+## network of flooded gorges and basins walled in by cliffs, a deep drop and
+## real cave tunnels down to a final basin with the safe room. Set pieces are
 ## hand-designed modules; their placement, decoration, hazards, loot and the
 ## hiding places of the power cells come from the seed, so a seed always
 ## reproduces the same dive.
@@ -13,18 +16,29 @@ signal exit_reached(diver: Node)
 const SEA_LEVEL := 0.0
 const STEP := 1.25
 const CHUNK := 40  # terrain cells per chunk side
-const MAX_DEPTH := 62.0
+const LAST_ZONE := 2  # zones built so far
 const CELLS_NEEDED := 3
 const BAND := 30.0  # detailed terrain continues this far past the map edge
 const WALL := 26.0  # invisible walls this far past the edge
 const FAR := 340.0  # distant hills reach this far past the edge
 
 var seed_value := 0
+var zone_index := 1
+# Per-zone look and feel (set in _ready from zone_index).
+var tint_depth := 62.0  # terrain colour reaches its deepest tone here
+var strain_free_depth := 0.0  # pressure strain counts from this depth on
+var light_offset := 0.0  # the underwater light fades as if this much shallower
+var ambient_light := -1.0  # fixed light level without a day cycle (-1 = use the day)
+var water_shallow := Color(0.12, 0.62, 0.72)
+var water_deep := Color(0.01, 0.04, 0.12)
+var cold_spots: Array[Dictionary] = []  # {c: Vector3, r: float, temp: float}
+var blocked: Array[Vector3] = []  # (x, z, radius): set-piece footprints kept clear of scattered props
 var day_factor := 1.0  # set by Atmosphere; affects water temperature
 var use_day_cycle := true  # GDD: only Zone 1 has a day cycle
 var spawn_point := Vector3.ZERO
 var safe_room: AirPocket
 var revive_station: ReviveStation
+var veil: DepthVeil  # the silted-over way down to the next zone
 var layout := ZoneLayout.new()
 var caves: Caves
 
@@ -45,7 +59,15 @@ func _ready() -> void:
 	_rng.seed = seed_value
 	_noise.seed = seed_value
 	_noise.frequency = 0.05
-	layout.generate(seed_value)
+	if zone_index == 2:
+		use_day_cycle = false
+		tint_depth = 130.0
+		strain_free_depth = 60.0
+		light_offset = 40.0
+		ambient_light = 0.55
+		water_shallow = Color(0.07, 0.36, 0.52)
+		water_deep = Color(0.01, 0.025, 0.08)
+	layout.generate(seed_value, zone_index)
 	caves = Caves.new(seed_value)
 	for t in layout.tunnels:
 		caves.add_tube(t.pts, t.r)
@@ -61,19 +83,26 @@ func _ready() -> void:
 	_build_backdrop()
 	_build_caves()
 	_build_sea_surface()
-	_build_spawn_area()
-	_build_air_pocket()
-	_build_wreck()
-	_build_diving_bell()
-	_build_ruins()
-	_build_coral_garden()
-	_build_kelp_hollow()
+	if zone_index == 2:
+		var tw := TwilightWrecks.new(self)
+		tw.build_set_pieces()
+	else:
+		_build_spawn_area()
+		_build_air_pocket()
+		_build_wreck()
+		_build_diving_bell()
+		_build_ruins()
+		_build_coral_garden()
+		_build_kelp_hollow()
 	_build_sinkhole()
 	_build_tunnels()
 	_build_air_bell()
 	_build_safe_room()
 	_build_currents()
-	_scatter_decor()
+	if zone_index == 2:
+		TwilightWrecks.new(self).scatter_decor()
+	else:
+		_scatter_decor()
 	_scatter_hazards()
 	_place_power_cells()
 	_scatter_loot()
@@ -110,8 +139,28 @@ func current_at(p: Vector3) -> Vector3:
 ## Water temperature in °C (GDD 5.4: the deeper, the colder; Zone 1 surface
 ## temperature follows the time of day).
 func water_temperature(depth: float) -> float:
+	if zone_index == 2:
+		return lerpf(10.0, 7.5, clampf((depth - 66.0) / 60.0, 0.0, 1.0))
 	var surface := lerpf(17.0, 23.0, day_factor) if use_day_cycle else 16.0
 	return lerpf(surface, 8.0, clampf(depth / 60.0, 0.0, 1.0))
+
+
+## Water temperature at a point: the depth curve plus cold patches.
+func water_temperature_at(p: Vector3) -> float:
+	var t := water_temperature(maxf(0.0, SEA_LEVEL - p.y))
+	for cs in cold_spots:
+		var d: float = p.distance_to(cs.c)
+		if d < float(cs.r):
+			t = lerpf(float(cs.temp), t, smoothstep(float(cs.r) * 0.5, float(cs.r), d))
+	return t
+
+
+## Is p inside a cold patch (for the HUD warning)?
+func in_cold_spot(p: Vector3) -> bool:
+	for cs in cold_spots:
+		if p.distance_to(cs.c) < float(cs.r) * 0.8:
+			return true
+	return false
 
 
 func floor_height(x: float, z: float) -> float:
@@ -278,8 +327,12 @@ static func terrain_material() -> ShaderMaterial:
 ## Vertex tint: neutral in the shallows, cooler and darker with depth,
 ## bleached and a little greener on the dry land.
 func _terrain_tint(p: Vector3) -> Color:
-	var depth := clampf(-p.y / MAX_DEPTH, 0.0, 1.0)
+	var depth := clampf(-p.y / tint_depth, 0.0, 1.0)
 	var c := Color(1.0, 0.98, 0.94).lerp(Color(0.6, 0.68, 0.8), depth)
+	if zone_index == 2:
+		# Grey silt with rust-brown sediment streaks.
+		var streak := smoothstep(0.2, 0.7, _noise.get_noise_2d(p.x * 0.15, p.z * 0.15 + 40.0))
+		c = Color(0.78, 0.8, 0.84).lerp(Color(0.86, 0.68, 0.55), streak * 0.5)
 	if p.y > 0.3:
 		c = Color(1.1, 1.07, 1.0).lerp(Color(0.92, 1.0, 0.85), clampf(p.y / 15.0, 0.0, 1.0))
 	var v := 0.94 + _noise.get_noise_2d(p.x * 0.7 + 90.0, p.z * 0.7) * 0.12
@@ -311,7 +364,15 @@ func _build_caves() -> void:
 	add_child(root)
 	var tint := func(v: Vector3) -> Color: return _terrain_tint(v) * Color(0.85, 0.85, 0.85)
 	for ti in caves.tubes.size():
-		root.add_child(Caves.body_from_faces(_below_ground(caves.tube_faces(ti)), terrain_material(), tint))
+		var tm: Material = terrain_material()
+		var ttint := tint
+		if zone_index == 2 and ti == 1:
+			# Zone 2: the short tunnel is a broken old pipeline.
+			tm = SeaLife.textured_mat("rusty_metal_02", "", 0.35, 0.55, 0.9)
+			ttint = func(v: Vector3) -> Color:
+				var n := _noise.get_noise_3dv(v * 0.6)
+				return Color(0.55, 0.52, 0.5).lerp(Color(0.62, 0.42, 0.3), smoothstep(-0.2, 0.5, n))
+		root.add_child(Caves.body_from_faces(_below_ground(caves.tube_faces(ti)), tm, ttint))
 	for bi in caves.blobs.size():
 		root.add_child(Caves.body_from_faces(caves.blob_faces(bi), terrain_material(), tint))
 	# Boulders around the tunnel mouths hide the rims and read as cave portals.
@@ -413,6 +474,8 @@ func _build_sea_surface() -> void:
 	var m := ShaderMaterial.new()
 	m.shader = preload("res://shaders/sea_surface.gdshader")
 	BuildKit.mesh(self, pm, Vector3(0, SEA_LEVEL, (ZoneLayout.Z_MAX + ZoneLayout.Z_MIN) * 0.5), m).name = "SeaSurface"
+	if zone_index != 1:
+		return
 	# Sun shafts hanging from the surface over open water.
 	var shaft_mat := ShaderMaterial.new()
 	shaft_mat.shader = preload("res://shaders/light_shaft.gdshader")
@@ -513,9 +576,30 @@ func _random_floor_point(p_min: float, p_max: float, spread: float = 0.85, ids: 
 		var q := Vector3(p.x, floor_height(p.x, p.y), p.y)
 		if caves.tube_clearance(q) < 3.0:
 			continue
+		if is_blocked(q.x, q.z):
+			continue
 		return q
 	var s0: Dictionary = layout.samples[0]
 	return Vector3(s0.p.x, floor_height(s0.p.x, s0.p.y), s0.p.y)
+
+
+## True near the centre line of the main route (both routes, the way to the
+## sinkhole and across the wreck basin), where big obstacles do not belong.
+func _on_main_line(p: Vector3) -> bool:
+	var wb: Vector2 = layout.basin("wreck_basin").c
+	if Vector2(p.x, p.z).distance_to(wb) < 14.0:
+		return true
+	for s in layout.samples:
+		if s.id in ["kelp", "terraces", "to_sink"] and Vector2(p.x, p.z).distance_to(s.p) < float(s.w) * 0.4:
+			return true
+	return false
+
+
+func is_blocked(x: float, z: float) -> bool:
+	for b in blocked:
+		if Vector2(x, z).distance_to(Vector2(b.x, b.y)) < b.z:
+			return true
+	return false
 
 
 func _floor(p: Vector3) -> Vector3:
@@ -646,12 +730,13 @@ func _build_air_pocket() -> void:
 				var fh := floor_height(centre.x + ix * 4.0, centre.z + iz * 4.0)
 				lo = minf(lo, fh)
 				hi = maxf(hi, fh)
-		if hi - lo < 6.5 and hi < -14.0:
+		if hi - lo < 6.5 and hi < -14.0 - strain_free_depth:
 			break
 		off -= 1.0
 	var yaw := atan2(-out.x, -out.z)
+	var shell := Color(0.45, 0.42, 0.42) if zone_index == 1 else Color(0.4, 0.4, 0.44)
 	var pk := _chamber(Vector2(centre.x, centre.z), Vector3(11, 10, 11), yaw, 5.0, 4.0,
-			Color(0.45, 0.42, 0.42), Color(0.55, 0.5, 0.45), 4.5)
+			shell, Color(0.55, 0.5, 0.45), 4.5)
 	pk.name = "AirPocket"
 	pk.refill_rate = 6.0
 	var ledge_y := 5.2
@@ -737,10 +822,11 @@ func _build_wreck() -> void:
 
 ## An old diving bell resting on its frame in the Wreck Basin. Air is
 ## trapped inside it: swim in from below to breathe (slow refill).
-func _build_diving_bell() -> void:
+func _build_diving_bell(ang: float = -1.0) -> void:
 	var b := layout.basin("wreck_basin")
 	var c: Vector2 = b.c
-	var ang := _rng.randf() * TAU
+	if ang < 0.0:
+		ang = _rng.randf() * TAU
 	var p := _floor(Vector3(c.x + cos(ang) * b.r * 0.55, 0, c.y + sin(ang) * b.r * 0.55))
 	var rim := p.y + 2.3
 	var root := Node3D.new()
@@ -869,12 +955,9 @@ func _build_coral_garden() -> void:
 	var b := layout.basin("coral_garden")
 	var c: Vector2 = b.c
 	var ctr := _floor(Vector3(c.x, 0, c.y))
-	# A giant table of brain corals around a sandy clearing with a chest.
-	var chest := Assets.model("treasure_chest", Color(0.75, 0.75, 0.7))
-	chest.position = ctr + Vector3(0, -0.1, 0)
-	chest.rotation.y = _rng.randf() * TAU
-	add_child(chest)
-	_add_pickup(ctr + Vector3(0, 0.9, 0), "relic")
+	# A giant table of brain corals around a sandy clearing with a
+	# captain's strongbox.
+	add_crate(ctr + Vector3(0, -0.06, 0), LootCrate.STRONG, ["relic", "coin", "pearl"])
 	_add_pickup(ctr + Vector3(2.0, 0.7, 1.0), "pearl")
 	_cell_candidates.append(_floor(ctr + Vector3(_rng.randf_range(-8, 8), 0, _rng.randf_range(-8, 8))) + Vector3(0, 0.9, 0))
 
@@ -906,7 +989,7 @@ func _build_sinkhole() -> void:
 		j.phase = _rng.randf() * 100.0
 		j.drift = _rng.randf_range(1.0, 2.5)
 		j.hue = _rng.randf_range(0.5, 0.62)
-		j.position = Vector3(sc.x + _rng.randf_range(-6, 6), _rng.randf_range(-50.0, -34.0), sc.y + _rng.randf_range(-6, 6))
+		j.position = Vector3(sc.x + _rng.randf_range(-6, 6), _rng.randf_range(-float(s.bottom) + 6.0, -float(s.top) - 4.0), sc.y + _rng.randf_range(-6, 6))
 		_decor.add_child(j)
 	_add_pickup(_floor(Vector3(sc.x + 3, 0, sc.y - 2)) + Vector3(0, 0.7, 0), "oxygen")
 	_add_pickup(_floor(Vector3(sc.x - 3, 0, sc.y + 2)) + Vector3(0, 0.7, 0), "flare")
@@ -1083,6 +1166,13 @@ func _build_safe_room() -> void:
 	for i in 3:
 		var bp := pk.to_global(Vector3((i - 1) * 2.0, 0.0, size.z * 0.5 + 4.0 + i * 3.0))
 		_glow_marker(_floor(bp) + Vector3(0, 1.0, 0), Color(1.0, 0.75, 0.3))
+	# The way down: a shaft under a cloud of silt in the middle of the
+	# basin. Powering the hatch clears it (Dive._rpc_set_cells).
+	veil = DepthVeil.new()
+	veil.name = "DepthVeil"
+	veil.position = _floor(Vector3(c.x, 0, c.y + 6.0)) + Vector3(0, -0.1, 0)
+	add_child(veil)
+	blocked.append(Vector3(c.x, c.y + 6.0, DepthVeil.R + 2.0))
 	# A niche in the cenote wall: one more hiding place.
 	var a := _rng.randf_range(0.3, 1.2) * (1.0 if _rng.randf() < 0.5 else -1.0)
 	var dir := Vector3(sin(a), 0, cos(a))
@@ -1214,33 +1304,7 @@ func _scatter_decor() -> void:
 			var k: MeshInstance3D = place.call(SeaLife.kelp_mesh(_rng.randi() % 4, snappedf(h, 1.0)), kelp_mat, Vector3(x, fh - 0.1, z), 1.0, 0.05)
 			k.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			k.visibility_range_end = 110.0
-	# Scanned rocks and boulders (CC0) with collision.
-	var rock_meshes := _rock_meshes()
-	for i in 280:
-		var p := _random_floor_point(0.0, 1.0, 0.95)
-		var target := _rng.randf_range(0.8, 3.2) * (1.7 if _rng.randf() < 0.15 else 1.0)
-		var rock := _rock(rock_meshes, p, target, true)
-		if _rng.randf() < 0.3 and p.y > -40.0:
-			var top := p + Vector3(0, target * 0.45, 0)
-			place.call(SeaLife.starfish_mesh(_rng.randi() % 4), SeaLife.reef_mat(0.3), top, _rng.randf_range(0.8, 1.3), 0.3)
-		rock.name = "Rock%d" % i
-	# Pebbles: low-poly stones with the scanned rock texture (multimesh).
-	var pebble_mat := SeaLife.textured_mat("rock_face_03", "", 0.25, 0.85)
-	for v in 4:
-		var mm := MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.mesh = MeshLib.rock(v, Color(0.42, 0.4, 0.37), Color(0.36, 0.4, 0.33))
-		mm.instance_count = 400
-		for i in 400:
-			var q := _random_floor_point(0.0, 1.0, 0.95)
-			var bs := Basis.from_euler(Vector3(_rng.randf_range(-0.4, 0.4), _rng.randf() * TAU, _rng.randf_range(-0.4, 0.4)))
-			bs = bs.scaled(Vector3(1.0, _rng.randf_range(0.5, 0.9), 1.0) * _rng.randf_range(0.025, 0.09))
-			mm.set_instance_transform(i, Transform3D(bs, q))
-		var mmi := MultiMeshInstance3D.new()
-		mmi.multimesh = mm
-		mmi.material_override = pebble_mat
-		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		decor.add_child(mmi)
+	scatter_rocks(true)
 	# Conch shells (scanned, auto-LOD, only drawn up close).
 	var shell_mesh: Mesh = Assets.meshes("lambis_shell")[0].mesh
 	for i in 80:
@@ -1297,20 +1361,62 @@ func _scatter_decor() -> void:
 		decor.add_child(wd)
 
 
+## Scanned rocks and boulders (CC0) with collision, and pebbles (every zone).
+func scatter_rocks(starfish: bool) -> void:
+	var rock_meshes := _rock_meshes()
+	for i in 280:
+		var p := _random_floor_point(0.0, 1.0, 0.95)
+		var target := _rng.randf_range(0.8, 3.2) * (1.7 if _rng.randf() < 0.15 else 1.0)
+		if _on_main_line(p):
+			target = minf(target, 1.2)  # keep the middle of the main route clear
+		var rock := _rock(rock_meshes, p, target, true)
+		if starfish and _rng.randf() < 0.3 and p.y > -40.0:
+			var top := p + Vector3(0, target * 0.45, 0)
+			var sf := MeshInstance3D.new()
+			sf.mesh = SeaLife.starfish_mesh(_rng.randi() % 4)
+			sf.material_override = SeaLife.reef_mat(0.3)
+			sf.position = top
+			sf.rotation = Vector3(_rng.randf_range(-0.3, 0.3), _rng.randf() * TAU, _rng.randf_range(-0.3, 0.3))
+			sf.scale = Vector3.ONE * _rng.randf_range(0.8, 1.3)
+			sf.visibility_range_end = 90.0
+			_decor.add_child(sf)
+		rock.name = "Rock%d" % i
+	# Pebbles: low-poly stones with the scanned rock texture (multimesh).
+	var pebble_mat := SeaLife.textured_mat("rock_face_03", "", 0.25, 0.85)
+	for v in 4:
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = MeshLib.rock(v, Color(0.42, 0.4, 0.37), Color(0.36, 0.4, 0.33))
+		mm.instance_count = 400
+		for i in 400:
+			var q := _random_floor_point(0.0, 1.0, 0.95)
+			var bs := Basis.from_euler(Vector3(_rng.randf_range(-0.4, 0.4), _rng.randf() * TAU, _rng.randf_range(-0.4, 0.4)))
+			bs = bs.scaled(Vector3(1.0, _rng.randf_range(0.5, 0.9), 1.0) * _rng.randf_range(0.025, 0.09))
+			mm.set_instance_transform(i, Transform3D(bs, q))
+		var mmi := MultiMeshInstance3D.new()
+		mmi.multimesh = mm
+		mmi.material_override = pebble_mat
+		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_decor.add_child(mmi)
+
+
+## Jellyfish, urchins and moray eels. Zone 2 has fewer jellyfish (deep
+## violet ones), fewer urchins and twice the eels in the wrecks and walls.
 func _scatter_hazards() -> void:
 	var hz := Node3D.new()
 	hz.name = "Hazards"
 	add_child(hz)
-	for i in 40:
+	var z2 := zone_index == 2
+	for i in (26 if z2 else 40):
 		var p := _random_floor_point(0.05, 1.0, 0.8)
 		var j := Jellyfish.new()
 		j.phase = _rng.randf() * 100.0
 		j.drift = _rng.randf_range(1.0, 3.0)
-		j.hue = _rng.randf_range(0.8, 0.95)
+		j.hue = _rng.randf_range(0.7, 0.78) if z2 else _rng.randf_range(0.8, 0.95)
 		j.position = p + Vector3(0, _rng.randf_range(3.0, 9.0), 0)
 		j.position.y = minf(j.position.y, -1.5)
 		hz.add_child(j)
-	for i in 55:
+	for i in (30 if z2 else 55):
 		var ids := ["kelp_hollow", "hollow_path"] if i < 12 else []
 		var p := _random_floor_point(0.05, 1.0, 0.9, ids)
 		var u := Urchin.new()
@@ -1318,8 +1424,8 @@ func _scatter_hazards() -> void:
 		hz.add_child(u)
 	# Moray eels hide in holes in the gorge and basin walls.
 	var placed := 0
-	for attempt in 120:
-		if placed >= 16:
+	for attempt in 160:
+		if placed >= (30 if z2 else 16):
 			break
 		var p := _random_floor_point(0.1, 1.0, 0.2)
 		var a := _rng.randf() * TAU
@@ -1367,6 +1473,15 @@ func _place_power_cells() -> void:
 func _scatter_loot() -> void:
 	var wood_table := [["oxygen", 36], ["battery", 16], ["warmth", 16], ["flare", 12], ["medkit", 6], ["pearl", 14]]
 	var rust_table := [["oxygen", 26], ["battery", 10], ["warmth", 10], ["flare", 8], ["medkit", 16], ["coin", 18], ["pearl", 8]]
+	var case_table := [["medkit", 30], ["battery", 26], ["oxygen", 22], ["flare", 10], ["warmth", 12]]
+	var strong_table := [["relic", 30], ["coin", 45], ["pearl", 25]]
+	var rust_share := 0.4
+	if zone_index == 2:
+		# Darker and colder: more batteries, heat packs and flares; the
+		# wrecks hold more steel lockers and more coins.
+		wood_table = [["oxygen", 32], ["battery", 22], ["warmth", 22], ["flare", 14], ["medkit", 6], ["pearl", 8]]
+		rust_table = [["oxygen", 24], ["battery", 14], ["warmth", 14], ["flare", 8], ["medkit", 14], ["coin", 20], ["relic", 6]]
+		rust_share = 0.6
 	var spots: Array = []  # [ids, count]
 	for e in [[["wreck_basin"], 3], [["ruins"], 3], [["coral_garden"], 2], [["kelp_hollow"], 2],
 			[["lagoon"], 1], [["sink_rim"], 2], [["cenote"], 2], [["kelp"], 3], [["terraces"], 3],
@@ -1386,20 +1501,46 @@ func _scatter_loot() -> void:
 				if ok:
 					break
 			placed.append(p)
-			var rusty := _rng.randf() < 0.4
-			var c := LootCrate.new()
-			c.name = "C%d" % _crate_count
-			_crate_count += 1
-			c.style = LootCrate.RUST if rusty else LootCrate.WOOD
-			var n := (3 if rusty else 2) + (1 if _rng.randf() < 0.2 else 0)
+			# Rarer tiers hold better things: a diver's case has the good
+			# kit, a captain's strongbox only valuables.
+			var tier := _rng.randf()
+			var style := LootCrate.WOOD
+			var table := wood_table
+			var n := 2
+			if tier < 0.06:
+				style = LootCrate.STRONG
+				table = strong_table
+				n = 3
+			elif tier < 0.2:
+				style = LootCrate.CASE
+				table = case_table
+				n = 3
+			elif _rng.randf() < rust_share:
+				style = LootCrate.RUST
+				table = rust_table
+				n = 3
+			n += 1 if _rng.randf() < 0.2 else 0
+			var items: Array = []
 			for i in n:
-				c.contents.append(_roll(rust_table if rusty else wood_table))
-			c.position = p + Vector3(0, -0.06, 0)
-			c.rotation = Vector3(_rng.randf_range(-0.08, 0.08), _rng.randf() * TAU, _rng.randf_range(-0.1, 0.1))
-			add_child(c)
+				items.append(_roll(table))
+			add_crate(p + Vector3(0, -0.06, 0), style, items)
 	for i in 6:
 		var p := _random_floor_point(0.02, 1.0, 0.8)
 		_add_pickup(p + Vector3(0, 0.5, 0), "pearl")
+
+
+## A loot crate of `style` (see LootCrate) holding `items`.
+func add_crate(p: Vector3, style: String, items: Array) -> LootCrate:
+	var c := LootCrate.new()
+	c.name = "C%d" % _crate_count
+	_crate_count += 1
+	c.style = style
+	for it in items:
+		c.contents.append(it)
+	c.position = p
+	c.rotation = Vector3(_rng.randf_range(-0.08, 0.08), _rng.randf() * TAU, _rng.randf_range(-0.1, 0.1))
+	add_child(c)
+	return c
 
 
 func _roll(table: Array) -> String:
@@ -1432,27 +1573,32 @@ func _build_guide_lights() -> void:
 		beacon.call(_floor(Vector3(sk.c.x + cos(a) * r, 0, sk.c.y + sin(a) * r)))
 
 
+## Sign text key for a place: "sign_<id>" in Zone 1, "sign2_<id>" in Zone 2.
+func _sk(id: String) -> String:
+	return ("sign2_" if zone_index == 2 else "sign_") + id
+
+
 ## Wooden signposts at the junctions (localised, see _refresh_signs).
 func _build_signs() -> void:
 	var lag: Vector2 = layout.basin("lagoon").c
 	for id in ["kelp", "terraces"]:
 		var v: Vector4 = layout.path(id).pts[0]
-		_sign(Vector3(v.x, 0, v.y), Vector3(lag.x, 0, lag.y), "sign_" + id)
+		_sign(Vector3(v.x, 0, v.y), Vector3(lag.x, 0, lag.y), _sk(id))
 	var hp: Vector4 = layout.path("hollow_path").pts[0]
-	_sign(Vector3(hp.x, 0, hp.y) + Vector3(0, 0, 3), Vector3(hp.x, 0, hp.y + 20), "sign_hollow")
+	_sign(Vector3(hp.x, 0, hp.y) + Vector3(0, 0, 3), Vector3(hp.x, 0, hp.y + 20), _sk("hollow"))
 	var gp: Vector4 = layout.path("garden_path").pts[0]
-	_sign(Vector3(gp.x, 0, gp.y) + Vector3(0, 0, 3), Vector3(gp.x, 0, gp.y + 20), "sign_garden")
+	_sign(Vector3(gp.x, 0, gp.y) + Vector3(0, 0, 3), Vector3(gp.x, 0, gp.y + 20), _sk("garden"))
 	var wb: Vector2 = layout.basin("wreck_basin").c
 	var rp: Vector4 = layout.path("ruins_path").pts[0]
-	_sign(Vector3(rp.x, 0, rp.y), Vector3(wb.x, 0, wb.y), "sign_ruins")
+	_sign(Vector3(rp.x, 0, rp.y), Vector3(wb.x, 0, wb.y), _sk("ruins"))
 	var tp: Vector4 = layout.path("to_sink").pts[0]
-	_sign(Vector3(tp.x, 0, tp.y) + Vector3(4, 0, 0), Vector3(wb.x, 0, wb.y), "sign_sinkhole")
+	_sign(Vector3(tp.x, 0, tp.y) + Vector3(4, 0, 0), Vector3(wb.x, 0, wb.y), _sk("sinkhole"))
 	var sc: Vector2 = layout.sink.c
 	for t in layout.tunnels:
 		var m: Vector3 = t.pts[0]
 		var towards := Vector3(sc.x, 0, sc.y)
 		var at := Vector3(m.x, 0, m.z).lerp(towards, 0.35)
-		_sign(at, towards, "sign_" + t.id)
+		_sign(at, towards, _sk(t.id))
 
 
 func _sign(at: Vector3, face: Vector3, key: String) -> void:

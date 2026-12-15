@@ -17,6 +17,7 @@ const DEFS := {
 var kind := "oxygen"
 var _t := 0.0
 var _visual: Node3D
+var _rise := Vector3.ZERO  # visual offset while rising out of a crate
 
 
 func _ready() -> void:
@@ -146,7 +147,16 @@ static func build_visual(k: String) -> Node3D:
 func _process(delta: float) -> void:
 	_t += delta
 	_visual.rotation.y += delta * 0.8
-	_visual.position.y = sin(_t * 2.0) * 0.08
+	_visual.position = _rise + Vector3(0, sin(_t * 2.0) * 0.08, 0)
+
+
+## Float up out of a crate at `from` into place, after `delay` seconds.
+func rise_from(from: Vector3, delay: float) -> void:
+	_rise = from - global_position
+	_visual.scale = Vector3.ONE * 0.25
+	var tw := create_tween().set_parallel(true)
+	tw.tween_property(self, "_rise", Vector3.ZERO, 1.1).set_delay(delay).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tw.tween_property(_visual, "scale", Vector3.ONE, 0.7).set_delay(delay).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 func get_prompt() -> String:

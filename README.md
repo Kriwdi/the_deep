@@ -16,6 +16,8 @@ Every push to `main` is tested and built by GitHub Actions:
 - **Játék kipróbálása:** a GitHubon az *Actions* fülön nyisd meg a legutóbbi zöld „Test and build Windows” futást, töltsd le alul a **DEEP-windows** csomagot, csomagold ki, és indítsd el a `DEEP.exe`-t. Ha a Windows figyelmeztet („ismeretlen kiadó”), válaszd: *További információ → Futtatás mindenképp*.
 - **Irányítás:** a játékban a **H** gomb mutatja; **F1** váltja a nyelvet (magyar/angol); **Esc** a menü. A táska 5 helyes: **1–5** használja az adott helyen lévő tárgyat, görgővel választasz, **G**-vel eldobod.
 - **Cél:** a mély cenote biztonsági kamrájában lévő zsiliphez 3 energiacella kell. Ezeket minden merülésnél máshol rejti el a pálya (mellékbarlangok, roncs, romok, légbuborék…). A kincs csak akkor számít, ha beviszed egy biztonsági kamrába.
+- **Zónák:** ha a csapat bekapcsolta a zsilipet, a host a *Lemerülés* gombbal továbbviszi mindenkit a következő zónába (a táska tartalma megmarad). A főmenüben a kezdő zóna is választható.
+- **Ládák:** faláda, rozsdás láda, sárga búvártáska (jobb felszerelés) és kincsesláda (csak értékek). E-vel nyitod, a tartalom a fedél felnyílása után emelkedik ki.
 - **Ha beragadnál:** a játék magától kiszabadít, de az Esc menüben is van „Beragadtam” gomb.
 - **Közös játék:** az egyik játékos a főmenüben a *Közös merülés hostolása* gombot nyomja meg, a többiek beírják az ő IP-címét, és a *Csatlakozás* gombra kattintanak. Azonos hálózaton (pl. otthon) a host helyi IP-címe kell (Windows: `ipconfig` → IPv4-cím, pl. 192.168.1.23). Interneten keresztül a hostnak a routerén továbbítania kell az UDP 24680-as portot, vagy mindenki egy virtuális LAN programot használ. A Windows tűzfal az első hostolásnál engedélyt kér: engedélyezd.
 - **Szerkesztés (nem kötelező):** töltsd le a Godot 4.3-at (godotengine.org), és nyisd meg vele a `project.godot` fájlt.
@@ -43,9 +45,9 @@ Every push to `main` is tested and built by GitHub Actions:
 
 - Engine: Godot **4.3** (standard build, GDScript). Open `project.godot`.
 - Run the automated test: `godot --headless --path . res://tests/smoke_test.tscn` (exit code 0 = all checks pass).
-- Stuck test (a bot swims every route and tunnel): `godot --headless --path . res://tests/stuck_test.tscn -- <seed>`.
-- Hole test (no way out of the level into the void): `godot --headless --path . res://tests/hole_test.tscn -- <seed>`.
-- Top-down map of a seed: `godot --headless --path . --script res://tools/map_preview.gd -- <seed> map.png`.
+- Stuck test (a bot swims every route and tunnel): `godot --headless --path . res://tests/stuck_test.tscn -- <seed> [z2]` (`z2` = Zone 2).
+- Hole test (no way out of the level into the void): `godot --headless --path . res://tests/hole_test.tscn -- <seed> [z2]`.
+- Top-down map of a seed: `godot --headless --path . --script res://tools/map_preview.gd -- <seed> map.png [zone]`.
 - Network test: start `godot --headless --path . res://tests/net_test.tscn -- host` and then `... -- client` in a second terminal.
 - Regenerate sounds: `python3 tools/gen_audio.py` (needs numpy).
 - Render review screenshots (needs a display): `godot --path . res://tests/screenshots.tscn -- /some/output/dir`.

@@ -17,6 +17,8 @@ func _ready() -> void:
 	add_child(main)
 	if args.size() > 1 and args[1] == "spirit":
 		_run_spirit()
+	elif args.size() > 1 and args[1] == "zone2":
+		_run_zone2()
 	elif args.size() > 1 and args[1] == "bubbles":
 		_run_bubbles()
 	else:
@@ -228,6 +230,95 @@ func _run_bubbles() -> void:
 		fb.emitting = true
 	await hold(d, bp, Vector3.ZERO, 50)
 	await shot("bub_forced", 1)
+	get_tree().quit()
+
+
+## Zone 2: arrival with its title card, the set pieces from above, the
+## silt veil lifting and the four crate tiers opening.
+func _run_zone2() -> void:
+	await frames(10)
+	GameState.settings["start_zone"] = 2
+	main._start_solo()
+	GameState.settings["start_zone"] = 1
+	await frames(5)
+	var dv: Dive = main.dive
+	var d: Diver = dv.local_diver
+	var z: Zone = dv.zone
+	dv.hud._help.visible = false
+	var lay: ZoneLayout = z.layout
+	var sp := d.global_position
+	place(d, sp, 0.6, -0.15)
+	d.mode = Diver.Mode.SWIM
+	await hold(d, sp, Vector3.ZERO, 40)
+	await shot("40_z2_arrival", 1)
+	await hold(d, sp, Vector3.ZERO, 80)
+	await shot("41_z2_arrival_title", 1)
+	var cam := Camera3D.new()
+	cam.far = 400.0
+	z.add_child(cam)
+	cam.current = true
+	var views := [["wreck_basin", "42_z2_freighter", 26.0, 30.0], ["terraces", "43_z2_containers", 18.0, 22.0],
+			["ruins", "44_z2_ferry", 16.0, 26.0], ["coral_garden", "45_z2_cold_seep", 10.0, 16.0],
+			["kelp_hollow", "46_z2_anchor_field", 12.0, 18.0]]
+	# Review lamp: the free camera has no flashlight.
+	var cl := OmniLight3D.new()
+	cl.omni_range = 45.0
+	cl.light_energy = 2.5
+	cl.omni_attenuation = 0.6
+	cam.add_child(cl)
+	for v in views:
+		var c := Vector2.ZERO
+		if v[0] == "terraces":
+			var tps: Array = lay.path("terraces").pts
+			var tv: Vector4 = tps[tps.size() / 2]
+			c = Vector2(tv.x, tv.y)
+		else:
+			c = lay.basin(v[0]).c
+		var fy := z.floor_height(c.x, c.y)
+		cam.global_position = Vector3(c.x + v[3] * 0.6, fy + v[2], c.y + v[3])
+		cam.look_at(Vector3(c.x, fy + 1.0, c.y))
+		await shot(v[1], 8)
+	# The way down under its silt, then the beacon firing.
+	var vp := z.veil.global_position
+	var vb: Dictionary = lay.basin("cenote")
+	var back := (Vector3(vb.c.x, vp.y, vb.c.y) - vp).normalized()
+	if back.length() < 0.5:
+		back = Vector3(0, 0, -1)
+	cam.global_position = vp - back * 0.0 + Vector3(0, 9.0, 0) + Vector3(back.z, 0, -back.x) * 18.0
+	cam.look_at(vp + Vector3.UP * 2.0)
+	await shot("47_z2_veil", 10)
+	dv._rpc_set_cells(Zone.CELLS_NEEDED)
+	await shot("48_z2_veil_ping", 12)
+	await shot("49_z2_veil_open", 160)
+	cam.current = false
+	await shot("50_z2_veil_title", 1)
+	cam.current = true
+	# One of each crate tier: shut, then opening.
+	var by_style := {}
+	for c in z.find_children("*", "LootCrate", true, false):
+		if not by_style.has(c.style):
+			by_style[c.style] = c
+	var i := 0
+	for s in [LootCrate.WOOD, LootCrate.RUST, LootCrate.CASE, LootCrate.STRONG]:
+		var crate: LootCrate = by_style.get(s)
+		if crate == null:
+			continue
+		var cp := crate.global_position
+		cam.global_position = cp + crate.global_basis.z * 1.6 + crate.global_basis.x * 0.7 + Vector3.UP * 1.5
+		cam.look_at(cp + Vector3.UP * 0.3)
+		# A lamp so the deep zone's crates can be seen in the picture.
+		var lamp := OmniLight3D.new()
+		lamp.omni_range = 6.0
+		lamp.light_energy = 2.0
+		z.add_child(lamp)
+		lamp.global_position = cam.global_position + Vector3.UP * 0.5
+		await shot("5%d_crate_%s" % [1 + i * 2, s], 8)
+		crate.open(true)
+		await shot("5%d_crate_%s_opening" % [2 + i * 2, s], 25)
+		await frames(120)
+		await shot("6%d_crate_%s_open" % [i, s], 1)
+		lamp.queue_free()
+		i += 1
 	get_tree().quit()
 
 

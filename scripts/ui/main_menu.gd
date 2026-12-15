@@ -133,6 +133,7 @@ func _build_ui() -> void:
 
 	_box.add_child(HSeparator.new())
 	_buttons.difficulty = _button("", func() -> void: GameState.cycle_difficulty(); refresh())
+	_buttons.start_zone = _button("", func() -> void: GameState.cycle_start_zone(); refresh())
 	_buttons.graphics = _button("", func() -> void:
 		GameState.settings["graphics"] = "low" if GameState.settings.get("graphics", "high") == "high" else "high"
 		GameState.save_settings()
@@ -207,6 +208,7 @@ func refresh() -> void:
 		return
 	_apply_keys(_layer)
 	_buttons.difficulty.text = Loc.t("btn_difficulty_menu", [Loc.t("diff_" + str(GameState.settings.get("difficulty", "normal")))])
+	_buttons.start_zone.text = Loc.t("btn_start_zone", [GameState.start_zone(), Loc.t("zone_short_%d" % GameState.start_zone())])
 	_buttons.graphics.text = Loc.t("btn_graphics", [Loc.t("gfx_" + str(GameState.settings.get("graphics", "high")))])
 	_buttons.volume.text = Loc.t("btn_volume", [int(round(float(GameState.settings.get("volume", 0.8)) * 100.0))])
 	_buttons.language.text = Loc.t("btn_language", [Loc.t("lang_name")])

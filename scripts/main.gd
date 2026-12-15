@@ -41,16 +41,16 @@ func _clear_dive() -> void:
 		dive = null
 
 
-func _new_data(seed_value: int) -> Dictionary:
+func _new_data(seed_value: int, zone: int = 1) -> Dictionary:
 	return {"seed": seed_value, "difficulty": GameState.settings.get("difficulty", "normal"),
-			"time_of_day": 0.3, "elapsed": 0.0, "taken": [], "cells_in": 0}
+			"time_of_day": 0.3, "elapsed": 0.0, "taken": [], "cells_in": 0, "zone": zone}
 
 
 func _start_solo() -> void:
 	Net.my_name = menu.player_name()
 	Net.start_solo()
 	GameState.new_seed()
-	_begin(_new_data(GameState.dive_seed))
+	_begin(_new_data(GameState.dive_seed, GameState.start_zone()))
 
 
 func _start_host() -> void:
@@ -60,7 +60,7 @@ func _start_host() -> void:
 		menu.set_status(Loc.t("err_host", [Net.PORT]))
 		return
 	GameState.new_seed()
-	_begin(_new_data(GameState.dive_seed))
+	_begin(_new_data(GameState.dive_seed, GameState.start_zone()))
 
 
 func _join(address: String) -> void:
@@ -81,7 +81,8 @@ func _on_player_joined(id: int) -> void:
 		_rpc_start_dive.rpc_id(id, dive.snapshot())
 
 
-## Host: restart for everyone (same layout or a new seed).
+## Host: restart for everyone (same layout or a new seed). A wipe sends the
+## team back to the zone the dive started in (GDD 3: no checkpoints yet).
 func host_restart(new_layout: bool) -> void:
 	if not multiplayer.is_server():
 		return
@@ -89,7 +90,16 @@ func host_restart(new_layout: bool) -> void:
 	if new_layout:
 		GameState.new_seed()
 		s = GameState.dive_seed
-	_rpc_start_dive.rpc(_new_data(s))
+	_rpc_start_dive.rpc(_new_data(s, GameState.start_zone()))
+
+
+## Host: the hatch is open and everyone is through: on to the next zone.
+func host_next_zone() -> void:
+	if not multiplayer.is_server() or dive == null:
+		return
+	var d := _new_data(GameState.dive_seed, dive.zone.zone_index + 1)
+	d.elapsed = dive.elapsed
+	_rpc_start_dive.rpc(d)
 
 
 @rpc("authority", "call_local", "reliable")
@@ -98,6 +108,10 @@ func _rpc_start_dive(d: Dictionary) -> void:
 
 
 func _begin(d: Dictionary) -> void:
+	# Going deeper keeps the bag; anything else starts with a fresh one.
+	GameState.carry = {}
+	if dive and dive.local_diver and not dive.local_diver.dead and int(d.get("zone", 1)) == dive.zone.zone_index + 1:
+		GameState.carry = dive.local_diver.carry_state()
 	_clear_dive()
 	get_tree().paused = false
 	if menu:

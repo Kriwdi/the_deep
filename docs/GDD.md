@@ -71,6 +71,10 @@ Each zone has these ingredients:
 - A safe room at the end of the zone.
 - Zone-specific creatures, loot tables and ambience.
 
+Zone transition [Built in v0.7]: the way down to the next zone (a shaft under a grate in the final basin) is hidden by a cloud of silt until the team powers the safe-room hatch. Then a sonar beacon fires, the silt settles and a title card shows the next zone's name; the host can descend, and the team keeps its bags (power cells stay behind). Every zone opens with its own title card.
+
+Loot containers [Built in v0.7]: four tiers of crates, from common to rare: wooden crate, rusty steel locker, diver's case (good kit), captain's strongbox (valuables only). Each opens with a short animation before the contents float out.
+
 Day cycle [Decided]: in the first zone, the time of day still matters (daylight, brightness and temperature at the surface change over the course of the level). From Zone 2 and deeper the day cycle has no effect.
 
 Generation approach [Proposed]: each map is built from handcrafted modules (rooms, tunnels, wrecks, set pieces) that are assembled with a seed. Key set pieces and the safe rooms are always handcrafted. Loot, creatures and secondary routes are randomized. A seed can be shared so a team can replay the same layout.
