@@ -949,6 +949,8 @@ func _update_stats(delta: float) -> void:
 	elif mode != Mode.LAND:
 		var temp := zone.water_temperature_at(global_position)
 		warmth -= maxf(0.0, 21.0 - temp) * 0.06 * float(diff.cold) * delta
+		if temp > 24.0:
+			warmth += (temp - 24.0) * 0.8 * delta  # hot water (warm seeps, vents) warms
 	else:
 		warmth += 3.0 * delta
 	warmth = clampf(warmth, 0.0, 100.0)

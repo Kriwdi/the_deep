@@ -39,6 +39,9 @@ func height(x: float, z: float) -> float:
 		var room := zone.layout.headroom(x, z)
 		h = -zone.layout.carved_depth(x, z) + room + _noise.get_noise_2d(x, z) * relief * clampf(room / 10.0, 0.5, 2.0)
 		h -= maxf(0.0, _crag.get_noise_2d(x, z)) * minf(4.0, room * 0.25)
+		# Away from the passages the roof rests on the land (the temple's
+		# land lies deep: no hollow between it and a roof up at the sea).
+		h = minf(h, zone.layout.land_height(x, z) - 2.0)
 	else:
 		h = base_y + _noise.get_noise_2d(x, z) * relief
 		h -= maxf(0.0, _crag.get_noise_2d(x, z)) * 4.0  # hanging ribs and knobs

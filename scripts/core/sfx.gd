@@ -241,6 +241,18 @@ func _ambient(d: Diver, delta: float) -> void:
 			else:
 				play_at("snap", far * 0.5 + near * 0.5, -8.0, randf_range(1.2, 1.5), 10.0, 120.0)
 			return
+		"lake":
+			if randf() < 0.5:
+				play_at("song", far, -10.0, randf_range(0.5, 0.65), 30.0, 400.0)
+			else:
+				play_at("creak", far * 0.5 + near * 0.5, -8.0, randf_range(0.5, 0.7), 12.0, 140.0)
+			return
+		"temple":
+			if randf() < 0.5:
+				play_at("rocks", far, -8.0, randf_range(0.6, 0.8), 14.0, 140.0)
+			else:
+				play_at("click", far * 0.5 + near * 0.5, -10.0, randf_range(0.5, 0.7), 8.0, 80.0)
+			return
 		"rift", "caldera":
 			if randf() < 0.6:
 				play_at("rocks", far, -4.0, randf_range(0.45, 0.6), 18.0, 200.0)

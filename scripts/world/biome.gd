@@ -5,17 +5,19 @@ extends RefCounted
 ##   Stage 1  reef                      the Sunlit Shallows (calm, still deadly)
 ##   Stage 2  wrecks | kelp             Twilight Wrecks or the Kelp Forest
 ##   Stage 3  mine   | ice              Cavern Depths or the Frozen Trench
-##   Stage 4  abyss  | rift             Midnight Abyss or the Ember Rift
-##   Stage 5  city   | caldera          the Lost City (after the abyss) or the
-##                                      Caldera Heart (after the rift)
-## Stage 5 follows stage 4's branch: the two endings are two different roads.
+##   Stage 4  abyss  | rift | lake      Midnight Abyss, the Ember Rift or the
+##                                      Lake of the Dead
+##   Stage 5  city   | caldera | temple the Lost City (after the abyss), the
+##                                      Caldera Heart (after the rift) or the
+##                                      Drowned Temple (after the lake)
+## Stage 5 follows stage 4's branch: the three endings are different roads.
 
 const STAGES := {
 	1: ["reef"],
 	2: ["wrecks", "kelp"],
 	3: ["mine", "ice"],
-	4: ["abyss", "rift"],
-	5: ["city", "caldera"],
+	4: ["abyss", "rift", "lake"],
+	5: ["city", "caldera", "temple"],
 }
 
 ## The first world of every stage (the tests' default route).
@@ -32,7 +34,12 @@ const COLORS := {
 	"rift": Color(1.0, 0.45, 0.2),
 	"city": Color(0.4, 0.95, 0.75),
 	"caldera": Color(1.0, 0.75, 0.25),
+	"lake": Color(0.6, 0.8, 0.7),
+	"temple": Color(0.95, 0.82, 0.5),
 }
+
+## Stage 5 after each stage-4 world.
+const FINALE := {"abyss": "city", "rift": "caldera", "lake": "temple"}
 
 
 ## The world of a stage for a route ({2: id, 3: id, 4: id}); missing stages
@@ -40,9 +47,17 @@ const COLORS := {
 static func of(stage: int, route: Dictionary) -> String:
 	var opts: Array = STAGES.get(stage, ["reef"])
 	if stage == 5:
-		return "caldera" if str(route.get(4, route.get("4", "abyss"))) == "rift" else "city"
+		return str(FINALE.get(str(route.get(4, route.get("4", "abyss"))), "city"))
 	var b := str(route.get(stage, route.get(str(stage), opts[0])))
 	return b if b in opts else str(opts[0])
+
+
+## The stage-4 world that leads to a stage-5 world.
+static func lead_in(final_id: String) -> String:
+	for k in FINALE:
+		if FINALE[k] == final_id:
+			return k
+	return "abyss"
 
 
 ## A route rolled from the seed, with the host's fixed picks ("auto" = roll).
@@ -111,6 +126,8 @@ static func stage_label(stage: int) -> String:
 		return title(opts[0])
 	if pick != "auto":
 		return title(of(stage, {4: pick}) if stage == 5 else pick)
+	if opts.size() > 2:
+		return Loc.t("route_auto")
 	var names: Array[String] = []
 	for o in opts:
 		names.append(title(o))

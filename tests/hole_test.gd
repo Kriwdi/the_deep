@@ -31,7 +31,7 @@ func _run() -> void:
 					zone_i = st
 					route[st] = w
 					if st == 5:
-						route[4] = "rift" if w == "caldera" else "abyss"
+						route[4] = Biome.lead_in(w)
 			args.erase(a)
 	await get_tree().process_frame
 	Net.start_solo()

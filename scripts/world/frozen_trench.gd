@@ -230,7 +230,7 @@ func _warm_seep(p: Vector3) -> void:
 	bub.draw_pass_1 = qm
 	bub.visibility_aabb = AABB(Vector3(-3, -1, -3), Vector3(6, 12, 6))
 	root.add_child(bub)
-	z.cold_spots.append({"c": p + Vector3(0, 1.5, 0), "r": 8.0, "temp": 19.0})
+	z.cold_spots.append({"c": p + Vector3(0, 1.5, 0), "r": 8.0, "temp": 34.0})
 	z.blocked.append(Vector3(p.x, p.z, 3.0))
 
 

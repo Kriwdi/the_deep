@@ -444,6 +444,11 @@ func _update_tips(delta: float) -> void:
 			_show_tip("tip_tow")
 	if dive.divers().size() > 1 and _under_t > 40.0:
 		_show_tip("tip_ping")
+	if dive.zone and dive.zone.biome == "lake":
+		for w in get_tree().get_nodes_in_group("wisp"):
+			if (w as Node3D).global_position.distance_to(d.global_position) < 18.0:
+				_show_tip("tip_wisp")
+				break
 	if dive.divers().size() > 1 and _under_t > 150.0:
 		_show_tip("tip_tow")
 

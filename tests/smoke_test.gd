@@ -619,9 +619,10 @@ func _worlds() -> void:
 	var r1 := Biome.roll(777)
 	check(Biome.roll(777) == r1 and Biome.of(2, r1) in Biome.STAGES[2], "the route is rolled from the seed (%s)" % r1)
 	check(Biome.roll(777, {"3": "ice"})[3] == "ice" and Biome.of(5, {4: "rift"}) == "caldera", "the host's picks fix a stage; the caldera follows the rift")
-	var route := {2: "kelp", 3: "ice", 4: "rift"}
-	for w in ["kelp", "ice", "rift", "caldera"]:
+	check(Biome.of(5, {4: "lake"}) == "temple" and Biome.of(5, {4: "abyss"}) == "city", "the temple follows the lake, the city the abyss")
+	for w in ["kelp", "ice", "rift", "caldera", "lake", "temple"]:
 		var st := Biome.stage_of(w)
+		var route := {2: "kelp", 3: "ice", 4: Biome.lead_in(w) if st == 5 else ("lake" if w == "lake" else "rift")}
 		Net.start_solo()
 		main._begin(main._new_data(5151, st, route))
 		await wait(1.0)
@@ -652,6 +653,18 @@ func _worlds() -> void:
 					d.velocity = Vector3.ZERO
 					await wait(0.15)
 				check(d.warmth < 90.0 and d.health < 100.0, "a brinicle freezes a diver (warmth %.0f)" % d.warmth)
+				var seep: Dictionary = {}
+				for cs in z.cold_spots:
+					if float(cs.temp) > 30.0:
+						seep = cs
+				check(not seep.is_empty(), "warm seeps in the trench")
+				if not seep.is_empty():
+					d.warmth = 40.0
+					for i in 8:
+						d.global_position = seep.c
+						d.velocity = Vector3.ZERO
+						await wait(0.15)
+					check(d.warmth > 45.0, "a warm seep warms a diver up (%.0f)" % d.warmth)
 			"rift":
 				var gs := z.find_children("*", "Geyser", true, false)
 				check(gs.size() > 2 and z.find_children("*", "LavaCrack", true, false).size() > 5 and z.find_children("*", "EmberCone", true, false).size() >= 2,
@@ -668,5 +681,39 @@ func _worlds() -> void:
 				check(lay.basin("cenote").depth < lay.basin("wreck_basin").depth and lay.basin("wreck_basin").depth < lay.basin("lagoon").depth,
 						"the caldera climbs (%.0f > %.0f > %.0f m)" % [lay.basin("lagoon").depth, lay.basin("wreck_basin").depth, lay.basin("cenote").depth])
 				check(z.veil != null and z.veil.final, "the Core sleeps at the top of the caldera")
+			"lake":
+				var lakes := z.find_children("*", "BrineLake", true, false)
+				check(lakes.size() == 1 and z.find_children("*", "Wisp", true, false).size() > 8 and z.find_children("*", "SinkMud", true, false).size() > 4,
+						"the brine lake, wisps and grave silt")
+				var lk: BrineLake = lakes[0]
+				check(z.floor_height(lk.global_position.x, lk.global_position.z) < lk.surface_y - 1.5, "the brine lies in a bowl (%.1f m deep)" % (lk.surface_y - z.floor_height(lk.global_position.x, lk.global_position.z)))
+				for i in 6:
+					d.global_position = Vector3(lk.global_position.x + 3.0, lk.surface_y - 1.0, lk.global_position.z)
+					d.velocity = Vector3.ZERO
+					await wait(0.15)
+				check(d.health < 100.0, "the brine burns a diver (%.0f)" % d.health)
+				var ws: Wisp = z.find_children("*", "Wisp", true, false)[0]
+				d.health = 100.0
+				d.set_flashlight(false)
+				for i in 4:
+					d.global_position = ws.global_position + Vector3(0, -0.4, 0)
+					d.velocity = Vector3.ZERO
+					await wait(0.1)
+				check(d.health < 100.0, "a wisp hurts a diver in the dark (%.0f)" % d.health)
+			"temple":
+				check(z.find_children("*", "PendulumBlade", true, false).size() >= 4 and z.find_children("*", "CrusherBlock", true, false).size() >= 2
+						and z.find_children("*", "DartWall", true, false).size() >= 2 and z.find_children("*", "SpinBar", true, false).size() == 2,
+						"blades, crushers, dart walls and turning bars in the temple")
+				check(z.roof_height(z.route_point(0.3).x, z.route_point(0.3).z) < z.route_point(0.3).y + 30.0, "the temple is closed in")
+				check(z.veil != null and z.veil.final, "the Core sleeps in the temple's sanctum")
+				var pb: PendulumBlade = z.find_children("*", "PendulumBlade", true, false)[0]
+				for i in 30:
+					var e: Array = pb.edge()
+					d.global_position = (e[0] as Vector3).lerp(e[1], 0.5) - Vector3(0, 0.4, 0)
+					d.velocity = Vector3.ZERO
+					await wait(0.05)
+					if d.health < 100.0:
+						break
+				check(d.health < 100.0, "a pendulum cuts a diver (%.0f)" % d.health)
 		main.leave_to_menu()
 		await wait(0.5)

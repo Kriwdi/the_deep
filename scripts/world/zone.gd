@@ -129,8 +129,8 @@ func _ready() -> void:
 	_far_noise.frequency = 0.004
 	_far_noise.fractal_octaves = 4
 	_build_terrain()
-	if biome != "mine":
-		_build_roofs()  # the mine's roof is lifted over its air pockets: built after them
+	if not closed_cave():
+		_build_roofs()  # a closed cave's roof is lifted over its air pockets: built after them
 	_build_backdrop()
 	_build_caves()
 	_build_sea_surface()
@@ -157,8 +157,9 @@ func _ready() -> void:
 	_build_tunnels()
 	_build_air_bell()
 	_build_safe_room()
-	if biome == "mine":
+	if closed_cave():
 		_build_roofs()
+	if biome == "mine":
 		silt = SiltCloud.new()
 		silt.name = "Silt"
 		add_child(silt)
@@ -199,7 +200,17 @@ func _make_world() -> RefCounted:
 			return EmberRift.new(self)
 		"caldera":
 			return CalderaHeart.new(self)
+		"lake":
+			return DeadLake.new(self)
+		"temple":
+			return DrownedTemple.new(self)
 	return null
+
+
+## The mine and the temple are closed caves: the roof follows the floor at
+## the layout's headroom.
+func closed_cave() -> bool:
+	return biome == "mine" or biome == "temple"
 
 
 ## Deep water has no surface: Zone 2 lies under a rock overhang, and Zone
@@ -302,7 +313,7 @@ func water_temperature_at(p: Vector3) -> float:
 ## Is p inside a cold patch (for the HUD warning)?
 func in_cold_spot(p: Vector3) -> bool:
 	for cs in cold_spots:
-		if p.distance_to(cs.c) < float(cs.r) * 0.8:
+		if float(cs.temp) < 6.0 and p.distance_to(cs.c) < float(cs.r) * 0.8:
 			return true
 	return false
 

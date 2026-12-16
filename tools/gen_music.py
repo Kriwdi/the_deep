@@ -197,6 +197,24 @@ def main():
     x += swells(n, 40, 220, 4, 0.2)
     save("music_caldera", lowpass(x, 2600), 0.42)
 
+    # Lake of the Dead: a hollow minor drone, slow descending pads, a far
+    # tolling bell, almost a lament.
+    n = int(48 * SR)
+    x = drone(n, note("A1"), 0.45, 0.1)
+    x += chords(n, [["A2", "E3", "C4"], ["G2", "D3", "Bb3"], ["F2", "C3", "A3"], ["E2", "B2", "G#3"]], 12.0, 6.0, 0.1, vib=0.006, gain=0.6)
+    x += bells(n, ["A4", "E5"], 9.0, 3.0, 0.06, 4.0, partial=2.76)
+    x += swells(n, 50, 240, 2, 0.25)
+    save("music_lake", lowpass(x, 1900), 0.4)
+
+    # The Drowned Temple: a steady ritual pulse, a Phrygian dominant pad
+    # and clacking bells, tense and patient.
+    n = int(40 * SR)
+    x = drone(n, note("E1"), 0.5, 0.3)
+    x += chords(n, [["E2", "B2", "G#3"], ["F2", "C3", "A3"], ["E2", "B2", "G#3"], ["D2", "A2", "F3"]], 10.0, 3.0, 0.14, gain=0.65)
+    x += bells(n, ["E5", "F5", "G#5", "B5", "C6"], 1.25, 0.25, 0.07, 0.5, partial=3.3)
+    x += swells(n, 35, 200, 6, 0.25)
+    save("music_temple", lowpass(x, 2200), 0.42)
+
 
 if __name__ == "__main__":
     main()

@@ -42,6 +42,7 @@ var tunnels: Array[Dictionary] = []  # {id, pts: Array[Vector3], r, prog: Vector
 var bell := {}                       # air bell on the long tunnel: {c: Vector3, r: Vector3}
 var samples: Array[Dictionary] = []  # scatter points: {p: Vector2, depth, w, id, prog}
 var route: Array[Vector3] = []       # main route through open water (tests, menu camera)
+var dips: Array[Vector4] = []        # bowls pressed into the floor: (x, z, radius, depth)
 
 var _rng := RandomNumberGenerator.new()
 var _land := FastNoiseLite.new()
@@ -96,6 +97,10 @@ func generate(seed_value: int, zone: int = 1, world: String = "") -> void:
 		_define_rift()
 	elif biome == "caldera":
 		_define_caldera()
+	elif biome == "lake":
+		_define_lake()
+	elif biome == "temple":
+		_define_temple()
 	elif zone_index == 2:
 		_define_z2()
 	elif zone_index == 3:
@@ -147,7 +152,7 @@ func _side_branches() -> void:
 						Vector4(a.x, a.y, a.z, minf(a.w, 7.0)), Vector4(mid.x, mid.y, a.z + 1.5, 6.0),
 						Vector4(end.x - dir.x * 11.0, end.y - dir.y * 11.0, a.z + 3.0, 6.5)]}
 				var b := {"id": "side_%d" % made, "c": end, "r": 15.0, "depth": a.z + 4.0, "wall": 10.0, "style": Style.BASIN, "prog": prog + 0.02}
-				if zone_index == 3 and biome != "ice":
+				if (zone_index == 3 and biome != "ice") or biome == "temple":
 					p["clear"] = 8.0
 					b["clear"] = 12.0
 				paths.append(p)
@@ -725,6 +730,50 @@ func _define_caldera() -> void:
 	_route_through(sink.c, tunnel("tunnel_short").pts, fc, -306.0, -312.0, -332.0, -262.0)
 
 
+## Lake of the Dead (stage 4): the city's plan, 70 m shallower, so it is
+## not the abyss's trench again. The central basin holds a lake of brine
+## in a bowl pressed into its floor (dips), the shores are bone fields.
+func _define_lake() -> void:
+	_define_z5()
+	_shift(-70.0)
+	var wb := basin("wreck_basin")
+	dips.append(Vector4(wb.c.x, wb.c.y, 30.0, 7.0))
+
+
+## Drowned Temple (stage 5 after the lake): the mine's closed plan, mirrored
+## and laid 130 m deeper; the roof follows the floor (temple halls and
+## corridors), a little taller than the mine's.
+func _define_temple() -> void:
+	_define_z3()
+	_mirror_x()
+	_shift(130.0)
+	for b in basins:
+		b["clear"] = float(b.get("clear", 12.0)) * 1.2
+	for p in paths:
+		p["clear"] = float(p.get("clear", 8.0)) * 1.2
+
+
+## Moves the whole plan dy metres deeper (negative: shallower).
+func _shift(dy: float) -> void:
+	for b in basins:
+		b.depth = float(b.depth) + dy
+	for p in paths:
+		var pts: Array = p.pts
+		for i in pts.size():
+			var v: Vector4 = pts[i]
+			v.z += dy
+			pts[i] = v
+	sink.top = float(sink.top) + dy
+	sink.bottom = float(sink.bottom) + dy
+	for t in tunnels:
+		var tp: Array[Vector3] = t.pts
+		for i in tp.size():
+			tp[i].y -= dy
+	bell.c = (bell.c as Vector3) - Vector3(0, dy, 0)
+	for i in route.size():
+		route[i].y -= dy
+
+
 func _set_depths(id: String, d0: float, d1: float) -> void:
 	var pts: Array = path(id).pts
 	for i in pts.size():
@@ -987,6 +1036,10 @@ func floor_height(x: float, z: float) -> float:
 	var dz: float = z - lag.c.y
 	if zone_index == 1 and dz > 0.0 and f.x > 0.3:
 		h = lerpf(h, 1.4 + n * 0.3, smoothstep(lag.r * 0.4, lag.r * 0.95, dz) * smoothstep(0.3, 0.8, f.x))
+	for dp in dips:
+		var dd := Vector2(x, z).distance_to(Vector2(dp.x, dp.y))
+		if dd < dp.z:
+			h -= dp.w * smoothstep(dp.z, dp.z * 0.45, dd)
 	# The sinkhole with its spiral ledge.
 	var sc: Vector2 = sink.c
 	var r := Vector2(x, z).distance_to(sc)

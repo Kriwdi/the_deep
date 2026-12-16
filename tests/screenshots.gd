@@ -1408,8 +1408,8 @@ func _run_world(w: String) -> void:
 	var stage := Biome.stage_of(w)
 	GameState.settings["start_zone"] = stage
 	var picks := {str(stage): w}
-	if w == "caldera":
-		picks["4"] = "rift"
+	if stage == 5:
+		picks["4"] = Biome.lead_in(w)
 	GameState.settings["route_picks"] = picks
 	main._start_solo(false)
 	GameState.settings["start_zone"] = 1
@@ -1443,6 +1443,8 @@ func _run_world(w: String) -> void:
 		"ice": [["drill_camp", 14.0, 5.0], ["brinicle", 9.0, 6.0], ["icicle", 6.0, -3.0], ["warm_seep", 5.0, 2.5]],
 		"rift": [["ember_cone", 26.0, 10.0], ["lander", 9.0, 3.0], ["lava_crack", 6.0, 3.0], ["geyser", 7.0, 3.0]],
 		"caldera": [["ember_cone", 26.0, 10.0], ["fixed_line", 12.0, 5.0], ["lava_crack", 6.0, 3.0], ["rockfall", 8.0, -2.0]],
+		"lake": [["brine_lake", 28.0, 9.0], ["whale_fall", 18.0, 7.0], ["wisp", 5.0, 1.0], ["stone_circle", 14.0, 5.0], ["sink_mud", 7.0, 3.0]],
+		"temple": [["temple_gate", 14.0, 3.0], ["pendulum", 9.0, -4.0], ["crusher", 8.0, -3.0], ["dart_wall", 7.0, 0.5], ["spinner", 11.0, 3.0], ["scald_grate", 5.0, 3.0]],
 	}
 	for e: Array in entries.get(w, []):
 		var target: Node3D = null

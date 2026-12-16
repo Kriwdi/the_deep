@@ -14,6 +14,7 @@ const LIFT := 16.0
 
 var period := 14.0
 var phase := 0.0
+var grate := false  # the temple's scalding grate: a stone grille in the floor
 var _tick := 0.0
 var _warn_fx: GPUParticles3D
 var _jet_fx: GPUParticles3D
@@ -22,6 +23,45 @@ var _rumbled := -1
 
 
 func _ready() -> void:
+	if grate:
+		_build_grate()
+	else:
+		_build_vent()
+	_light = OmniLight3D.new()
+	_light.light_color = Color(1.0, 0.55, 0.2)
+	_light.light_energy = 0.4
+	_light.omni_range = 8.0
+	_light.shadow_enabled = false
+	_light.position = Vector3(0, 2.0, 0)
+	add_child(_light)
+	_warn_fx = _bubbles(16, 0.6, 1.6, 0.06, 3.0)
+	_jet_fx = _bubbles(160, 8.0, 14.0, 0.16, 1.4)
+	if grate:
+		_warn_fx.position.y = 0.2
+		_jet_fx.position.y = 0.2
+
+
+## A square grille of stone bars over a glowing pit, flush with the floor.
+func _build_grate() -> void:
+	Logbook.tag(self, "scald_grate")
+	var st := MeshLib.begin()
+	var stone := Color(0.55, 0.52, 0.46)
+	for k in 4:
+		var b := Basis(Vector3.UP, k * PI * 0.5)
+		MeshLib.box_into(st, b * Vector3(0, 0.0, 1.5), Vector3(1.75, 0.2, 0.25), stone, b)
+	for k in 5:
+		MeshLib.box_into(st, Vector3(-1.0 + k * 0.5, 0.02, 0), Vector3(0.07, 0.12, 1.3), stone.darkened(0.25))
+	var mi := MeshInstance3D.new()
+	mi.mesh = MeshLib.finish(st, false)
+	mi.material_override = LostCity.stone_mat()
+	mi.visibility_range_end = 120.0
+	add_child(mi)
+	var glow := BoxMesh.new()
+	glow.size = Vector3(2.6, 0.04, 2.6)
+	BuildKit.mesh(self, glow, Vector3(0, -0.12, 0), BuildKit.mat(Color(1.0, 0.45, 0.15), 2.5))
+
+
+func _build_vent() -> void:
 	Logbook.tag(self, "geyser")
 	var st := MeshLib.begin()
 	var pts := [Vector3(0, -0.4, 0), Vector3(0.1, 0.6, 0), Vector3(0, 1.3, 0.05)]
@@ -35,15 +75,6 @@ func _ready() -> void:
 	mi.visibility_range_end = 130.0
 	add_child(mi)
 	BuildKit.mesh(self, BuildKit.cylinder(0.5, 0.5, 0.06, 10), Vector3(0, 1.32, 0), BuildKit.mat(Color(1.0, 0.5, 0.15), 3.5))
-	_light = OmniLight3D.new()
-	_light.light_color = Color(1.0, 0.55, 0.2)
-	_light.light_energy = 0.4
-	_light.omni_range = 8.0
-	_light.shadow_enabled = false
-	_light.position = Vector3(0, 2.0, 0)
-	add_child(_light)
-	_warn_fx = _bubbles(16, 0.6, 1.6, 0.06, 3.0)
-	_jet_fx = _bubbles(160, 8.0, 14.0, 0.16, 1.4)
 	var body := StaticBody3D.new()
 	var cs := CollisionShape3D.new()
 	var cyl := CylinderShape3D.new()
@@ -108,7 +139,8 @@ func _process(delta: float) -> void:
 	if d == null or d.dead:
 		return
 	var rel := d.global_position - global_position
-	if rel.y < 0.0 or rel.y > H or Vector2(rel.x, rel.z).length() > R + rel.y * 0.08:
+	var rr := 1.7 if grate else R
+	if rel.y < 0.0 or rel.y > H or Vector2(rel.x, rel.z).length() > rr + rel.y * 0.08:
 		return
 	d.velocity.y += LIFT * delta
 	d.shake = maxf(d.shake, 0.25)
