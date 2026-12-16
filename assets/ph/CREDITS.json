@@ -1,4 +1,13 @@
 {
+ "ArmChair_01": {
+  "authors": [
+   "Kirill Sannikov"
+  ],
+  "license": "CC0 1.0",
+  "name": "Arm Chair 01",
+  "source": "https://polyhaven.com/a/ArmChair_01",
+  "type": "model"
+ },
  "Barrel_01": {
   "authors": [
    "Jorge Camacho"
@@ -8,6 +17,51 @@
   "source": "https://polyhaven.com/a/Barrel_01",
   "type": "model"
  },
+ "CoffeeTable_01": {
+  "authors": [
+   "Fernando Quinn"
+  ],
+  "license": "CC0 1.0",
+  "name": "Coffee Table 01",
+  "source": "https://polyhaven.com/a/CoffeeTable_01",
+  "type": "model"
+ },
+ "Sofa_01": {
+  "authors": [
+   "Kirill Sannikov"
+  ],
+  "license": "CC0 1.0",
+  "name": "Sofa 01",
+  "source": "https://polyhaven.com/a/Sofa_01",
+  "type": "model"
+ },
+ "Television_01": {
+  "authors": [
+   "Gabriel Radi\u0107"
+  ],
+  "license": "CC0 1.0",
+  "name": "Television 01",
+  "source": "https://polyhaven.com/a/Television_01",
+  "type": "model"
+ },
+ "WetFloorSign_01": {
+  "authors": [
+   "Fran Calvente"
+  ],
+  "license": "CC0 1.0",
+  "name": "Wet Floor Sign 01",
+  "source": "https://polyhaven.com/a/WetFloorSign_01",
+  "type": "model"
+ },
+ "WoodenTable_01": {
+  "authors": [
+   "Ethan Place"
+  ],
+  "license": "CC0 1.0",
+  "name": "Wooden Table 01",
+  "source": "https://polyhaven.com/a/WoodenTable_01",
+  "type": "model"
+ },
  "aerial_grass_rock": {
   "authors": [
    "Rob Tuytel"
@@ -15,6 +69,15 @@
   "license": "CC0 1.0",
   "name": "Aerial Grass Rock",
   "source": "https://polyhaven.com/a/aerial_grass_rock",
+  "type": "texture"
+ },
+ "anti_skid_tiles": {
+  "authors": [
+   "Amal Kumar"
+  ],
+  "license": "CC0 1.0",
+  "name": "Anti Skid Tiles",
+  "source": "https://polyhaven.com/a/anti_skid_tiles",
   "type": "texture"
  },
  "barrel_03": {
@@ -35,6 +98,15 @@
   "source": "https://polyhaven.com/a/boulder_01",
   "type": "model"
  },
+ "bronze_whale_statue": {
+  "authors": [
+   "Tina"
+  ],
+  "license": "CC0 1.0",
+  "name": "Bronze Whale Statue",
+  "source": "https://polyhaven.com/a/bronze_whale_statue",
+  "type": "model"
+ },
  "caged_hanging_light": {
   "authors": [
    "Ulan Cabanilla"
@@ -42,6 +114,16 @@
   "license": "CC0 1.0",
   "name": "Caged Hanging Light",
   "source": "https://polyhaven.com/a/caged_hanging_light",
+  "type": "model"
+ },
+ "calathea_orbifolia_01": {
+  "authors": [
+   "Rico Cilliers",
+   "Rob Tuytel"
+  ],
+  "license": "CC0 1.0",
+  "name": "Calathea Orbifolia 01",
+  "source": "https://polyhaven.com/a/calathea_orbifolia_01",
   "type": "model"
  },
  "cannon_01": {
@@ -132,6 +214,15 @@
   "source": "https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky",
   "type": "hdri"
  },
+ "korean_fire_extinguisher_01": {
+  "authors": [
+   "UM JOORIN"
+  ],
+  "license": "CC0 1.0",
+  "name": "Korean Fire Extinguisher 01",
+  "source": "https://polyhaven.com/a/korean_fire_extinguisher_01",
+  "type": "model"
+ },
  "lambis_shell": {
   "authors": [
    "Kuutti Siitonen"
@@ -150,6 +241,25 @@
   "source": "https://polyhaven.com/a/large_sandstone_blocks",
   "type": "texture"
  },
+ "lateral_sea_marker": {
+  "authors": [
+   "James Ray Cock",
+   "Kuutti Siitonen"
+  ],
+  "license": "CC0 1.0",
+  "name": "Lateral Sea Marker",
+  "source": "https://polyhaven.com/a/lateral_sea_marker",
+  "type": "model"
+ },
+ "life_jacket": {
+  "authors": [
+   "PierreB3D"
+  ],
+  "license": "CC0 1.0",
+  "name": "Life Jacket",
+  "source": "https://polyhaven.com/a/life_jacket",
+  "type": "model"
+ },
  "lifebuoy": {
   "authors": [
    "Hank Kaamura"
@@ -166,6 +276,15 @@
   "license": "CC0 1.0",
   "name": "Medical Box",
   "source": "https://polyhaven.com/a/medical_box",
+  "type": "model"
+ },
+ "metal_office_desk": {
+  "authors": [
+   "Ulan Cabanilla"
+  ],
+  "license": "CC0 1.0",
+  "name": "Metal Office Desk",
+  "source": "https://polyhaven.com/a/metal_office_desk",
   "type": "model"
  },
  "metal_plate": {
@@ -204,6 +323,15 @@
   "name": "Mossy Rock",
   "source": "https://polyhaven.com/a/mossy_rock",
   "type": "texture"
+ },
+ "mounted_fluorescent_lights": {
+  "authors": [
+   "Ulan Cabanilla"
+  ],
+  "license": "CC0 1.0",
+  "name": "Mounted Fluorescent Lights",
+  "source": "https://polyhaven.com/a/mounted_fluorescent_lights",
+  "type": "model"
  },
  "namaqualand_boulder_02": {
   "authors": [
@@ -263,6 +391,24 @@
   "source": "https://polyhaven.com/a/painted_metal_shutter",
   "type": "texture"
  },
+ "painted_plaster_wall": {
+  "authors": [
+   "Amal Kumar"
+  ],
+  "license": "CC0 1.0",
+  "name": "Painted Plaster Wall",
+  "source": "https://polyhaven.com/a/painted_plaster_wall",
+  "type": "texture"
+ },
+ "painted_wooden_bench": {
+  "authors": [
+   "Kirill Sannikov"
+  ],
+  "license": "CC0 1.0",
+  "name": "Painted Wooden Bench",
+  "source": "https://polyhaven.com/a/painted_wooden_bench",
+  "type": "model"
+ },
  "portable_generator": {
   "authors": [
    "James Ray Cock"
@@ -270,6 +416,15 @@
   "license": "CC0 1.0",
   "name": "Portable Generator",
   "source": "https://polyhaven.com/a/portable_generator",
+  "type": "model"
+ },
+ "potted_plant_04": {
+  "authors": [
+   "James Ray Cock"
+  ],
+  "license": "CC0 1.0",
+  "name": "Potted Plant 04",
+  "source": "https://polyhaven.com/a/potted_plant_04",
   "type": "model"
  },
  "quiver_tree_02": {
@@ -317,6 +472,15 @@
   "license": "CC0 1.0",
   "name": "Rock Moss Set 02",
   "source": "https://polyhaven.com/a/rock_moss_set_02",
+  "type": "model"
+ },
+ "rubber_duck_toy": {
+  "authors": [
+   "Plat251"
+  ],
+  "license": "CC0 1.0",
+  "name": "Rubber Duck Toy",
+  "source": "https://polyhaven.com/a/rubber_duck_toy",
   "type": "model"
  },
  "rusty_metal_02": {
@@ -400,6 +564,15 @@
   "name": "Vintage Radio Transceiver",
   "source": "https://polyhaven.com/a/vintage_radio_transceiver",
   "type": "model"
+ },
+ "white_planks_clean": {
+  "authors": [
+   "Rob Tuytel"
+  ],
+  "license": "CC0 1.0",
+  "name": "White Planks Clean",
+  "source": "https://polyhaven.com/a/white_planks_clean",
+  "type": "texture"
  },
  "wild_rooibos_bush": {
   "authors": [

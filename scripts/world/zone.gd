@@ -818,13 +818,20 @@ func _build_spawn_area() -> void:
 	var rope_len := SEA_LEVEL - floor_height(buoy.position.x, buoy.position.z)
 	BuildKit.mesh(buoy, BuildKit.cylinder(0.03, 0.03, rope_len, 4), Vector3(0, -rope_len * 0.5, 0), BuildKit.mat(Color(0.9, 0.85, 0.6)))
 	_add_pickup(_floor(Vector3(c.x + 1.0, 0, c.y - 6.0)) + Vector3(0, 0.6, 0), "flare")
+	# Gulls overhead, a dolphin pod and two channel markers by the start.
+	var life := SurfaceLife.new()
+	life.name = "SurfaceLife"
+	life.position = Vector3(c.x, SEA_LEVEL, c.y)
+	life.span = 18.0
+	add_child(life)
+	life.setup(_rng, [{"pos": Vector3(-5.0, 0, -16.0)}, {"pos": Vector3(11.0, 0, -16.0)}])
 
 
 ## Builds a closed chamber whose interior keeps air above `water_off` metres.
 ## The entrance (in the +Z wall, local) is fully under water, as in a real
 ## air pocket. Returns the AirPocket that describes the interior.
 func _chamber(pos2: Vector2, size: Vector3, yaw: float, water_off: float,
-		gap_w: float, col: Color, ledge_col: Color, ledge_depth: float) -> AirPocket:
+		gap_w: float, col: Color, ledge_col: Color, ledge_depth: float, spring: float = -1.0) -> AirPocket:
 	var base := -INF
 	for ix in range(-2, 3):
 		for iz in range(-2, 3):
@@ -864,6 +871,15 @@ func _chamber(pos2: Vector2, size: Vector3, yaw: float, water_off: float,
 			Vector3(size.x, ledge_top - bottom, ledge_depth), ledge_col)
 	for n in ledge.find_children("*", "MeshInstance3D", true, false):
 		(n as MeshInstance3D).material_override = Assets.surface("rock_face_03", 3.0, ledge_col.lightened(0.3))
+	# Inside, a rounded shell (a vaulted room, never a box): straight walls
+	# to the spring line, an arch over, bulkheads at the ends, the way in
+	# left open under the water.
+	if spring < 0.0:
+		spring = minf(water_off + 2.4, size.y * 0.55)
+	var inset := 0.08
+	Habitat.build(pk, size.x * 0.5 - inset, -size.z * 0.5 + inset, size.z * 0.5 - inset, bottom, spring, size.y - inset,
+			Assets.surface("rock_face_03", 4.0, col.lightened(0.45)), Rect2(-gap_w * 0.5, bottom, gap_w, gap_top - bottom),
+			col.darkened(0.2), 3.0, ledge_top)
 	# Water surface inside the chamber.
 	var wm := PlaneMesh.new()
 	wm.size = Vector2(size.x, size.z)
@@ -1447,7 +1463,7 @@ func _build_safe_room() -> void:
 	var z: float = c.y - b.r + 10.0
 	var size := Vector3(20, 8, 16)
 	var pk := _chamber(Vector2(x, z), size, 0.0, 3.0, 5.0,
-			Color(0.32, 0.38, 0.45), Color(0.5, 0.48, 0.42), 11.0)
+			Color(0.32, 0.38, 0.45), Color(0.5, 0.48, 0.42), 11.0, Station.SPRING)
 	pk.name = "SafeRoom"
 	pk.safe = true
 	pk.warm = true
@@ -1606,6 +1622,35 @@ func _scatter_decor() -> void:
 	for g in 14:
 		var gp := _floor(Vector3(garden.x + _rng.randf_range(-12, 12), 0, garden.y + _rng.randf_range(-12, 12)))
 		coral_cluster.call(gp, _rng.randi_range(6, 10), 3.0)
+	# The lagoon reef: a ring of coral heads round the start, so the first
+	# look under the water is already full of colour and fish.
+	var lag: Vector2 = layout.basin("lagoon").c
+	for g in 12:
+		var a := TAU * g / 12.0 + _rng.randf_range(-0.2, 0.2)
+		var r := _rng.randf_range(9.0, 24.0)
+		var lp := _floor(Vector3(lag.x + cos(a) * r, 0, lag.y + sin(a) * r))
+		if lp.y < -1.4 and Vector2(lp.x - spawn_point.x, lp.z - spawn_point.z).length() > 4.0:
+			coral_cluster.call(lp, _rng.randi_range(6, 11), 3.2)
+	var lagoon_kinds := ["yellow", "tang", "angel", "reef", "sardine"]
+	for i in lagoon_kinds.size():
+		var a := TAU * i / lagoon_kinds.size() + 0.4
+		var sp := _floor(Vector3(lag.x + cos(a) * 14.0, 0, lag.y + sin(a) * 14.0))
+		var school := FishSchool.new()
+		school.kind = lagoon_kinds[i]
+		school.count = 50 if school.kind == "sardine" else _rng.randi_range(12, 20)
+		school.seed_value = seed_value * 11 + i
+		school.position = Vector3(sp.x, minf(sp.y + 2.2, -1.6), sp.z)
+		school.radius = _rng.randf_range(2.5, 5.0)
+		school.speed = _rng.randf_range(0.3, 0.5)
+		decor.add_child(school)
+	for i in 2:
+		var tw := Wanderer.new()
+		tw.kind = "turtle" if i == 0 else "parrot"
+		tw.span = Vector3(12, 1, 9)
+		tw.period = 90.0 + i * 25.0
+		tw.phase = _rng.randf() * TAU
+		tw.position = Vector3(lag.x, -3.5, lag.y)
+		decor.add_child(tw)
 	# Seagrass meadows (multimesh, swaying).
 	for m in 16:
 		var c0 := _random_floor_point(0.0, 0.4, 0.75)

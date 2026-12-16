@@ -256,6 +256,17 @@ func _run() -> void:
 	check(not d.underwater and d.mode == Diver.Mode.LAND, "standing on the air-pocket ledge, mask off")
 	check(d.oxygen > 55.0, "air pocket refills oxygen (%.1f)" % d.oxygen)
 
+	# Rounded rooms and the life at the start.
+	check(z.safe_room.get_node_or_null("Hull") != null and z.safe_room.get_node_or_null("HullBody") != null,
+			"the safe room is a rounded shell with a smooth collider")
+	var life := z.get_node_or_null("SurfaceLife") as SurfaceLife
+	check(life != null and life._gulls.size() == SurfaceLife.GULLS and life._pod.size() == SurfaceLife.DOLPHINS,
+			"gulls and a dolphin pod live over the lagoon")
+	if life:
+		var g0: Vector3 = (life._gulls[0].node as Node3D).global_position
+		await wait(0.5)
+		check((life._gulls[0].node as Node3D).global_position.distance_to(g0) > 0.1
+				and (life._gulls[0].node as Node3D).global_position.y > 5.0, "the gulls circle above the water")
 	# Climb out of the safe-room pool onto its floor.
 	var sr: AirPocket = z.safe_room
 	d.global_position = sr.to_global(Vector3(0, 3.0 - Diver.SURFACE_HOLD, 6.0))

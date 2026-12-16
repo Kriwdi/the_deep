@@ -986,7 +986,10 @@ func _run_lobby() -> void:
 			["L5_lobby_rings", Vector3(-2, -2, 0), Vector3(-16, -4, 14)],
 			["L6_lobby_well", Vector3(-14, -6, 22), Vector3(-20, -18, 30)],
 			["L7_lobby_aquarium", Vector3(-21, 3.5, -12), Vector3(-29, 3, -15)],
-			["L8_lobby_gear", Vector3(11, 3.5, -1), Vector3(22, 2, 5)]]:
+			["L8_lobby_gear", Vector3(11, 3.5, -1), Vector3(22, 2, 5)],
+			["LC_lobby_lounge", Vector3(7, 4.5, 9), Vector3(15, 1.5, 17)],
+			["LD_lobby_vault", Vector3(10, 3, -22), Vector3(-6, 18, 20)],
+			["LE_lobby_whale", Vector3(11, 3.5, -14), Vector3(16, 2.5, -19)]]:
 		cam.global_position = vw[1]
 		cam.look_at(vw[2])
 		await frames(40)

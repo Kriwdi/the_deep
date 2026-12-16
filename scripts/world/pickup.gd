@@ -76,7 +76,7 @@ static func build_visual(k: String) -> Node3D:
 	var v := Node3D.new()
 	var c: Color = DEFS[k].color
 	# Scanned models (CC0) where one fits.
-	var models := {"oxygen": ["small_lpg_tank", 0.75, -0.24], "battery": ["signal_flashlight", 2.6, -0.2],
+	var models := {"battery": ["signal_flashlight", 2.6, -0.2],
 			"medkit": ["medical_box", 1.0, -0.05], "relic": ["treasure_chest", 0.5, -0.15]}
 	if models.has(k):
 		var m: Array = models[k]
@@ -86,6 +86,47 @@ static func build_visual(k: String) -> Node3D:
 		v.add_child(node)
 		return v
 	match k:
+		"oxygen":
+			# A pony bottle: a white-shouldered yellow cylinder turned on a
+			# lathe, a green oxygen band, a chrome valve with a hand wheel.
+			var tank := MeshLib.cached("o2_bottle", func() -> Mesh:
+				var st := MeshLib.begin()
+				var ys := [-0.21, -0.205, -0.19, -0.16, 0.1, 0.13, 0.155, 0.17, 0.18]
+				var rs := [0.0, 0.05, 0.075, 0.085, 0.085, 0.078, 0.055, 0.03, 0.026]
+				var pts := []
+				for y in ys:
+					pts.append(Vector3(0, y, 0))
+				MeshLib.tube_into(st, pts, rs, 20, Color.WHITE, Color.WHITE, false)
+				var arr := MeshLib.finish(st, true).surface_get_arrays(0)
+				var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+				var cs := PackedColorArray()
+				cs.resize(vs.size())
+				for vi in vs.size():
+					var y: float = vs[vi].y
+					var col := Color(1.0, 0.78, 0.12)
+					if y > 0.1:
+						col = Color(0.95, 0.95, 0.93)   # white shoulder
+					elif absf(y - 0.06) < 0.025:
+						col = Color(0.15, 0.6, 0.3)     # oxygen band
+					elif y < -0.17:
+						col = Color(0.2, 0.2, 0.22)     # rubber boot
+					cs[vi] = col
+				arr[Mesh.ARRAY_COLOR] = cs
+				var out := ArrayMesh.new()
+				out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+				return out)
+			var paint := pbr(Color.WHITE, 0.32, 0.15)
+			paint.vertex_color_use_as_albedo = true
+			BuildKit.mesh(v, tank, Vector3.ZERO, paint)
+			var chrome := pbr(Color(0.82, 0.84, 0.86), 0.15, 1.0)
+			BuildKit.mesh(v, BuildKit.cylinder(0.022, 0.022, 0.07, 12), Vector3(0, 0.21, 0), chrome)
+			BuildKit.mesh(v, BuildKit.cylinder(0.014, 0.014, 0.06, 10), Vector3(0.035, 0.22, 0), chrome, Vector3(0, 0, PI * 0.5))
+			var wheel := TorusMesh.new()
+			wheel.inner_radius = 0.025
+			wheel.outer_radius = 0.036
+			wheel.rings = 16
+			wheel.ring_segments = 6
+			BuildKit.mesh(v, wheel, Vector3(0, 0.255, 0), pbr(Color(0.1, 0.1, 0.12), 0.5))
 		"scooter":
 			# Dive scooter: a stubby torpedo with a caged propeller at the
 			# back and a handle on top; the diver hangs on behind it.
@@ -178,14 +219,42 @@ static func build_visual(k: String) -> Node3D:
 				var rod := BuildKit.cylinder(0.008, 0.008, 0.28, 4)
 				BuildKit.mesh(v, rod, Vector3(cos(a), 0, sin(a)).rotated(Vector3.BACK, 0.35) * 0.07, steel, tilt)
 		"flare":
-			BuildKit.mesh(v, BuildKit.cylinder(0.04, 0.04, 0.34, 14), Vector3.ZERO,
-					pbr(Color(0.78, 0.08, 0.06), 0.45), Vector3(0, 0, 0.5))
-			BuildKit.mesh(v, BuildKit.cylinder(0.043, 0.043, 0.06, 14), Vector3(-0.07, 0.13, 0),
-					pbr(Color(0.92, 0.92, 0.88), 0.6), Vector3(0, 0, 0.5))
-			var stripe := BuildKit.cylinder(0.041, 0.041, 0.02, 14)
-			for o in [-0.06, 0.0, 0.06]:
-				BuildKit.mesh(v, stripe, Vector3(o * -0.48, o * 0.88, 0), pbr(Color(0.95, 0.85, 0.2), 0.5),
-						Vector3(0, 0, 0.5))
+			# Marine hand flare: a red tube turned on a lathe, a white striker
+			# cap with grip rings at one end, a yellow label band and a dark
+			# fuse end at the other.
+			var flare := MeshLib.cached("flare_body", func() -> Mesh:
+				var st := MeshLib.begin()
+				var red := Color(0.8, 0.09, 0.07)
+				var cap := Color(0.93, 0.92, 0.88)
+				var fuse := Color(0.12, 0.1, 0.09)
+				var ys := [-0.19, -0.185, -0.17, 0.1, 0.105, 0.12, 0.13, 0.14, 0.15, 0.16, 0.18, 0.19]
+				var rs := [0.0, 0.03, 0.038, 0.038, 0.044, 0.045, 0.042, 0.045, 0.042, 0.045, 0.044, 0.0]
+				var pts := []
+				for y in ys:
+					pts.append(Vector3(0, y, 0))
+				MeshLib.tube_into(st, pts, rs, 16, fuse, cap, false)
+				# Recolour by height: fuse, red tube with a label, white cap.
+				var arr := MeshLib.finish(st, true).surface_get_arrays(0)
+				var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+				var cs := PackedColorArray()
+				cs.resize(vs.size())
+				for vi in vs.size():
+					var y: float = vs[vi].y
+					var col := red
+					if y < -0.175:
+						col = fuse
+					elif y > 0.101:
+						col = cap
+					elif absf(y + 0.02) < 0.045:
+						col = Color(0.98, 0.82, 0.15) if absf(y + 0.02) < 0.04 else Color(0.1, 0.1, 0.1)
+					cs[vi] = col
+				arr[Mesh.ARRAY_COLOR] = cs
+				var out := ArrayMesh.new()
+				out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+				return out)
+			var fm := pbr(Color.WHITE, 0.45)
+			fm.vertex_color_use_as_albedo = true
+			BuildKit.mesh(v, flare, Vector3.ZERO, fm, Vector3(0, 0, 1.1))
 		"coin":
 			var gold := pbr(Color(1.0, 0.76, 0.33), 0.28, 1.0)
 			var coin := BuildKit.cylinder(0.07, 0.07, 0.014, 24)
@@ -211,6 +280,33 @@ func rise_from(from: Vector3, delay: float) -> void:
 	var tw := create_tween().set_parallel(true)
 	tw.tween_property(self, "_rise", Vector3.ZERO, 1.1).set_delay(delay).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	tw.tween_property(_visual, "scale", Vector3.ONE, 0.7).set_delay(delay).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+## Collected: the look leaves the pickup (which is freed at once, so nobody
+## else can take it), lifts, spins and shrinks into the taker's hands.
+func fly_to(taker: Node3D) -> void:
+	var host := get_parent()
+	if host == null or _visual == null:
+		return
+	Outline.set_on(self, false)
+	var ghost := Node3D.new()
+	host.add_child(ghost)
+	ghost.global_transform = _visual.global_transform
+	_visual.reparent(ghost, true)
+	_visual.transform = Transform3D.IDENTITY
+	var from := ghost.global_position
+	var spin0 := ghost.rotation.y
+	var tw := ghost.create_tween()
+	tw.tween_method(func(k: float) -> void:
+		if not is_instance_valid(taker):
+			return
+		var to := taker.global_position + Vector3.UP * 0.35
+		var lift := sin(k * PI) * 0.45  # an arc up and over into the hands
+		ghost.global_position = from.lerp(to, k * k * (3.0 - 2.0 * k)) + Vector3.UP * lift
+		ghost.rotation.y = spin0 + k * TAU * 1.5
+		var sc := 1.0 + 0.25 * sin(minf(k * 3.0, 1.0) * PI) - 0.85 * smoothstep(0.45, 1.0, k)
+		ghost.scale = Vector3.ONE * maxf(0.05, sc), 0.0, 1.0, 0.45)
+	tw.tween_callback(ghost.queue_free)
 
 
 func get_prompt() -> String:

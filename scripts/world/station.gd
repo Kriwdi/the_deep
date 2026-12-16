@@ -10,6 +10,7 @@ const PIPE := Color(0.62, 0.32, 0.18)
 const PIPE2 := Color(0.3, 0.55, 0.6)
 const STEEL := Color(0.6, 0.63, 0.66)
 const YELLOW := Color(1.0, 0.78, 0.1)
+const SPRING := 5.4   # the safe room's vault springs here (local y)
 
 
 ## size: inner chamber size; fy: dry floor height; floor_z1: pool edge (local z).
@@ -17,17 +18,19 @@ static func dress_safe_room(pk: Node3D, size: Vector3, fy: float, floor_z1: floa
 	# Scanned surfaces (CC0) on the structure: concrete shell, steel floor.
 	var concrete := Assets.surface("concrete_wall_008", 3.0, Color(0.85, 0.88, 0.9))
 	for n in pk.find_children("*", "MeshInstance3D", true, false):
-		var bm := (n as MeshInstance3D).mesh as BoxMesh
-		if bm and minf(bm.size.x, minf(bm.size.y, bm.size.z)) >= 1.1:
+		var bm := (n as MeshInstance3D).mesh
+		var bs := bm.get_aabb().size if bm and bm.resource_name == "rbox" else Vector3.ZERO
+		if minf(bs.x, minf(bs.y, bs.z)) >= 1.1:
 			(n as MeshInstance3D).material_override = concrete
 	var floor_mesh := PlaneMesh.new()
 	floor_mesh.size = Vector2(size.x, floor_z1 + size.z * 0.5)
 	var floor := MeshInstance3D.new()
 	floor.mesh = floor_mesh
-	floor.material_override = Assets.surface("metal_plate", 2.0, Color(0.8, 0.8, 0.8))
+	floor.material_override = Assets.surface("anti_skid_tiles", 2.5, Color(0.85, 0.85, 0.85))
 	floor.position = Vector3(0, fy + 0.003, (-size.z * 0.5 + floor_z1) * 0.5)
 	pk.add_child(floor)
 	_props(pk, size, fy, floor_z1)
+	_habitat(pk, size, fy, floor_z1)
 	var st := MeshLib.begin()  # smooth parts (pipes, tanks)
 	var hd := MeshLib.begin()  # hard parts (panels, beams, crates)
 	var hx := size.x * 0.5
@@ -37,13 +40,10 @@ static func dress_safe_room(pk: Node3D, size: Vector3, fy: float, floor_z1: floa
 	var x := -hx + 1.0
 	while x < hx - 0.5:
 		if absf(x) > 1.6:  # keep the hatch clear
-			MeshLib.box_into(hd, Vector3(x, (fy + size.y) * 0.5, bz + 0.08), Vector3(0.12, (size.y - fy) * 0.5, 0.1), DARK)
+			var top := Habitat.ceil_at(x, hx, SPRING, size.y) - 0.15
+			MeshLib.box_into(hd, Vector3(x, (fy + top) * 0.5, bz + 0.08), Vector3(0.12, (top - fy) * 0.5, 0.1), DARK)
 		x += 2.5
 	for wx in [-hx + 0.06, hx - 0.06]:
-		var z := -hz + 1.5
-		while z < floor_z1:
-			MeshLib.box_into(hd, Vector3(wx + signf(-wx) * 0.08, (fy + size.y) * 0.5, z), Vector3(0.1, (size.y - fy) * 0.5, 0.12), DARK)
-			z += 2.5
 		MeshLib.box_into(hd, Vector3(wx + signf(-wx) * 0.05, fy + 0.2, (-hz + floor_z1) * 0.5),
 				Vector3(0.06, 0.2, (floor_z1 + hz) * 0.5), DARK)
 		MeshLib.box_into(hd, Vector3(wx + signf(-wx) * 0.05, fy + 2.7, (-hz + floor_z1) * 0.5),
@@ -51,13 +51,6 @@ static func dress_safe_room(pk: Node3D, size: Vector3, fy: float, floor_z1: floa
 	MeshLib.box_into(hd, Vector3(0, fy + 0.2, bz + 0.05), Vector3(hx, 0.2, 0.06), DARK)
 	for sx in [-1.0, 1.0]:
 		MeshLib.box_into(hd, Vector3(sx * (hx + 1.6) * 0.5, fy + 2.7, bz + 0.04), Vector3((hx - 1.6) * 0.5, 0.08, 0.05), YELLOW.darkened(0.2))
-	# Ceiling beams.
-	var cz := -hz + 1.0
-	while cz < hz:
-		MeshLib.box_into(hd, Vector3(0, size.y - 0.2, cz), Vector3(hx, 0.2, 0.15), DARK)
-		cz += 3.0
-	for bx in [-hx * 0.5, hx * 0.5]:
-		MeshLib.box_into(hd, Vector3(bx, size.y - 0.42, 0), Vector3(0.12, 0.05, hz), STEEL.darkened(0.3))
 	# Floor plates with seams.
 	var px := -hx + 2.0
 	while px < hx:
@@ -207,12 +200,12 @@ static func _props(pk: Node3D, size: Vector3, fy: float, floor_z1: float) -> voi
 	for lx in [-6.0, 0.0, 6.0]:
 		for lz in [-5.0, 0.5]:
 			var lamp := Assets.model("caged_hanging_light")
-			lamp.position = Vector3(lx, size.y - 0.3, lz)
+			lamp.position = Vector3(lx, Habitat.ceil_at(lx, hx, SPRING, size.y) - 0.35, lz)
 			lamp.scale = Vector3.ONE * 1.2
 			pk.add_child(lamp)
 	for px in [-hx + 0.25, hx - 0.25]:
 		var pipes := Assets.model("modular_industrial_pipes_01")
-		pipes.position = Vector3(px, fy + 2.6, -3.0)
+		pipes.position = Vector3(px, fy + 1.2, -3.0)
 		pipes.rotation.y = PI * 0.5 * signf(-px)
 		pipes.scale = Vector3.ONE * 1.6
 		pk.add_child(pipes)
@@ -340,3 +333,131 @@ static func workbench(parent: Node3D, pos: Vector3, yaw: float, length: float) -
 	mi.material_override = SeaLife.textured_mat("rusty_metal_02", "wood_floor_deck", 0.8, 0.6, 0.6)
 	root.add_child(mi)
 	solid(root, Vector3(0, 0.25, 0), Vector3(length, 0.5, 0.8))
+
+
+# ---------------------------------------------------------------- the lived-in habitat
+
+## The safe room as a home: the vault painted cream with teal ribs and a
+## light strip along the crown, a hydroponic garden on the wall under a
+## grow lamp, plants by the hatch, a bench facing the pool, a desk with a
+## monitor, life jackets on hooks, an extinguisher, a wet-floor sign and a
+## rubber duck bobbing in the pool.
+static func _habitat(pk: Node3D, size: Vector3, fy: float, floor_z1: float) -> void:
+	var hx := size.x * 0.5
+	var hz := size.z * 0.5
+	var bz := -hz
+	var hull := pk.get_node_or_null("Hull") as MeshInstance3D
+	if hull:
+		var paint := Assets.surface("metal_plate", 1.6, Color(0.88, 0.86, 0.8)).duplicate() as StandardMaterial3D
+		paint.cull_mode = BaseMaterial3D.CULL_DISABLED
+		hull.material_override = paint
+	var ribs := pk.get_node_or_null("Ribs") as MeshInstance3D
+	if ribs:
+		ribs.material_override = BuildKit.smooth(Color(0.16, 0.42, 0.46))
+	# A light strip along the crown.
+	var strip := MeshLib.begin()
+	MeshLib.tube_into(strip, [Vector3(0, size.y - 0.22, -hz + 0.3), Vector3(0, size.y - 0.22, hz - 0.3)], [0.07, 0.07], 8, Color.WHITE, Color.WHITE, false)
+	var sm := MeshInstance3D.new()
+	sm.mesh = MeshLib.finish(strip, false)
+	sm.material_override = BuildKit.mat(Color(1.0, 0.93, 0.8), 3.0)
+	sm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	pk.add_child(sm)
+	# Hydroponic garden on the left wall: a steel rack, three trays of
+	# greens, a pink grow lamp over each.
+	var g := MeshLib.begin()
+	var leaf := MeshLib.begin()
+	var gx := -hx + 0.45
+	var gz0 := -5.8
+	var gz1 := -3.4
+	for sz: float in [gz0, gz1]:
+		MeshLib.tube_into(g, [Vector3(gx, fy, sz), Vector3(gx, fy + 2.4, sz)], [0.035, 0.035], 6, STEEL, STEEL, true)
+		MeshLib.tube_into(g, [Vector3(gx + 0.35, fy, sz), Vector3(gx + 0.35, fy + 2.4, sz)], [0.035, 0.035], 6, STEEL, STEEL, true)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7341
+	for k in 3:
+		var ty := fy + 0.45 + k * 0.75
+		MeshLib.box_into(g, Vector3(gx + 0.18, ty, (gz0 + gz1) * 0.5), Vector3(0.24, 0.06, (gz1 - gz0) * 0.5), Color(0.92, 0.92, 0.9))
+		MeshLib.box_into(g, Vector3(gx + 0.18, ty + 0.6, (gz0 + gz1) * 0.5), Vector3(0.05, 0.025, (gz1 - gz0) * 0.5 - 0.1), Color(1, 1, 1))
+		var z := gz0 + 0.15
+		while z < gz1 - 0.1:
+			var c := Color(0.25, 0.6, 0.2).lerp(Color(0.5, 0.75, 0.25), rng.randf())
+			var base := Vector3(gx + 0.18 + rng.randf_range(-0.08, 0.08), ty + 0.06, z)
+			for l in 5:
+				var a := TAU * l / 5.0 + rng.randf()
+				var tip := base + Vector3(cos(a) * 0.12, 0.14 + rng.randf() * 0.08, sin(a) * 0.12)
+				MeshLib.sphere_into(leaf, base.lerp(tip, 0.6), Vector3(0.07, 0.03, 0.07), c, 5, 3)
+			z += 0.2
+	var gm := MeshInstance3D.new()
+	gm.mesh = MeshLib.finish(g, false)
+	gm.material_override = SeaLife.textured_mat("metal_plate", "", 1.0, 0.4, 0.4)
+	pk.add_child(gm)
+	var lm := MeshInstance3D.new()
+	lm.mesh = MeshLib.finish(leaf, true)
+	lm.material_override = SeaLife.reef_mat(0.2)
+	pk.add_child(lm)
+	for k in 3:
+		var lamp := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(0.08, 0.03, gz1 - gz0 - 0.25)
+		lamp.mesh = bm
+		lamp.material_override = BuildKit.mat(Color(1.0, 0.45, 0.85), 3.5)
+		lamp.position = Vector3(gx + 0.18, fy + 0.45 + k * 0.75 + 0.57, (gz0 + gz1) * 0.5)
+		pk.add_child(lamp)
+	var grow := OmniLight3D.new()
+	grow.light_color = Color(1.0, 0.5, 0.85)
+	grow.light_energy = 1.2
+	grow.omni_range = 3.5
+	grow.position = Vector3(gx + 0.8, fy + 1.4, (gz0 + gz1) * 0.5)
+	pk.add_child(grow)
+	solid(pk, Vector3(gx + 0.18, fy + 1.2, (gz0 + gz1) * 0.5), Vector3(0.5, 2.4, gz1 - gz0 + 0.1))
+	# Scanned furnishings (CC0).
+	var items := [
+		["calathea_orbifolia_01", Vector3(-2.5, fy, bz + 0.6), 0.4, 1.6],
+		["calathea_orbifolia_01", Vector3(2.5, fy, bz + 0.6), 2.0, 1.5],
+		["potted_plant_04", Vector3(hx - 0.8, fy, floor_z1 - 0.9), 0.0, 1.2],
+		["potted_plant_04", Vector3(-hx + 0.8, fy, -7.0), 1.0, 1.1],
+		["korean_fire_extinguisher_01", Vector3(1.3, fy, bz + 0.35), 0.0, 1.0],
+		["painted_wooden_bench", Vector3(-5.5, fy, floor_z1 - 1.3), PI, 1.0],
+		["metal_office_desk", Vector3(5.2, fy, -5.2), 0.0, 1.0],
+		["Television_01", Vector3(5.2, fy + 0.76, -5.45), 0.0, 0.8],
+		["WetFloorSign_01", Vector3(2.6, fy, floor_z1 - 0.7), 0.5, 1.0],
+	]
+	for it in items:
+		var m := Assets.model(it[0])
+		m.position = it[1]
+		m.rotation.y = it[2]
+		m.scale = Vector3.ONE * float(it[3])
+		pk.add_child(m)
+		if it[0] == "calathea_orbifolia_01":
+			m.position.y += planter(pk, it[1], 0.3)
+	solid(pk, Vector3(5.2, fy + 0.38, -5.2), Vector3(1.5, 0.76, 0.75))
+	# Life jackets on hooks on the right wall, by the recall pod.
+	for k in 2:
+		var lj := Assets.model("life_jacket")
+		lj.position = Vector3(hx - 0.25, fy + 1.3, -3.6 + k * 0.7)
+		lj.rotation.y = -PI * 0.5
+		pk.add_child(lj)
+	# A rubber duck bobbing in the pool.
+	var duck := Assets.model("rubber_duck_toy")
+	duck.position = Vector3(-2.0, fy - 0.17, floor_z1 + 2.5)
+	duck.rotation.y = 0.8
+	duck.scale = Vector3.ONE * 2.0
+	pk.add_child(duck)
+
+
+## A glazed ceramic planter (lathe-turned, with a soil disc) for plants that
+## come without a pot. Returns the height of the soil above `pos`.
+static func planter(parent: Node3D, pos: Vector3, r: float = 0.32, col: Color = Color(0.86, 0.84, 0.8)) -> float:
+	var h := r * 1.3
+	var mi := MeshInstance3D.new()
+	mi.mesh = MeshLib.cached("planter_%.2f_%s" % [r, col.to_html()], func() -> Mesh:
+		var st := MeshLib.begin()
+		MeshLib.tube_into(st, [Vector3(0, 0, 0), Vector3(0, 0.04, 0), Vector3(0, h * 0.5, 0), Vector3(0, h - 0.04, 0), Vector3(0, h, 0)],
+				[r * 0.62, r * 0.7, r * 0.92, r, r * 1.06], 18, col.darkened(0.25), col, true)
+		MeshLib.tube_into(st, [Vector3(0, h - 0.06, 0), Vector3(0, h - 0.05, 0)], [r * 0.95, r * 0.95], 18,
+				Color(0.2, 0.14, 0.1), Color(0.2, 0.14, 0.1), true)
+		return MeshLib.finish(st))
+	mi.material_override = SeaLife.reef_mat(0.1)
+	mi.position = pos
+	parent.add_child(mi)
+	return h - 0.05

@@ -70,9 +70,9 @@ static func box(parent: Node, pos: Vector3, size: Vector3, color: Color,
 	root.position = pos
 	root.rotation = rot
 	parent.add_child(root)
-	var bm := BoxMesh.new()
-	bm.size = size
-	mesh(root, bm, Vector3.ZERO, mat(color))
+	# Rounded edges: nothing in the world should read as a raw cube.
+	var m := minf(size.x, minf(size.y, size.z))
+	mesh(root, MeshLib.rounded_box(size, m * 0.22 if m < 0.6 else minf(0.14 + m * 0.03, 0.35)), Vector3.ZERO, mat(color))
 	return root
 
 

@@ -306,14 +306,18 @@ func _rpc_request_pickup(pname: String) -> void:
 		return
 	var kind := p.kind
 	taken.append(pname)
-	_rpc_remove_pickup.rpc(pname)
+	_rpc_remove_pickup.rpc(pname, _sender())
 	_rpc_grant.rpc_id(_sender(), kind)
 
 
 @rpc("authority", "call_local", "reliable")
-func _rpc_remove_pickup(pname: String) -> void:
-	var p := zone.get_node_or_null(NodePath(pname))
+func _rpc_remove_pickup(pname: String, taker: int = 0) -> void:
+	var p := zone.get_node_or_null(NodePath(pname)) as Pickup
 	if p:
+		# Every peer sees the item lift and fly into the hands that took it.
+		var who := divers_root.get_node_or_null("D%d" % taker) as Node3D
+		if who:
+			p.fly_to(who)
 		p.queue_free()
 	if not pname in taken:
 		taken.append(pname)

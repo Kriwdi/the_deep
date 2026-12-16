@@ -16,6 +16,7 @@ const X_MAX := 22.0
 const Z_MIN := -26.0
 const Z_MAX := 40.0
 const CEIL := 15.0
+const CROWN := 24.0   # the vaulted roof springs from the walls at CEIL and peaks here
 const POOL_X0 := -26.0
 const POOL_X1 := 2.0
 const POOL_Z0 := -4.0
@@ -56,6 +57,7 @@ var _bell_swing := 0.0
 var _t := 0.0
 var _rec_t := 0.0
 var _hall: StaticBody3D
+var _ducks: Array[Node3D] = []
 var _labels: Array = []  # [Label3D, key, args]: refreshed on a language change
 
 
@@ -93,6 +95,7 @@ func _ready() -> void:
 	_build_aquarium()
 	_build_north_wall()
 	_build_props()
+	_build_lounge()
 	_build_life()
 	Loc.language_changed.connect(_refresh_labels)
 	_refresh_labels()
@@ -149,15 +152,32 @@ static func tile_mat(col: Color = Color(0.62, 0.84, 0.9), size: float = 0.25) ->
 
 ## A box from corner a to corner b: drawn with the material and, unless
 ## told otherwise, solid.
-func _block(a: Vector3, b: Vector3, m: Material, collide: bool = true, parent: Node3D = null) -> MeshInstance3D:
+func _block(a: Vector3, b: Vector3, m: Material, collide: bool = true, parent: Node3D = null, rounded: bool = true) -> MeshInstance3D:
 	var lo := Vector3(minf(a.x, b.x), minf(a.y, b.y), minf(a.z, b.z))
 	var hi := Vector3(maxf(a.x, b.x), maxf(a.y, b.y), maxf(a.z, b.z))
-	var bm := BoxMesh.new()
-	bm.size = hi - lo
+	var sz := hi - lo
+	var bm: Mesh
+	if rounded:  # soft edges on furniture and fittings
+		bm = MeshLib.rounded_box(sz, minf(sz.x, minf(sz.y, sz.z)) * 0.22 if minf(sz.x, minf(sz.y, sz.z)) < 0.4 else 0.09)
+	else:  # structure that tiles edge to edge (decks, walls)
+		bm = BoxMesh.new()
+		(bm as BoxMesh).size = sz
 	var mi := BuildKit.mesh(parent if parent else _hall, bm, (lo + hi) * 0.5, m)
 	if collide:
 		_box_shape(_hall, (lo + hi) * 0.5, hi - lo)
 	return mi
+
+
+## A round, tall solid standing on `base`: for pots and plinths, so a diver
+## slides round them and can never perch on a low edge.
+func _round_solid(base: Vector3, r: float, h: float) -> void:
+	var shape := CylinderShape3D.new()
+	shape.radius = r
+	shape.height = h
+	var cs := CollisionShape3D.new()
+	cs.shape = shape
+	cs.position = base + Vector3(0, h * 0.5, 0)
+	_hall.add_child(cs)
 
 
 func _box_shape(body: StaticBody3D, c: Vector3, size: Vector3, basis: Basis = Basis.IDENTITY) -> void:
@@ -211,10 +231,12 @@ func _refresh_labels() -> void:
 
 func _build_hall() -> void:
 	var tiles := tile_mat()
-	var floor_m := tex_mat("concrete_wall_008", Color(0.62, 0.64, 0.66), 2.5, 0.85, 0.6)
-	var wall_m := tex_mat("concrete_wall_008", Color(0.78, 0.78, 0.76), 3.0, 0.9, 0.7)
+	var floor_m := tile_mat(Color(0.8, 0.82, 0.8), 0.6)  # big pale tiles, dry: no caustics
+	floor_m.set_shader_parameter("caustics", 0.0)
+	floor_m.set_shader_parameter("grout", 0.025)
+	var wall_m := Assets.surface("painted_plaster_wall", 4.0, Color(0.95, 0.92, 0.86))
 	var steel := tex_mat("metal_plate", Color(0.36, 0.4, 0.44), 1.2, 0.5, 0.6)
-	var paint := tex_mat("painted_metal_shutter", Color(0.2, 0.42, 0.48), 1.5, 0.6, 0.5)
+	var paint := Assets.surface("white_planks_clean", 1.6, Color(0.78, 0.62, 0.45))
 	var coping := BuildKit.smooth(Color(0.9, 0.9, 0.86))
 	var lo := -22.0
 	var top := DECK_Y - 0.1
@@ -224,9 +246,9 @@ func _build_hall() -> void:
 	for dk in decks:
 		var a: Vector2 = dk[0]
 		var b: Vector2 = dk[1]
-		_block(Vector3(a.x, lo, a.y), Vector3(b.x, top, b.y), tiles, false)
+		_block(Vector3(a.x, lo, a.y), Vector3(b.x, top, b.y), tiles, false, null, false)
 		_box_shape(_hall, Vector3((a.x + b.x) * 0.5, (lo + DECK_Y) * 0.5, (a.y + b.y) * 0.5), Vector3(b.x - a.x, DECK_Y - lo, b.y - a.y))
-		_block(Vector3(a.x, top, a.y), Vector3(b.x, DECK_Y, b.y), floor_m, false)
+		_block(Vector3(a.x, top, a.y), Vector3(b.x, DECK_Y, b.y), floor_m, false, null, false)
 	# Pool bottom around the well, and the well's own floor.
 	var w := WELL
 	var bottoms := [[Vector2(POOL_X0, POOL_Z0), Vector2(POOL_X1, w.position.y)],
@@ -236,8 +258,8 @@ func _build_hall() -> void:
 	for bt in bottoms:
 		var a: Vector2 = bt[0]
 		var b: Vector2 = bt[1]
-		_block(Vector3(a.x, lo, a.y), Vector3(b.x, POOL_FLOOR, b.y), tiles)
-	_block(Vector3(w.position.x, lo, w.position.y), Vector3(w.end.x, WELL_FLOOR, w.end.y), tile_mat(Color(0.3, 0.55, 0.7), 0.5))
+		_block(Vector3(a.x, lo, a.y), Vector3(b.x, POOL_FLOOR, b.y), tiles, true, null, false)
+	_block(Vector3(w.position.x, lo, w.position.y), Vector3(w.end.x, WELL_FLOOR, w.end.y), tile_mat(Color(0.3, 0.55, 0.7), 0.5), true, null, false)
 	# Coping around the pool edge.
 	var c0 := 0.5
 	for spec in [[Vector3(POOL_X0 - c0, top - 0.05, POOL_Z0 - c0), Vector3(POOL_X1 + c0, DECK_Y + 0.03, POOL_Z0 + 0.1)],
@@ -267,37 +289,25 @@ func _build_hall() -> void:
 			[Vector3(X_MAX, lo, Z_MIN - 1.0), Vector3(X_MAX + 1.0, hh, Z_MAX + 1.0)],
 			[Vector3(X_MIN, lo, Z_MIN - 1.0), Vector3(X_MAX, hh, Z_MIN)],
 			[Vector3(X_MIN, lo, Z_MAX), Vector3(X_MAX, hh, Z_MAX + 1.0)]]:
-		_block(spec[0], spec[1], wall_m)
-	for spec in [[Vector3(X_MIN, DECK_Y, Z_MIN), Vector3(X_MIN + 0.05, DECK_Y + 1.4, Z_MAX)],
-			[Vector3(X_MAX - 0.05, DECK_Y, Z_MIN), Vector3(X_MAX, DECK_Y + 1.4, Z_MAX)],
-			[Vector3(X_MIN, DECK_Y, Z_MIN), Vector3(X_MAX, DECK_Y + 1.4, Z_MIN + 0.05)],
-			[Vector3(X_MIN, DECK_Y, Z_MAX - 0.05), Vector3(X_MAX, DECK_Y + 1.4, Z_MAX)]]:
+		_block(spec[0], spec[1], wall_m, true, null, false)
+	for spec in [[Vector3(X_MIN, DECK_Y, Z_MIN), Vector3(X_MIN + 0.07, DECK_Y + 1.4, Z_MAX)],
+			[Vector3(X_MAX - 0.07, DECK_Y, Z_MIN), Vector3(X_MAX, DECK_Y + 1.4, Z_MAX)],
+			[Vector3(X_MIN, DECK_Y, Z_MIN), Vector3(X_MAX, DECK_Y + 1.4, Z_MIN + 0.07)],
+			[Vector3(X_MIN, DECK_Y, Z_MAX - 0.07), Vector3(X_MAX, DECK_Y + 1.4, Z_MAX)]]:
 		_block(spec[0], spec[1], paint, false)
-	_block(Vector3(X_MIN - 1.0, CEIL, Z_MIN - 1.0), Vector3(X_MAX + 1.0, CEIL + 1.0, Z_MAX + 1.0), steel)
+	# A teal trim along the top of the wood panelling.
+	for spec in [[Vector3(X_MIN, DECK_Y + 1.4, Z_MIN), Vector3(X_MIN + 0.09, DECK_Y + 1.52, Z_MAX)],
+			[Vector3(X_MAX - 0.09, DECK_Y + 1.4, Z_MIN), Vector3(X_MAX, DECK_Y + 1.52, Z_MAX)],
+			[Vector3(X_MIN, DECK_Y + 1.4, Z_MIN), Vector3(X_MAX, DECK_Y + 1.52, Z_MIN + 0.09)],
+			[Vector3(X_MIN, DECK_Y + 1.4, Z_MAX - 0.09), Vector3(X_MAX, DECK_Y + 1.52, Z_MAX)]]:
+		_block(spec[0], spec[1], BuildKit.smooth(Color(0.12, 0.45, 0.5)), false)
+	_build_vault()
 	# Steel columns along the walls and roof trusses across the hall.
 	var col_m := tex_mat("metal_plate", Color(0.3, 0.5, 0.56), 1.0, 0.5, 0.5)
 	var z := Z_MIN + 4.0
 	while z < Z_MAX - 2.0:
 		for x in [X_MIN + 0.3, X_MAX - 0.3]:
 			_block(Vector3(x - 0.3, DECK_Y, z - 0.3), Vector3(x + 0.3, CEIL, z + 0.3), col_m)
-		var st := MeshLib.begin()
-		var y := CEIL - 0.25
-		MeshLib.box_into(st, Vector3((X_MIN + X_MAX) * 0.5, y, z), Vector3((X_MAX - X_MIN) * 0.5, 0.25, 0.12), Color(0.35, 0.38, 0.42))
-		MeshLib.box_into(st, Vector3((X_MIN + X_MAX) * 0.5, y - 1.6, z), Vector3((X_MAX - X_MIN) * 0.5, 0.1, 0.1), Color(0.35, 0.38, 0.42))
-		var x2 := X_MIN + 1.0
-		var k := 0
-		while x2 < X_MAX - 1.0:
-			var a := Vector3(x2, y - 1.6, z)
-			var b := Vector3(x2 + 2.0, y, z) if k % 2 == 0 else Vector3(x2 + 2.0, y - 1.6, z)
-			if k % 2 == 1:
-				a.y = y
-			MeshLib.tube_into(st, [a, b], [0.06, 0.06], 6, Color(0.35, 0.38, 0.42), Color(0.35, 0.38, 0.42))
-			x2 += 2.0
-			k += 1
-		var tm := MeshInstance3D.new()
-		tm.mesh = MeshLib.finish(st, false)
-		tm.material_override = steel
-		_decor.add_child(tm)
 		z += 8.0
 	# Portholes on the south and west walls: the open sea outside.
 	var glass := StandardMaterial3D.new()
@@ -332,6 +342,71 @@ func _build_hall() -> void:
 		for i in 8:
 			var a := TAU * i / 8.0
 			BuildKit.mesh(holder, BuildKit.low_poly_sphere(0.05, 6, 3), Vector3(cos(a), sin(a), 0.06) * 0.95, brass)
+
+
+## Height of the vaulted roof over x.
+func vault_at(x: float) -> float:
+	var cx := (X_MIN + X_MAX) * 0.5
+	return Habitat.ceil_at(x - cx, (X_MAX - X_MIN) * 0.5, CEIL, CROWN)
+
+
+## The roof: a timber barrel vault on glulam arches over the whole hall,
+## with a glazed strip along the crown that looks up into the sea.
+func _build_vault() -> void:
+	var cx := (X_MIN + X_MAX) * 0.5
+	var root := Node3D.new()
+	root.name = "Vault"
+	root.position = Vector3(cx, 0, 0)
+	_decor.add_child(root)
+	# Set a hand's width inside the walls, so the planks never fight the plaster.
+	var hx := (X_MAX - X_MIN) * 0.5 - 0.12
+	Habitat.build(root, hx, Z_MIN + 0.12, Z_MAX - 0.12, CEIL - 1.0, CEIL, CROWN,
+			Assets.surface("white_planks_clean", 3.0, Color(0.92, 0.85, 0.74)), Rect2(), Color(0.45, 0.3, 0.18), 8.0, CEIL - 1.0)
+	root.get_node("Ribs").queue_free()  # glulam arches instead (below)
+	var arches := MeshLib.begin()
+	var o := Habitat.outline(hx, CEIL - 1.0, CEIL, CROWN, 20)
+	var z := Z_MIN + 4.0
+	while z < Z_MAX - 1.0:
+		var ring: Array = []
+		var rr: Array = []
+		for i in o.size():
+			var p := o[i]
+			var inward := Habitat._inward(o, i)
+			ring.append(Vector3(p.x + inward.x * 0.35, maxf(p.y + inward.y * 0.35, CEIL - 3.0), z))
+			rr.append(0.32)
+		MeshLib.tube_into(arches, ring, rr, 8, Color(0.6, 0.4, 0.22), Color(0.66, 0.46, 0.26), false)
+		z += 8.0
+	var am := MeshInstance3D.new()
+	am.mesh = MeshLib.finish(arches, true)
+	am.material_override = tex_mat("white_planks_clean", Color(0.62, 0.42, 0.24), 1.0, 0.6, 0.4)
+	root.add_child(am)
+	# The glazed crown: the sea glowing above.
+	var glass := MeshInstance3D.new()
+	var gb := BoxMesh.new()
+	gb.size = Vector3(4.0, 0.05, Z_MAX - Z_MIN - 4.0)
+	glass.mesh = gb
+	var gm := StandardMaterial3D.new()
+	gm.albedo_color = Color(0.05, 0.3, 0.42)
+	gm.emission_enabled = true
+	gm.emission = Color(0.12, 0.5, 0.65)
+	gm.emission_energy_multiplier = 1.6
+	glass.material_override = gm
+	glass.position = Vector3(0, CROWN - 0.12, (Z_MIN + Z_MAX) * 0.5)
+	root.add_child(glass)
+	for k in 9:
+		var mull := MeshInstance3D.new()
+		var mb := BoxMesh.new()
+		mb.size = Vector3(4.2, 0.12, 0.12)
+		mull.mesh = mb
+		mull.material_override = BuildKit.smooth(Color(0.2, 0.22, 0.24))
+		mull.position = Vector3(0, CROWN - 0.16, Z_MIN + 2.0 + k * (Z_MAX - Z_MIN - 4.0) / 8.0)
+		root.add_child(mull)
+	var sky := DirectionalLight3D.new()
+	sky.light_color = Color(0.6, 0.85, 1.0)
+	sky.light_energy = 0.25
+	sky.rotation = Vector3(-PI * 0.45, 0.3, 0)
+	sky.shadow_enabled = false
+	root.add_child(sky)
 
 
 ## Swim-out ramps, ladders and underwater lights in the pool; the water.
@@ -454,7 +529,6 @@ func _build_pool() -> void:
 
 ## Hanging lamps under the roof and glowing panels between the trusses.
 func _build_lights() -> void:
-	var panel := BuildKit.mat(Color(1.0, 0.96, 0.88), 2.2)
 	var z := Z_MIN + 8.0
 	var row := 0
 	while z < Z_MAX - 2.0:
@@ -463,7 +537,8 @@ func _build_lights() -> void:
 			lamp.position = Vector3(x, CEIL - 0.6, z)
 			lamp.scale = Vector3.ONE * 1.6
 			_decor.add_child(lamp)
-			BuildKit.mesh(_decor, BuildKit.cylinder(0.01, 0.01, 0.6, 4), Vector3(x, CEIL - 0.3, z), BuildKit.smooth(Color(0.1, 0.1, 0.1)))
+			var top := vault_at(x) 
+			BuildKit.mesh(_decor, BuildKit.cylinder(0.015, 0.015, top - CEIL + 0.6, 4), Vector3(x, (top + CEIL - 0.6) * 0.5, z), BuildKit.smooth(Color(0.1, 0.1, 0.1)))
 			var ol := OmniLight3D.new()
 			ol.position = Vector3(x, CEIL - 1.6, z)
 			ol.light_color = Color(1.0, 0.92, 0.8)
@@ -472,7 +547,6 @@ func _build_lights() -> void:
 			ol.omni_attenuation = 0.8
 			ol.shadow_enabled = row == 1 and x > 0.0
 			_decor.add_child(ol)
-		_block(Vector3(-14.0, CEIL - 0.06, z + 3.0), Vector3(14.0, CEIL - 0.01, z + 4.2), panel, false, _decor)
 		z += 16.0
 		row += 1
 
@@ -520,6 +594,30 @@ func _build_tower() -> void:
 		var p := a.lerp(b, (i + 0.5) / n)
 		MeshLib.box_into(st, p + rb.y * 0.02, Vector3(0.88, 0.025, 0.05), deck.darkened(0.3), rb)
 	_box_shape(body, rc - rb.y * 0.12, Vector3(1.8, 0.3, rlen), rb)
+	# The low end is boxed in down to the deck (a painted skirt, solid), so
+	# nobody walks in under the ramp and wedges where it meets the floor.
+	var clear_z := lerpf(z0, z1, minf(1.0, 2.3 / (TOWER_TOP - DECK_Y)))
+	var clear_y := lerpf(DECK_Y, TOWER_TOP, (clear_z - z0) / (z1 - z0)) - 0.2
+	var wedge := PackedVector3Array()
+	for sx in [-0.92, 0.92]:
+		wedge.append(Vector3(x + sx, DECK_Y, z0 - 0.1))
+		wedge.append(Vector3(x + sx, DECK_Y, clear_z))
+		wedge.append(Vector3(x + sx, clear_y, clear_z))
+	var ws := ConvexPolygonShape3D.new()
+	ws.points = wedge
+	var wcs := CollisionShape3D.new()
+	wcs.shape = ws
+	body.add_child(wcs)
+	var skirt := MeshLib.begin()
+	for sx in [-0.9, 0.9]:
+		MeshLib.fin_into(skirt, [Vector3(x + sx, DECK_Y, z0), Vector3(x + sx, DECK_Y, clear_z), Vector3(x + sx, clear_y, clear_z)],
+				Color(0.2, 0.42, 0.46), Color(0.16, 0.36, 0.4))
+	MeshLib.fin_into(skirt, [Vector3(x - 0.9, DECK_Y, clear_z), Vector3(x + 0.9, DECK_Y, clear_z), Vector3(x + 0.9, clear_y, clear_z), Vector3(x - 0.9, clear_y, clear_z)],
+			Color(0.2, 0.42, 0.46))
+	var sk := MeshInstance3D.new()
+	sk.mesh = MeshLib.finish(skirt, false)
+	sk.material_override = SeaLife.reef_mat(0.2)
+	_decor.add_child(sk)
 	# Handrails on both sides, posts down to the deck.
 	for sx in [-0.85, 0.85]:
 		for i in 9:
@@ -557,7 +655,9 @@ func _build_tower() -> void:
 	mi.mesh = MeshLib.finish(st, false)
 	mi.material_override = tex_mat("metal_plate", Color.WHITE, 0.8, 0.5, 0.5)
 	body.add_child(mi)
-	_label(top + Vector3(-1.5, 1.9, -2.0), 0.0, "", [], 72, 0.008, Color(1, 0.9, 0.7)).text = "%d m" % int(round(TOWER_TOP - SEA_LEVEL))
+	var hl := _label(top + Vector3(-1.5, 1.9, -2.0), 0.0, "", [], 72, 0.008, Color(1, 0.9, 0.7))
+	hl.text = "%d m" % int(round(TOWER_TOP - SEA_LEVEL))
+	hl.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y  # readable from every side, never mirrored
 
 
 # ---------------------------------------------------------------- activities
@@ -571,9 +671,10 @@ func _build_planner() -> void:
 	p.rotation.y = PI
 	add_child(p)
 	planner = p
-	# A low platform round it with a yellow edge.
-	_block(Vector3(p.position.x - 1.6, DECK_Y - 0.05, -12.0), Vector3(p.position.x + 1.0, DECK_Y + 0.02, -8.0),
-			BuildKit.smooth(Color(0.85, 0.7, 0.15)), false, _decor)
+	# A low round dais under it: a dark disc in a yellow ring.
+	var dc := Vector3(p.position.x - 0.3, DECK_Y, -10.0)
+	BuildKit.mesh(_decor, BuildKit.cylinder(1.3, 1.34, 0.05, 40), dc + Vector3(0, 0.0, 0), BuildKit.smooth(Color(0.85, 0.7, 0.15)))
+	BuildKit.mesh(_decor, BuildKit.cylinder(1.15, 1.15, 0.05, 40), dc + Vector3(0, 0.012, 0), BuildKit.smooth(Color(0.12, 0.16, 0.2)))
 
 
 func _build_bell() -> void:
@@ -825,10 +926,10 @@ func _build_north_wall() -> void:
 	log_title = _label(Vector3(lx - 0.16, DECK_Y + 6.25, 5.1), -PI * 0.5, "", [], 80, 0.008, Color(1.0, 0.8, 0.35))
 	notes_label = _label(Vector3(lx - 0.16, DECK_Y + 2.5, 5.1), -PI * 0.5, "", [], 40, 0.008, Color(1.0, 0.8, 0.35))
 	for k in 3:
-		var lc := _label(Vector3(lx - 0.16, DECK_Y + 5.95, 1.1 + k * 2.85), -PI * 0.5, "", [], 25, 0.008,
+		var lc := _label(Vector3(lx - 0.16, DECK_Y + 5.95, 1.1 + k * 2.85), -PI * 0.5, "", [], 20, 0.008,
 				Color(0.85, 0.95, 1.0), 0.0, HORIZONTAL_ALIGNMENT_LEFT)
 		lc.vertical_alignment = VERTICAL_ALIGNMENT_TOP
-		lc.line_spacing = 1.0
+		lc.line_spacing = 0.0
 		log_cols.append(lc)
 	# The last dive's depth chart on a big screen.
 	_block(Vector3(-10.5, DECK_Y + 1.2, Z_MIN), Vector3(2.5, DECK_Y + 7.6, Z_MIN + 0.14), frame, false, _decor)
@@ -875,11 +976,26 @@ func _build_north_wall() -> void:
 	# The chart table: the five zones and their depths, engraved.
 	var tc := Vector3(-11.0, DECK_Y, -15.0)
 	var wood := Lobby.wood_mat()
-	_block(tc + Vector3(-2.4, 0.85, -1.4), tc + Vector3(2.4, 0.95, 1.4), wood)
-	for c in [Vector3(-2.1, 0, -1.1), Vector3(2.1, 0, -1.1), Vector3(-2.1, 0, 1.1), Vector3(2.1, 0, 1.1)]:
-		_block(tc + c + Vector3(-0.08, 0, -0.08), tc + c + Vector3(0.08, 0.85, 0.08), wood, false, _decor)
+	# An oval top on two turned pedestals, the chart laid on it like a map.
+	var top := BuildKit.mesh(_decor, BuildKit.cylinder(1.0, 1.0, 0.1, 40), tc + Vector3(0, 0.9, 0), wood)
+	top.scale = Vector3(2.75, 1.0, 1.65)
+	var rim := BuildKit.mesh(_decor, BuildKit.cylinder(1.0, 0.97, 0.06, 40), tc + Vector3(0, 0.82, 0), BuildKit.smooth(Color(0.25, 0.17, 0.1)))
+	rim.scale = Vector3(2.78, 1.0, 1.68)
+	for px in [-1.3, 1.3]:
+		var ped := MeshInstance3D.new()
+		ped.mesh = MeshLib.cached("chart_pedestal", func() -> Mesh:
+			var pst := MeshLib.begin()
+			var dk := Color(0.3, 0.2, 0.12)
+			MeshLib.tube_into(pst, [Vector3(0, 0, 0), Vector3(0, 0.08, 0), Vector3(0, 0.3, 0), Vector3(0, 0.55, 0), Vector3(0, 0.8, 0), Vector3(0, 0.86, 0)],
+					[0.42, 0.3, 0.12, 0.16, 0.1, 0.3], 14, dk, dk.lightened(0.15), true)
+			return MeshLib.finish(pst))
+		ped.material_override = SeaLife.reef_mat(0.15)
+		ped.position = tc + Vector3(px, 0, 0)
+		_decor.add_child(ped)
+	_box_shape(_hall, tc + Vector3(0, 0.47, 0), Vector3(4.6, 0.94, 2.6))
 	var paper := BuildKit.smooth(Color(0.9, 0.86, 0.74))
-	_block(tc + Vector3(-2.2, 0.95, -1.2), tc + Vector3(2.2, 0.97, 1.2), paper, false, _decor)
+	var sheet := BuildKit.mesh(_decor, BuildKit.cylinder(1.0, 1.0, 0.02, 40), tc + Vector3(0, 0.96, 0), paper)
+	sheet.scale = Vector3(2.5, 1.0, 1.45)
 	var title := _label(tc + Vector3(0, 0.98, -0.95), 0.0, "lobby_chart", [], 64, 0.006, Color(0.15, 0.12, 0.1))
 	title.rotation = Vector3(-PI * 0.5, 0, 0)
 	for zi in range(1, 6):
@@ -1011,6 +1127,146 @@ func _build_props() -> void:
 	_decor.add_child(pm)
 
 
+## The living side of the station: a lounge on a rug with sofas, armchairs,
+## a coffee table and a television, plants everywhere, benches by the pool,
+## a bronze whale on a round plinth, life jackets on hooks, ducks in the
+## pool and a wet-floor sign by the edge (CC0 scans).
+func _build_lounge() -> void:
+	var cx := 14.5
+	var cz := 16.0
+	# The rug: a soft oval in station colours, not a slab.
+	var rug := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = 1.0
+	cm.bottom_radius = 1.0
+	cm.height = 0.02
+	cm.radial_segments = 48
+	rug.mesh = cm
+	rug.scale = Vector3(4.2, 1.0, 3.4)
+	rug.position = Vector3(cx, DECK_Y + 0.012, cz)
+	rug.material_override = Assets.surface("denim_fabric", 1.2, Color(0.25, 0.48, 0.55))
+	_decor.add_child(rug)
+	var rim := MeshInstance3D.new()
+	var tm := TorusMesh.new()
+	tm.inner_radius = 0.96
+	tm.outer_radius = 1.0
+	tm.rings = 48
+	tm.ring_segments = 4
+	rim.mesh = tm
+	rim.scale = Vector3(4.2, 0.4, 3.4)
+	rim.position = Vector3(cx, DECK_Y + 0.02, cz)
+	rim.material_override = BuildKit.smooth(Color(0.9, 0.75, 0.4))
+	_decor.add_child(rim)
+	var items := [
+		["Sofa_01", Vector3(cx, DECK_Y, cz - 2.6), 0.0, 1.1],
+		["Sofa_01", Vector3(cx, DECK_Y, cz + 2.6), PI, 1.1],
+		["ArmChair_01", Vector3(cx - 3.2, DECK_Y, cz), PI * 0.5, 1.1],
+		["CoffeeTable_01", Vector3(cx, DECK_Y, cz), 0.0, 1.2],
+		["WoodenTable_01", Vector3(X_MAX - 0.9, DECK_Y, cz), -PI * 0.5, 1.0],
+		["Television_01", Vector3(X_MAX - 0.9, DECK_Y + 0.78, cz), -PI * 0.5, 1.4],
+		["potted_plant_04", Vector3(cx + 3.4, DECK_Y, cz - 2.8), 0.0, 1.6],
+		["potted_plant_04", Vector3(cx + 3.4, DECK_Y, cz + 2.8), 1.2, 1.5],
+		["calathea_orbifolia_01", Vector3(cx - 3.6, DECK_Y, cz - 2.6), 0.5, 2.0],
+		["calathea_orbifolia_01", Vector3(cx - 3.6, DECK_Y, cz + 2.6), 2.5, 1.9],
+		["calathea_orbifolia_01", Vector3(X_MAX - 1.0, DECK_Y, Z_MIN + 1.0), 0.0, 2.2],
+		["calathea_orbifolia_01", Vector3(PIER_X + 6.5, DECK_Y, Z_MIN + 1.0), 1.0, 2.0],
+		["potted_plant_04", Vector3(X_MIN + 4.0, DECK_Y, Z_MIN + 1.0), 0.4, 1.6],
+		["potted_plant_04", Vector3(X_MIN + 1.0, DECK_Y, Z_MAX - 1.2), 0.0, 1.6],
+		["calathea_orbifolia_01", Vector3(-4.0, DECK_Y, Z_MAX - 1.2), 0.3, 2.2],
+		["painted_wooden_bench", Vector3(POOL_X1 + 1.6, DECK_Y, -1.0), PI * 0.5, 1.0],
+		["painted_wooden_bench", Vector3(POOL_X1 + 1.6, DECK_Y, 3.5), PI * 0.5, 1.0],
+		["painted_wooden_bench", Vector3(-12.0, DECK_Y, POOL_Z0 - 1.6), 0.0, 1.0],
+		["WetFloorSign_01", Vector3(POOL_X1 + 0.9, DECK_Y, -3.0), 0.6, 1.0],
+		["korean_fire_extinguisher_01", Vector3(X_MAX - 0.35, DECK_Y, -0.5), -PI * 0.5, 1.0],
+		["korean_fire_extinguisher_01", Vector3(X_MIN + 0.35, DECK_Y, POOL_Z0 - 3.0), PI * 0.5, 1.0],
+	]
+	for it in items:
+		var m := Assets.model(it[0])
+		m.position = it[1]
+		m.rotation.y = it[2]
+		m.scale = Vector3.ONE * float(it[3])
+		_decor.add_child(m)
+		if it[0] == "calathea_orbifolia_01":
+			m.position.y += Station.planter(_decor, it[1], 0.36, Color(0.2, 0.42, 0.46))
+			_round_solid(it[1], 0.42, 1.6)
+	# Sofas, armchair and tables are solid (low boxes, nothing to snag on).
+	_box_shape(_hall, Vector3(cx, DECK_Y + 0.4, cz - 2.6), Vector3(2.2, 0.8, 0.95))
+	_box_shape(_hall, Vector3(cx, DECK_Y + 0.4, cz + 2.6), Vector3(2.2, 0.8, 0.95))
+	_box_shape(_hall, Vector3(cx - 3.2, DECK_Y + 0.4, cz), Vector3(0.95, 0.8, 0.95))
+	_box_shape(_hall, Vector3(X_MAX - 0.9, DECK_Y + 0.4, cz), Vector3(0.9, 0.8, 1.6))
+	# A floor lamp by the armchair, warm.
+	var lamp := MeshLib.begin()
+	var lp := Vector3(cx - 3.4, DECK_Y, cz + 1.2)
+	MeshLib.tube_into(lamp, [lp, lp + Vector3(0, 1.6, 0)], [0.025, 0.025], 6, Color(0.2, 0.2, 0.2), Color(0.2, 0.2, 0.2), true)
+	MeshLib.tube_into(lamp, [lp + Vector3(0, 0.01, 0), lp + Vector3(0, 0.04, 0)], [0.2, 0.2], 12, Color(0.2, 0.2, 0.2), Color(0.2, 0.2, 0.2), true)
+	var lm := MeshInstance3D.new()
+	lm.mesh = MeshLib.finish(lamp, true)
+	lm.material_override = BuildKit.smooth(Color(0.2, 0.2, 0.2))
+	_decor.add_child(lm)
+	var shade := MeshInstance3D.new()
+	var sm := CylinderMesh.new()
+	sm.top_radius = 0.16
+	sm.bottom_radius = 0.28
+	sm.height = 0.32
+	shade.mesh = sm
+	shade.material_override = BuildKit.mat(Color(1.0, 0.85, 0.6), 1.5)
+	shade.position = lp + Vector3(0, 1.7, 0)
+	_decor.add_child(shade)
+	var warm := OmniLight3D.new()
+	warm.light_color = Color(1.0, 0.75, 0.45)
+	warm.light_energy = 1.6
+	warm.omni_range = 7.0
+	warm.position = lp + Vector3(0, 1.5, 0)
+	_decor.add_child(warm)
+	# The bronze whale on a round plinth near the way in.
+	var plinth := MeshInstance3D.new()
+	var pm := CylinderMesh.new()
+	pm.top_radius = 0.9
+	pm.bottom_radius = 1.05
+	pm.height = 1.0
+	pm.radial_segments = 32
+	plinth.mesh = pm
+	plinth.position = Vector3(16.0, DECK_Y + 0.5, -19.0)
+	plinth.material_override = tex_mat("white_planks_clean", Color(0.35, 0.26, 0.2), 1.0, 0.6, 0.4)
+	_decor.add_child(plinth)
+	var pb := StaticBody3D.new()
+	var pcs := CollisionShape3D.new()
+	var cyl := CylinderShape3D.new()
+	cyl.radius = 1.05
+	cyl.height = 3.2  # up over the whale: nobody perches on the plinth's rim
+	pcs.shape = cyl
+	pb.add_child(pcs)
+	pb.position = plinth.position + Vector3(0, 1.1, 0)
+	add_child(pb)
+	var whale := Assets.model("bronze_whale_statue")
+	whale.position = Vector3(16.0, DECK_Y + 1.0, -19.0)
+	whale.rotation.y = -0.6
+	whale.scale = Vector3.ONE * 2.2
+	_decor.add_child(whale)
+	var spot := SpotLight3D.new()
+	spot.position = Vector3(16.0, DECK_Y + 5.0, -17.0)
+	spot.rotation = Vector3(-1.2, 0, 0)
+	spot.light_color = Color(1.0, 0.88, 0.7)
+	spot.light_energy = 3.0
+	spot.spot_range = 8.0
+	spot.spot_angle = 22.0
+	_decor.add_child(spot)
+	# Life jackets on hooks along the north wall.
+	for k in 3:
+		var lj := Assets.model("life_jacket")
+		lj.position = Vector3(19.6 + k * 0.6, DECK_Y + 1.7, Z_MIN + 0.2)
+		_decor.add_child(lj)
+	# Rubber ducks bobbing in the pool (they drift with the clock).
+	for k in 5:
+		var duck := Assets.model("rubber_duck_toy")
+		duck.name = "Duck%d" % k
+		duck.position = Vector3(_rng.randf_range(POOL_X0 + 2.0, POOL_X1 - 2.0), SEA_LEVEL - 0.02, _rng.randf_range(POOL_Z0 + 2.0, POOL_Z1 - 10.0))
+		duck.rotation.y = _rng.randf() * TAU
+		duck.scale = Vector3.ONE * 2.5
+		_decor.add_child(duck)
+		_ducks.append(duck)
+
+
 func _build_life() -> void:
 	for spec in [["yellow", Vector3(-15.0, -5.0, 12.0), 4.0], ["reef", Vector3(-9.0, -6.0, 24.0), 3.0], ["sardine", Vector3(-20.0, -13.0, 30.0), 2.5]]:
 		var school := FishSchool.new()
@@ -1048,6 +1304,11 @@ func _process(delta: float) -> void:
 	if bell:
 		_bell_swing = maxf(0.0, _bell_swing - delta * 0.6)
 		(bell as LobbyBell).swing(sin(_t * 9.0) * 0.5 * _bell_swing)
+	for i in _ducks.size():
+		var dk := _ducks[i]
+		dk.position.y = SEA_LEVEL - 0.02 + sin(_t * 1.7 + i) * 0.03
+		dk.rotation.z = sin(_t * 1.3 + i * 2.0) * 0.08
+		dk.rotation.y += sin(_t * 0.2 + i) * 0.002
 	var dive := get_parent() as Dive
 	if dive == null:
 		return

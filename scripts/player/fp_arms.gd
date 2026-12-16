@@ -28,7 +28,7 @@ var _use_t := 0.0
 var _use_dur := 1.0
 ## How big each item looks in the hand.
 const SCOOTER_AT := Vector3(0.0, -0.4, -0.78)
-const HELD_SCALE := {"scooter": 1.0, "oxygen": 0.55, "battery": 0.7, "warmth": 0.8, "medkit": 0.5, "flare": 0.75,
+const HELD_SCALE := {"scooter": 1.0, "oxygen": 0.7, "battery": 0.7, "warmth": 0.8, "medkit": 0.5, "flare": 0.75,
 		"cell": 0.6, "coin": 0.9, "pearl": 0.8, "relic": 0.45}
 
 var _ph := 0.0

@@ -51,6 +51,7 @@ Every push to `main` is tested and built by GitHub Actions:
 
 - Engine: Godot **4.3** (standard build, GDScript). Open `project.godot`.
 - Run the automated test: `godot --headless --path . res://tests/smoke_test.tscn` (exit code 0 = all checks pass).
+- Prop test (a diver walks into every piece of furniture in the lobby and the safe room and back out): `godot --headless --path . res://tests/prop_test.tscn`
 - Stuck test (a bot swims every route and tunnel): `godot --headless --path . res://tests/stuck_test.tscn -- <seed> [z2|z3|z4|z5] [w=<world>]` (`z2` = Zone 2 … `z5` = Zone 5; `w=kelp|ice|rift|caldera|lake|temple` = one of that stage's other worlds).
 - Hole test (no way out of the level into the void): `godot --headless --path . res://tests/hole_test.tscn -- <seed> [z2|z3|z4|z5] [w=<world>]`.
 - Top-down map of a seed: `godot --headless --path . --script res://tools/map_preview.gd -- <seed> map.png [zone] [world]`.

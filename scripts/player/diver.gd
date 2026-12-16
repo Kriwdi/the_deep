@@ -72,7 +72,7 @@ var _outlined: Node = null
 ## Seconds each item takes to use, and when in that time it takes effect.
 const USE_TIME := {"oxygen": [1.3, 0.7], "battery": [1.2, 0.75], "warmth": [1.1, 0.6],
 		"medkit": [1.5, 0.9], "flare": [0.9, 0.55]}
-const OUTLINE_RANGE := 2.6
+const OUTLINE_RANGE := 1.7  # the outline (and its glow) only right next to the item
 var flashlight_on := false
 var fps_view := false
 var current_pocket: AirPocket = null
@@ -573,6 +573,20 @@ func _physics_process(delta: float) -> void:
 		Mode.LAND:
 			motion_mode = CharacterBody3D.MOTION_MODE_GROUNDED
 			var wdir := yaw_basis * Vector3(in2.x, 0.0, in2.y)
+			if move_override != Vector3.ZERO:
+				wdir = Vector3(move_override.x, 0.0, move_override.z).normalized()
+			if not is_on_floor():
+				# Hanging on an edge (a low box in a corner, a rim): do not let
+				# the input press into it, so gravity slides the diver off
+				# instead of leaving it perched there.
+				for i in get_slide_collision_count():
+					var cn := get_slide_collision(i).get_normal()
+					var nh := Vector3(cn.x, 0.0, cn.z)
+					if cn.y > 0.15 and nh.length() > 0.1:
+						nh = nh.normalized()
+						var into := wdir.dot(nh)
+						if into < 0.0:
+							wdir -= nh * into
 			var wspd := (SPRINT_SPEED if sprinting else WALK_SPEED) * mult
 			velocity.x = lerpf(velocity.x, wdir.x * wspd, 1.0 - exp(-10.0 * delta))
 			velocity.z = lerpf(velocity.z, wdir.z * wspd, 1.0 - exp(-10.0 * delta))
@@ -625,9 +639,18 @@ func _check_stuck(delta: float, wants: bool) -> void:
 	_stuck_clock = 0.0
 	if _stuck_t >= 1.5 and not _nudged:
 		var way := escape_direction()
-		if way == Vector3.ZERO and mode != Mode.LAND:
-			_stuck_t = 0.0  # free to move somewhere: just pushing a wall
+		if way == Vector3.ZERO and (mode != Mode.LAND or is_on_floor()):
+			_stuck_t = 0.0  # free to move somewhere: just pushing a wall (or a sofa)
 			return
+		if way == Vector3.ZERO and mode == Mode.LAND:
+			# Caught on an edge (a rim, a steep lip): slide off it, away
+			# from what the diver is touching, rather than hop in place.
+			var n := Vector3.ZERO
+			for i in get_slide_collision_count():
+				n += get_slide_collision(i).get_normal()
+			n.y = 0.0
+			if n.length() > 0.05:
+				way = (n.normalized() + Vector3.UP * 0.6).normalized()
 		_nudged = true
 		velocity = (way if way != Vector3.ZERO else Vector3.UP) * 5.0
 	elif _stuck_t >= 4.0:
@@ -1297,10 +1320,10 @@ func _find_focus() -> Node:
 			continue
 		var to: Vector3 = n.global_position - origin
 		var dist := to.length()
-		if dist > 3.0:
-			continue
+		if dist > 2.3:
+			continue  # the prompt shows only within arm's reach
 		var facing := fwd.dot(to / maxf(dist, 0.001))
-		if dist > 1.6 and facing < 0.5:
+		if dist > 1.3 and facing < 0.6:
 			continue
 		var score := dist - facing
 		if score < best_score:

@@ -97,8 +97,9 @@ static func _build_boat() -> ArrayMesh:
 		MeshLib.box_into(st, Vector3(x, 0.72, 0.6), Vector3(0.11, 0.03, 4.3 - absf(x) * 0.6), Color(0.62, 0.44, 0.26) * shade)
 	# Cabin, roof and roof rail.
 	var white := Color(0.96, 0.96, 0.94)
-	MeshLib.box_into(st, Vector3(0, 1.45, -0.4), Vector3(1.1, 0.72, 1.6), white)
-	MeshLib.box_into(st, Vector3(0, 2.22, -0.2), Vector3(1.25, 0.06, 1.95), Color(0.2, 0.45, 0.75))
+	# Rounded wheelhouse (soft corners like a moulded hull), a lipped roof.
+	MeshLib.rounded_box_into(st, Vector3(0, 1.45, -0.4), Vector3(1.1, 0.72, 1.6), 0.28, white)
+	MeshLib.rounded_box_into(st, Vector3(0, 2.22, -0.2), Vector3(1.25, 0.06, 1.95), 0.05, Color(0.2, 0.45, 0.75))
 	for sx in [-1.0, 1.0]:
 		for z in [-1.9, -0.2, 1.5]:
 			MeshLib.tube_into(st, [Vector3(sx * 1.1, 2.28, z), Vector3(sx * 1.1, 2.6, z)], [0.025, 0.025], 6, Color(0.8, 0.82, 0.85))

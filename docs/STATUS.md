@@ -2,6 +2,19 @@
 
 What exists in the game today, mapped to the GDD. Update this file with every feature.
 
+## v0.22 – rounded rooms, a lived-in station, a livelier start
+
+- **No more box rooms.** Air-pocket chambers and the safe rooms are lined with a rounded shell (`Habitat`): straight walls up to a spring line, a barrel vault over, bulkheads at both ends with the way in cut out under the water, and frames round the outline. The shell's mesh is also its collider (smooth, nothing to catch on). The vault's faces now point into the room, so it is lit from inside instead of rendering dark.
+- **Safe room** (`Station._habitat`): cream vault with teal frames and a light strip along the crown, a hydroponic rack under pink grow lamps, plants in glazed planters, a bench facing the pool, a desk with a monitor, life jackets, an extinguisher, a wet-floor sign and a rubber duck in the pool. Anti-slip tiled floor.
+- **Dive Station lobby**: a timber barrel vault on glulam arches with a glazed crown strip replaces the flat steel ceiling and trusses (set a little inside the walls, so no z-fighting); light blue tiled floor; plaster walls over wood panelling. A lounge on a round rug (sofas, armchair, coffee table, TV, floor lamp, potted plants), a bronze whale on a plinth, benches by the pool, ducks bobbing in the pool. The chart table is an oval on turned pedestals, the planner stands on a round dais, life jackets moved off the records board, the logbook columns fit their board again.
+- **Rounded edges everywhere**: `MeshLib.rounded_box` (exact normals, cached per size) replaces raw cubes in `BuildKit.box` and the lobby's `_block` (decks, walls and pool floors stay sharp so they tile).
+- **Zone 1 start**: gulls circling over the lagoon, a dolphin pod that arcs out of the water, two channel marker buoys rocking on the swell (`SurfaceLife`, on the shared clock), a ring of coral heads round the start with five more fish schools, a turtle and a parrotfish. Logbook: gull and dolphin (43 entries).
+- **Never stuck on dry land**: walking into a wall or a sofa no longer counts as being wedged (before, four seconds of it threw a diver back to a safe spot). Bots can now steer on land too (`move_override`). New `tests/prop_test.tscn` walks a diver into every solid prop of the lobby and the safe room from eight sides and checks it walks back out without help.
+- **Items up close only**: the outline shows within 1.7 m and the name prompt within 2.3 m (and only for what the diver faces past 1.3 m), so loot no longer lights up from across a room.
+- **Taking an item is animated**: on every peer the item lifts in a short arc, spins and shrinks into the hands of the diver who took it (`Pickup.fly_to`, from the host's remove RPC). The hand flare is a proper turned tube: striker cap with grip rings, label band, fuse end. The oxygen canister is now a proper pony bottle (yellow body, white shoulder, rubber boot, chrome valve with hand wheel), and the boat's cabin and roof have rounded edges.
+- **Snag fixes**: a diver hanging on a low edge (a box in a corner, a rim) can no longer press into it, so it slides off instead of perching; pots and the whale plinth have tall round colliders; the diving tower ramp is skirted down to the deck so nobody wedges under its low end.
+- Assets (Poly Haven, CC0): 3 textures and 16 models, listed in `docs/ASSET_LICENSES.md`.
+
 ## v0.21 – hazards in the original zones
 
 - **Morays** wind up before they strike: the head draws back into the hole, jaws wide, trembling, with a hiss (0.5 s). The bite only lands on whoever is still in front of the hole when it lunges, so a quick diver can get away.

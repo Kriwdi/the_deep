@@ -30,6 +30,10 @@ TEXTURES = [
     "aerial_grass_rock",  # dry grass and rock on the land above the sea
     "seaworn_sandstone_brick",  # the lost city's walls and buildings
     "large_sandstone_blocks",   # the lost city's plazas and steps
+    # Interiors: the Dive Station lobby and the safe rooms.
+    "white_planks_clean",   # lounge floor, wainscot
+    "painted_plaster_wall", # lobby walls
+    "anti_skid_tiles",      # safe room deck
 ]
 
 # Models (glTF, 1k textures).
@@ -46,10 +50,18 @@ MODELS = [
     "namaqualand_cliff_01", "namaqualand_boulder_04", "quiver_tree_02",
     "shrub_02", "fern_02", "wild_rooibos_bush",
     "dead_tree_trunk_02",
+    # Interiors: furniture, plants, lights and clutter.
+    "Sofa_01", "ArmChair_01", "CoffeeTable_01", "potted_plant_04",
+    "calathea_orbifolia_01", "bronze_whale_statue", "life_jacket",
+    "mounted_fluorescent_lights", "metal_office_desk",
+    "korean_fire_extinguisher_01", "painted_wooden_bench", "WoodenTable_01",
+    "WetFloorSign_01", "rubber_duck_toy", "Television_01",
+    # The start: channel markers bobbing at the surface.
+    "lateral_sea_marker",
 ]
 
 # Leaf cards that need their Alpha map merged in (see add_alpha).
-FOLIAGE = {"shrub_02", "fern_02", "wild_rooibos_bush"}
+FOLIAGE = {"shrub_02", "fern_02", "wild_rooibos_bush", "calathea_orbifolia_01"}
 
 HDRIS = ["kloofendal_48d_partly_cloudy_puresky"]
 

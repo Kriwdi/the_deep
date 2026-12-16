@@ -177,3 +177,85 @@ static func rock(variant: int, base: Color, moss: Color) -> ArrayMesh:
 				col = col.darkened(0.25)
 			_tri(st, a, b, c, col, col, col)
 		return finish(st, false))
+
+
+## A box with rounded edges and corners (radius `r`), so blocks catch the
+## light on their edges instead of reading as raw cubes. Normals are exact;
+## UVs are a box projection in metres. Cached per size.
+static func rounded_box(size: Vector3, r: float, segs: int = 3) -> ArrayMesh:
+	var h := size * 0.5
+	r = clampf(r, 0.0005, minf(h.x, minf(h.y, h.z)) * 0.95)
+	var key := "rbox_%.3f_%.3f_%.3f_%.3f_%d" % [size.x, size.y, size.z, r, segs]
+	return cached(key, func() -> ArrayMesh:
+		var inner := h - Vector3.ONE * r
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		# Sample values along one axis: the rounded run at each end, flat between.
+		var axis_vals := func(ha: float, ia: float) -> Array:
+			var v := []
+			for k in segs:
+				v.append(-(ia + (ha - ia) * (1.0 - float(k) / segs)))
+			v.append(-ia)
+			v.append(ia)
+			for k in segs:
+				v.append(ia + (ha - ia) * float(k + 1) / segs)
+			return v
+		var vals := [axis_vals.call(h.x, inner.x), axis_vals.call(h.y, inner.y), axis_vals.call(h.z, inner.z)]
+		for axis in 3:
+			for sgn in [-1.0, 1.0]:
+				var ua := (axis + 1) % 3
+				var va := (axis + 2) % 3
+				var us: Array = vals[ua]
+				var vs: Array = vals[va]
+				var grid := []
+				for i in us.size():
+					var row := []
+					for j in vs.size():
+						var q := Vector3.ZERO
+						q[axis] = h[axis] * sgn
+						q[ua] = us[i]
+						q[va] = vs[j]
+						var c := q.clamp(-inner, inner)
+						var d := q - c
+						var n := d.normalized() if d.length() > 0.00001 else Vector3.ZERO
+						if n == Vector3.ZERO:
+							n[axis] = sgn
+						row.append([c + n * r, n])
+					grid.append(row)
+				var face_n := Vector3.ZERO
+				face_n[axis] = sgn
+				for i in us.size() - 1:
+					for j in vs.size() - 1:
+						var quad := [grid[i][j], grid[i + 1][j], grid[i + 1][j + 1], grid[i][j + 1]]
+						for tri in [[0, 1, 2], [0, 2, 3]]:
+							var a: Array = quad[tri[0]]
+							var b: Array = quad[tri[1]]
+							var cc: Array = quad[tri[2]]
+							var order := [a, b, cc]
+							# Godot draws clockwise faces as the front.
+							if ((b[0] as Vector3) - a[0]).cross((cc[0] as Vector3) - a[0]).dot(face_n) > 0.0:
+								order = [a, cc, b]
+							for vtx in order:
+								var p: Vector3 = vtx[0]
+								var nn: Vector3 = vtx[1]
+								st.set_normal(nn)
+								var an := nn.abs()
+								if an.x >= an.y and an.x >= an.z:
+									st.set_uv(Vector2(p.z, -p.y))
+								elif an.y >= an.z:
+									st.set_uv(Vector2(p.x, p.z))
+								else:
+									st.set_uv(Vector2(p.x, -p.y))
+								st.add_vertex(p)
+		st.generate_tangents()
+		var out := st.commit()
+		out.resource_name = "rbox"
+		return out)
+
+
+## A rounded box added to `st` (vertex-coloured), for props built in one mesh.
+static func rounded_box_into(st: SurfaceTool, c: Vector3, h: Vector3, r: float, col: Color, b: Basis = Basis.IDENTITY) -> void:
+	var src := rounded_box(h * 2.0, r)
+	var vs: PackedVector3Array = src.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	for i in range(0, vs.size() - 2, 3):
+		_tri(st, c + b * vs[i], c + b * vs[i + 1], c + b * vs[i + 2], col, col, col)
