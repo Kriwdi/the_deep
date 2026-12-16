@@ -11,6 +11,8 @@ var hue := 0.85
 var _t := 0.0
 var _base := Vector3.ZERO
 var _cooldown := 0.0
+var _glow: OmniLight3D
+var _mat: ShaderMaterial
 
 
 func _ready() -> void:
@@ -23,6 +25,7 @@ func _ready() -> void:
 	m.set_shader_parameter("tint", Color.from_hsv(hue, 0.45, 1.0))
 	m.set_shader_parameter("phase", phase)
 	mi.material_override = m
+	_mat = m
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
 	var glow := OmniLight3D.new()
@@ -31,6 +34,7 @@ func _ready() -> void:
 	glow.omni_range = 2.5
 	glow.shadow_enabled = false
 	add_child(glow)
+	_glow = glow
 
 
 func _process(delta: float) -> void:
@@ -38,9 +42,17 @@ func _process(delta: float) -> void:
 	_t = fmod(Time.get_unix_time_from_system(), 100000.0) + phase
 	position = _base + Vector3(cos(_t * 0.25) * drift, sin(_t * 1.1) * 0.6, sin(_t * 0.25) * drift)
 	_cooldown -= delta
+	var centre := global_position + Vector3(0, -0.4, 0)
+	# It lights up as a diver drifts close: a warning before the sting.
+	var near := INF
+	var ld := WorldBuilder.local_diver(get_tree())
+	if ld and not ld.dead:
+		near = ld.global_position.distance_to(centre)
+	var warn := clampf(1.0 - (near - STING_RADIUS) / 3.0, 0.0, 1.0)
+	_glow.light_energy = 0.5 + warn * (2.0 + 0.6 * sin(_t * 12.0))
+	_glow.omni_range = 2.5 + warn * 2.0
 	if _cooldown > 0.0:
 		return
-	var centre := global_position + Vector3(0, -0.4, 0)
 	for d in BuildKit.divers_near(get_tree(), centre, STING_RADIUS):
 		var push: Vector3 = (d.global_position - centre).normalized() * 5.0
 		d.take_damage(STING_DAMAGE, push, "msg_sting")

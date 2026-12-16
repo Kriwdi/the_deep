@@ -2,6 +2,13 @@
 
 What exists in the game today, mapped to the GDD. Update this file with every feature.
 
+## v0.21 – hazards in the original zones
+
+- **Morays** wind up before they strike: the head draws back into the hole, jaws wide, trembling, with a hiss (0.5 s). The bite only lands on whoever is still in front of the hole when it lunges, so a quick diver can get away.
+- **Jellyfish** light up as a diver drifts close (brighter, wider glow, flickering): a warning before the sting.
+- **Leviathan** swims on the shared clock (every peer sees it in the same place). On a low pass its wake shoves divers close under or beside its path along its course and down, shakes the view and calls out once per pass; no damage.
+- **Sentinels** sweep on the shared clock, click when they first catch sight of you (before the lock completes), and a flare in their sight draws their gaze for 6 s (each flare once): throw one past a sentinel and slip by.
+
 ## v0.20 – hazards in the other worlds
 
 - **Kelp Forest swell** names where it comes from ("A swell is coming from the west") and the water draws back towards it for two seconds before it hits, so the push can be felt and braced for.

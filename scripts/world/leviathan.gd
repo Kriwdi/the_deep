@@ -3,7 +3,9 @@ extends Node3D
 ## A giant shadow (Zone 4): something forty metres long that cruises the
 ## dark far above the divers, almost lost in the murk. It never attacks;
 ## it is there so nobody feels alone down here. It swims a slow loop
-## around a centre and now and then sweeps lower and closer.
+## around a centre and now and then sweeps lower and closer; then its wake
+## rolls through the water below and shoves divers aside. It swims on the
+## shared clock, so every peer sees it in the same place.
 
 var centre := Vector3.ZERO
 var radius := 70.0
@@ -13,6 +15,9 @@ var length := 40.0
 var _t := 0.0
 var _call := 12.0  # seconds to its next call
 var _body: MeshInstance3D
+var _waked := -1
+const WAKE_R := 22.0   # how far below / beside its path the wake reaches
+const WAKE := 9.0      # m/s² at the heart of the wake
 
 
 func _ready() -> void:
@@ -73,8 +78,17 @@ static func _build(len: float) -> ArrayMesh:
 	return mesh
 
 
+## Where it is at a time on the shared clock, and how deep its dip is.
+func pose(t: float) -> Array:
+	var a := phase + t / period * TAU
+	var dip := pow(maxf(0.0, sin(a * 0.5 + phase)), 6.0)
+	var r := radius * (1.0 - 0.45 * dip)
+	var p := centre + Vector3(cos(a) * r, -dip * 18.0 + sin(a * 2.0) * 3.0, sin(a) * r)
+	return [p, dip]
+
+
 func _process(delta: float) -> void:
-	_t += delta
+	_t = WorldBuilder.clock(get_tree())
 	var a := phase + _t / period * TAU
 	# Every few loops it sweeps lower and closer, then rises away.
 	var dip := pow(maxf(0.0, sin(a * 0.5 + phase)), 6.0)
@@ -85,8 +99,31 @@ func _process(delta: float) -> void:
 	if p.distance_to(ahead) > 0.01:
 		look_at(ahead, Vector3.UP)  # the head is at -Z
 	_body.rotation.y = sin(_t * 0.6) * 0.06
+	_wake(delta, p, ahead, dip)
 	# Its call carries a long way, louder as it sweeps closer.
 	_call -= delta
 	if _call <= 0.0:
 		_call = 18.0 + fmod(phase * 37.0 + _t, 14.0)
 		Sfx.play_at("growl", global_position, 4.0 + dip * 6.0, 0.8, 40.0, 500.0)
+
+
+## Low passes stir a wake: divers close under or beside its path are pushed
+## along its course and down, and the view shudders. No harm, just fear.
+func _wake(delta: float, p: Vector3, ahead: Vector3, dip: float) -> void:
+	if dip < 0.25:
+		return
+	var d := WorldBuilder.local_diver(get_tree())
+	if d == null or d.dead:
+		return
+	var dist := d.global_position.distance_to(p)
+	if dist > WAKE_R:
+		return
+	var along := (ahead - p).normalized()
+	var k := (1.0 - dist / WAKE_R) * dip
+	d.velocity += (along + Vector3(0, -0.35, 0)).normalized() * WAKE * k * delta
+	d.shake = maxf(d.shake, 0.25 * k)
+	var pass_id := int(floor((phase + _t / period * TAU) / TAU))
+	if _waked != pass_id and k > 0.2:
+		_waked = pass_id
+		d.message.emit(Loc.t("msg_leviathan_wake"))
+		Sfx.play_at("growl", p, 8.0, 0.6, 30.0, 300.0)

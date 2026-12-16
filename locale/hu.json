@@ -495,5 +495,7 @@
 	"dir_from_sw": "délnyugatról",
 	"dir_from_w": "nyugatról",
 	"dir_from_nw": "északnyugatról",
-	"tip_gas_pod": "A gázhólyagok szétpattannak, ha valaki közel úszik, és a szomszédaikat is felrobbantják. Dobj melléjük egy fáklyát, és biztos távolból megtisztíthatod az utat."
+	"tip_gas_pod": "A gázhólyagok szétpattannak, ha valaki közel úszik, és a szomszédaikat is felrobbantják. Dobj melléjük egy fáklyát, és biztos távolból megtisztíthatod az utat.",
+	"msg_leviathan_wake": "Valami hatalmas úszott el feletted. Elsodor a hulláma!",
+	"tip_sentinel": "Az őrszobrok lecsapnak arra, akit szemmel tartanak. A kattanás azt jelenti, hogy észrevettek: bújj kő mögé, vagy dobj fáklyát a látóterükbe, hogy elvond a figyelmüket."
 }

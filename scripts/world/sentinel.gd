@@ -12,6 +12,7 @@ const HALF_ANGLE := 0.26  # radians (about 15 degrees)
 const LOCK_TIME := 1.1
 const COOLDOWN := 3.5
 const DAMAGE := 22.0
+const DECOY := 6.0
 
 var sweep := 1.0     # radians either side of facing
 var period := 9.0    # seconds for a full look left and right
@@ -25,10 +26,15 @@ var _eye_light: OmniLight3D
 var _lock := 0.0
 var _cool := 0.0
 var _flash := 0.0
+var _decoy := 0.0     # seconds it stays fixed on a flare instead of divers
+var _decoy_at := Vector3.ZERO
+var _spotted := false
+var _fooled: Array = []  # each flare fools it only once
 
 
 func _ready() -> void:
 	Logbook.tag(self, "sentinel")
+	add_to_group("sentinel")
 	_t = phase
 	var stone := LostCity.stone_mat()
 	var st := MeshLib.begin()
@@ -106,8 +112,14 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
-	_t += delta
-	_head.rotation.y = sin(_t / period * TAU) * sweep
+	_t = WorldBuilder.clock(get_tree()) + phase
+	if _decoy > 0.0:
+		# Staring at a burning flare: the head turns to it and holds.
+		var lp := to_local(_decoy_at)
+		var want := clampf(atan2(lp.x, lp.z), -sweep - 0.4, sweep + 0.4)
+		_head.rotation.y = lerp_angle(_head.rotation.y, want, 1.0 - exp(-4.0 * delta))
+	else:
+		_head.rotation.y = lerp_angle(_head.rotation.y, sin(_t / period * TAU) * sweep, 1.0 - exp(-6.0 * delta))
 	_cool = maxf(0.0, _cool - delta)
 	_flash = maxf(0.0, _flash - delta * 2.0)
 	var k := clampf(_lock / LOCK_TIME, 0.0, 1.0)
@@ -124,6 +136,24 @@ func _physics_process(delta: float) -> void:
 	var seen := false
 	var eye := _head.global_transform * Vector3(0, 0.12, 0.35)
 	var fwd := (_head.global_transform.basis * Vector3(0, 0, 1)).normalized()
+	# A flare in its sight draws its gaze for a while: a way past it.
+	_decoy = maxf(0.0, _decoy - delta)
+	if _decoy <= 0.0:
+		_fooled = _fooled.filter(func(o: Variant) -> bool: return is_instance_valid(o))
+		for f in get_tree().get_nodes_in_group("flare"):
+			var tf: Vector3 = (f as Node3D).global_position - eye
+			if f in _fooled:
+				continue
+			if tf.length() < RANGE and fwd.angle_to(tf.normalized()) < HALF_ANGLE + 0.35:
+				_fooled.append(f)
+				_decoy = DECOY
+				_decoy_at = (f as Node3D).global_position
+				_lock = 0.0
+				Sfx.play_at("sonar", eye, -6.0, 0.7, 10.0, 60.0)
+				break
+	if _decoy > 0.0:
+		_spotted = false
+		return
 	for d in get_tree().get_nodes_in_group("divers"):
 		var dv := d as Diver
 		if dv == null or not dv.is_local or dv.dead:
@@ -137,11 +167,15 @@ func _physics_process(delta: float) -> void:
 		if not _clear(eye, dv):
 			continue
 		seen = true
+		if not _spotted:
+			_spotted = true
+			Sfx.play("click", 1.8, -2.0)
 		if _cool <= 0.0:
 			_lock += delta
 			if _lock >= LOCK_TIME:
 				_strike(dv, to / dist)
 	if not seen:
+		_spotted = false
 		_lock = maxf(0.0, _lock - delta * 1.5)
 
 

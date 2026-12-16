@@ -17,6 +17,8 @@ var _jaw: Node3D
 var _t := 0.0
 var _lunge := 0.0
 var _cooldown := 0.0
+var _coil := 0.0      # the wind-up before a strike: it draws back and hisses
+const COIL := 0.5
 var _watch := Vector2.ZERO  # head yaw / pitch toward a diver
 
 
@@ -273,6 +275,12 @@ func _process(delta: float) -> void:
 	# Idle: the head well out, swaying; the mouth opens and closes (breathing).
 	var out := 0.42 + sin(_t * 0.6) * 0.08 + (0.1 if near else 0.0)
 	var gape := (sin(_t * 2.0) * 0.5 + 0.5) * 0.35
+	if _coil > 0.0:
+		# Drawn back into the hole, jaws wide, trembling: the tell.
+		var c := 1.0 - _coil / COIL
+		out -= 0.3 * smoothstep(0.0, 0.5, c)
+		gape = lerpf(gape, 0.8, smoothstep(0.0, 0.4, c))
+		out += sin(_t * 60.0) * 0.015
 	if _lunge > 0.0:
 		_lunge = maxf(0.0, _lunge - delta)
 		var u := 1.0 - _lunge / 0.8
@@ -285,14 +293,29 @@ func _process(delta: float) -> void:
 	_eel.position = Vector3(sin(_t * 1.1) * 0.04, sin(_t * 0.8) * 0.03, -out + 0.35)
 	_eel.rotation.y = sin(_t * 0.9) * 0.15 + _watch.x
 	_eel.rotation.x = _watch.y
+	if _coil > 0.0:
+		_coil -= delta
+		if _coil <= 0.0:
+			_strike(fwd)
+		return
 	if _cooldown > 0.0:
 		return
 	for d in BuildKit.divers_near(get_tree(), global_position, REACH + 0.4):
 		var to: Vector3 = d.global_position - global_position
 		if fwd.dot(to.normalized()) < 0.35:
 			continue
-		_lunge = 0.8
-		_cooldown = 3.5
-		Sfx.play_at("snap", global_position, 2.0, 1.0, 6.0)
-		d.take_damage(DAMAGE, fwd * 5.0, "msg_moray")
+		_coil = COIL
+		Sfx.play_at("hiss", global_position, -2.0, 1.4, 5.0, 25.0)
 		break
+
+
+## The lunge itself: it bites whoever is still in front of the hole.
+func _strike(fwd: Vector3) -> void:
+	_lunge = 0.8
+	_cooldown = 3.0
+	Sfx.play_at("snap", global_position, 2.0, 1.0, 6.0)
+	for d in BuildKit.divers_near(get_tree(), global_position, REACH + 0.2):
+		var to: Vector3 = d.global_position - global_position
+		if fwd.dot(to.normalized()) < 0.35:
+			continue
+		d.take_damage(DAMAGE, fwd * 5.0, "msg_moray")

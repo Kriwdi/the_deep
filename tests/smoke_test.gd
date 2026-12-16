@@ -433,6 +433,26 @@ func _run() -> void:
 	await wait(1.0)
 	dv = main.dive
 	d = dv.local_diver
+	var eels := dv.zone.find_children("*", "Moray", true, false)
+	if eels.size() >= 2:
+		var e0: Moray = eels[0]
+		var f0 := -e0.global_transform.basis.z
+		d.health = 100.0
+		d.global_position = e0.global_position + f0 * 1.6
+		d.velocity = Vector3.ZERO
+		await wait(0.2)
+		var hp0 := d.health
+		d.global_position = e0.global_position + f0 * 12.0 + Vector3(0, 4, 0)
+		await wait(1.0)
+		check(hp0 >= 100.0 and d.health >= 100.0 and e0._cooldown > 0.0, "a moray draws back before it strikes, and a quick diver gets away")
+		var e1: Moray = eels[1]
+		var f1 := -e1.global_transform.basis.z
+		for i in 12:
+			d.global_position = e1.global_position + f1 * 1.6
+			d.velocity = Vector3.ZERO
+			await wait(0.1)
+		check(d.health < 100.0, "a moray bites a diver who stays (%.0f)" % d.health)
+		d.health = 100.0
 	for i in Diver.SLOTS:
 		d.inventory[i] = {"kind": "", "n": 0}
 	d.add_item("battery")
@@ -531,6 +551,17 @@ func _run() -> void:
 	var vents := z.find_children("*", "ThermalVent", true, false)
 	check(vents.size() >= 8, "black smokers stand in the vent fields (%d)" % vents.size())
 	check(z.find_children("*", "Leviathan", true, false).size() >= 1, "something huge circles over the plain")
+	var lev: Leviathan = z.find_children("*", "Leviathan", true, false)[0]
+	var w0 := WorldBuilder.clock(get_tree()) / lev.period * TAU
+	lev.phase = (PI / 2.0 - 0.5 * w0) / 1.5  # a low pass right now
+	var shook := false
+	for i in 10:
+		var lp: Array = lev.pose(WorldBuilder.clock(get_tree()))
+		d.global_position = (lp[0] as Vector3) + Vector3(0, -8.0, 0)
+		d.velocity = Vector3.ZERO
+		await wait(0.05)
+		shook = shook or d.velocity.length() > 0.05
+	check(shook, "the leviathan's wake shoves a diver on a low pass")
 	var mimics := z.find_children("*", "LootCrate", true, false).filter(func(n: Node) -> bool: return n.mimic)
 	check(mimics.size() >= 1, "some strongboxes are mimics (%d)" % mimics.size())
 	var v0: ThermalVent = vents[0]
@@ -579,12 +610,25 @@ func _run() -> void:
 	check(moved, "a shifting pillar sinks or rises")
 	var sen: Sentinel = sentinels[0]
 	sen.sweep = 0.0
-	await wait(0.1)
+	await wait(1.0)
 	d.health = 100.0
 	d.global_position = sen._head.global_transform * Vector3(0, -0.3, 6.0)
 	d.velocity = Vector3.ZERO
 	await wait(1.8)
 	check(d.health < 100.0, "a sentinel strikes a diver in its gaze (%.0f)" % d.health)
+	await wait(3.6)
+	var sfl := Flare.new()
+	z.add_child(sfl)
+	sfl.global_position = sen._head.global_transform * Vector3(0, -0.3, 8.0)
+	sfl.freeze = true
+	await wait(0.2)
+	d.health = 100.0
+	for i in 15:
+		d.global_position = sen._head.global_transform * Vector3(0, -0.3, 6.0)
+		d.velocity = Vector3.ZERO
+		await wait(0.1)
+	check(d.health >= 100.0 and sen._decoy > 0.0, "a flare draws a sentinel's gaze (%.0f)" % d.health)
+	sfl.queue_free()
 	var gt: GlyphTrap = traps[traps.size() - 1]
 	d.health = 100.0
 	d.global_position = gt.global_position + Vector3(0.3, 1.2, 0.2)

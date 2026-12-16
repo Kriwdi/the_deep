@@ -495,5 +495,7 @@
 	"dir_from_sw": "south-west",
 	"dir_from_w": "west",
 	"dir_from_nw": "north-west",
-	"tip_gas_pod": "Gas pods burst when someone comes close, and set off their neighbours. Throw a flare next to one to clear the way from a safe distance."
+	"tip_gas_pod": "Gas pods burst when someone comes close, and set off their neighbours. Throw a flare next to one to clear the way from a safe distance.",
+	"msg_leviathan_wake": "Something huge passed overhead. Its wake tears at you!",
+	"tip_sentinel": "Sentinels strike whatever holds their gaze. A click means one has seen you: get behind stone, or throw a flare into its sight to draw its eye."
 }
