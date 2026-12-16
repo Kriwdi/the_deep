@@ -30,6 +30,8 @@ func _lobby() -> void:
 	check(lv != null and lv.lobby and lv.zone is Lobby, "solo starts in the lobby")
 	var lb := lv.zone as Lobby
 	var me: Diver = lv.local_diver
+	await wait(0.2)
+	check(Sfx._music_name == "music_lobby", "the Dive Station plays its music")
 	check(me != null and me.global_position.y > 0.5, "the team gathers on the beach")
 	await wait(0.6)
 	check(me.mode == Diver.Mode.LAND and me.is_on_floor(), "standing on the sand")
@@ -96,6 +98,8 @@ func _lobby() -> void:
 	var ok: bool = await wait_for(func() -> bool: return main.dive != null and main.dive != lv and not main.dive.lobby, 6.0)
 	check(ok and main.dive.zone.zone_index == GameState.start_zone(), "the planner launches the dive in the start zone")
 	await wait(1.0)
+	check(Sfx._music_name == "music_z%d" % main.dive.zone.zone_index and Sfx._music[Sfx._music_on].stream != null,
+			"the zone's music takes over from the lobby's (%s)" % Sfx._music_name)
 
 
 func wait_for(cond: Callable, timeout: float) -> bool:

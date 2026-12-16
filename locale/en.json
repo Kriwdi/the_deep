@@ -287,5 +287,6 @@
 	"tip_ping": "Found something? Look at it and press Q: your team sees the mark and how far it is.",
 	"item_scooter": "Dive scooter",
 	"msg_scooter_dead": "The battery is flat – the scooter stops",
-	"tip_scooter": "Hold E under water to ride the scooter where you look. It runs on your flashlight battery."
+	"tip_scooter": "Hold E under water to ride the scooter where you look. It runs on your flashlight battery.",
+	"opt_music": "Music: %d%%"
 }

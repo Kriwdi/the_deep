@@ -20,6 +20,7 @@ func _ready() -> void:
 func show_menu(status_key: String = "") -> void:
 	_clear_dive()
 	Sfx.stop_all()
+	Sfx.set_music("music_lobby")
 	get_tree().paused = false
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	if menu == null:

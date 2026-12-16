@@ -4,7 +4,7 @@ extends RefCounted
 ## is a button that shows its value and steps to the next one when pressed.
 ## Values live in GameState.settings and are saved at once.
 
-const IDS := ["volume", "sensitivity", "fov", "invert_y", "head_motion", "window", "vsync", "graphics"]
+const IDS := ["volume", "music", "sensitivity", "fov", "invert_y", "head_motion", "window", "vsync", "graphics"]
 const SENS := [0.0012, 0.0018, 0.0025, 0.0034, 0.0045]
 const FOVS := [65.0, 70.0, 75.0, 80.0, 90.0, 100.0]
 
@@ -14,6 +14,8 @@ static func text(id: String) -> String:
 	match id:
 		"volume":
 			return Loc.t("btn_volume", [int(round(float(s.get("volume", 0.8)) * 100.0))])
+		"music":
+			return Loc.t("opt_music", [int(round(float(s.get("music", 0.6)) * 100.0))])
 		"sensitivity":
 			return Loc.t("opt_sensitivity", [_nearest(SENS, float(s.get("mouse_sensitivity", 0.0025))) + 1, SENS.size()])
 		"fov":
@@ -38,6 +40,9 @@ static func cycle(id: String) -> void:
 		"volume":
 			var v: float = s.get("volume", 0.8)
 			s["volume"] = 0.0 if v >= 0.99 else snappedf(v + 0.2, 0.2)
+		"music":
+			var mv: float = s.get("music", 0.6)
+			s["music"] = 0.0 if mv >= 0.99 else snappedf(mv + 0.2, 0.2)
 		"sensitivity":
 			s["mouse_sensitivity"] = SENS[(_nearest(SENS, float(s.get("mouse_sensitivity", 0.0025))) + 1) % SENS.size()]
 		"fov":

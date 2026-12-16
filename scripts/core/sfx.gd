@@ -11,6 +11,9 @@ var _loops := {}
 var _streams := {}
 var _pool: Array[AudioStreamPlayer] = []
 var _pool3d: Array[AudioStreamPlayer3D] = []
+var _music: Array[AudioStreamPlayer] = []  # two players for crossfades
+var _music_on := 0      # index of the player that is fading in / playing
+var _music_name := ""
 var _amb_t := 8.0     # seconds to the next ambient one-shot (creaks, drips, song)
 var _alarm_t := 0.0
 var _lowpass: AudioEffectLowPassFilter
@@ -19,9 +22,17 @@ var active := false
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	# Effects go through the "Sfx" bus (muffled under water); the music has
+	# its own bus so it stays clear and has its own volume.
+	for bn in ["Sfx", "Music"]:
+		if AudioServer.get_bus_index(bn) < 0:
+			AudioServer.add_bus()
+			var bi := AudioServer.bus_count - 1
+			AudioServer.set_bus_name(bi, bn)
+			AudioServer.set_bus_send(bi, "Master")
 	_lowpass = AudioEffectLowPassFilter.new()
 	_lowpass.cutoff_hz = 20000.0
-	AudioServer.add_bus_effect(0, _lowpass)
+	AudioServer.add_bus_effect(AudioServer.get_bus_index("Sfx"), _lowpass)
 	for n in LOOPS + ONESHOTS:
 		var s := load("res://assets/audio/%s.wav" % n) as AudioStreamWAV
 		if s == null:
@@ -36,16 +47,25 @@ func _ready() -> void:
 		var p := AudioStreamPlayer.new()
 		p.stream = _streams.get(n)
 		p.volume_db = -80.0
+		p.bus = "Sfx"
 		add_child(p)
 		_loops[n] = p
 	for i in 8:
 		var p := AudioStreamPlayer.new()
+		p.bus = "Sfx"
 		add_child(p)
 		_pool.append(p)
+	for i in 2:
+		var mp := AudioStreamPlayer.new()
+		mp.bus = "Music"
+		mp.volume_db = -80.0
+		add_child(mp)
+		_music.append(mp)
 	for i in 14:
 		var p3 := AudioStreamPlayer3D.new()
 		p3.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
 		p3.panning_strength = 0.8
+		p3.bus = "Sfx"
 		add_child(p3)
 		_pool3d.append(p3)
 	apply_volume()
@@ -54,6 +74,42 @@ func _ready() -> void:
 func apply_volume() -> void:
 	var v: float = GameState.settings.get("volume", 0.8)
 	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(v, 0.0001)))
+	var mv: float = GameState.settings.get("music", 0.6)
+	var mb := AudioServer.get_bus_index("Music")
+	if mb >= 0:
+		AudioServer.set_bus_volume_db(mb, linear_to_db(maxf(mv * 0.8, 0.0001)))
+
+
+## Crossfades to a music loop (assets/music/<name>.wav); "" fades out.
+func set_music(n: String) -> void:
+	if n == _music_name:
+		return
+	_music_name = n
+	var path := "res://assets/music/%s.wav" % n
+	_music_on = 1 - _music_on
+	var p := _music[_music_on]
+	if n == "" or not ResourceLoader.exists(path):
+		p.stop()
+		return
+	var s := (load(path) as AudioStreamWAV).duplicate() as AudioStreamWAV
+	s.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	s.loop_begin = 0
+	s.loop_end = int(s.get_length() * s.mix_rate)
+	p.stream = s
+	p.volume_db = -40.0
+	p.play()
+
+
+func _process(delta: float) -> void:
+	# Music crossfade: the current player rises, the other one fades away.
+	for i in _music.size():
+		var p := _music[i]
+		if not p.playing:
+			continue
+		var target := 0.0 if i == _music_on and _music_name != "" else -80.0
+		p.volume_db = move_toward(p.volume_db, target, delta * (12.0 if target > p.volume_db else 18.0))
+		if p.volume_db <= -79.0 and i != _music_on:
+			p.stop()
 
 
 func play(n: String, pitch: float = 1.0, vol_db: float = 0.0) -> void:
@@ -116,6 +172,8 @@ func update(d: Diver, delta: float) -> void:
 		for p in _loops.values():
 			if p.stream:
 				p.play()
+	if d.zone:
+		set_music("music_lobby" if d.zone.zone_index == 0 else "music_z%d" % d.zone.zone_index)
 	var under := d.underwater and not d.dead
 	var depth := d.depth()
 	var target := {

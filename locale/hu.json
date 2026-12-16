@@ -287,5 +287,6 @@
 	"tip_ping": "Találtál valamit? Nézz rá, és nyomd meg a Q-t: a csapatod látja a jelet és a távolságát.",
 	"item_scooter": "Víz alatti robogó",
 	"msg_scooter_dead": "Lemerült az akkumulátor – a robogó leáll",
-	"tip_scooter": "Víz alatt tartsd lenyomva az E-t, és a robogó arra húz, amerre nézel. A lámpád akkumulátoráról megy."
+	"tip_scooter": "Víz alatt tartsd lenyomva az E-t, és a robogó arra húz, amerre nézel. A lámpád akkumulátoráról megy.",
+	"opt_music": "Zene: %d%%"
 }

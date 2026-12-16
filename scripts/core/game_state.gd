@@ -23,6 +23,7 @@ var settings := {
 	"last_ip": "127.0.0.1",
 	"start_zone": 1,
 	"fov": 75.0,
+	"music": 0.6,
 	"invert_y": false,
 	"head_motion": true,
 	"fullscreen": false,
