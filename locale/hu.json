@@ -56,7 +56,7 @@
 	"complete_body": "Legnagyobb mélység: %.1f m\nIdő: %s\nGyűjtött érmék: %d",
 	"sign_safe_room": "BIZTONSÁGI KAMRA",
 	"help_title": "IRÁNYÍTÁS",
-	"help_body": "WASD – úszás / járás\nEgér – körülnézés\nSzóköz – felfelé / ugrás / kimászás\nC vagy Ctrl – lefelé\nShift – gyorsúszás (több oxigént fogyaszt)\nF – lámpa\nE – felvétel / kinyitás / használat\nE egy társon – oxigén átadása\n1–5 – a táska adott helyén lévő tárgy elővétele (újra: elrakás)\nE, ha tárgy van a kezedben – használat\nGörgő – hely kiválasztása,  G – eldobás\nQ – hely megjelölése a csapatnak\nA készletek elsüllyedt ládákban vannak: figyeld a felszálló buborékokat\nA kincs akkor számít, ha beviszed egy biztonsági kamrába\nM – szonártérkép\nHa elestél: a szellemed egy társadat követi (bal klikk: következő társ, egér: körülnézés)\nF1 – nyelvváltás\nH – irányítás elrejtése\nEsc – menü",
+	"help_body": "WASD – úszás / járás\nEgér – körülnézés\nSzóköz – felfelé / ugrás / kimászás\nC vagy Ctrl – lefelé\nShift – gyorsúszás (több oxigént fogyaszt)\nF – lámpa\nE – felvétel / kinyitás / használat\nE egy társon – oxigén átadása\n1–5 – a táska adott helyén lévő tárgy elővétele (újra: elrakás)\nE, ha tárgy van a kezedben – használat\nGörgő – hely kiválasztása,  G – eldobás\nQ – hely megjelölése a csapatnak\nT egy társon – kötélen magad után húzod (újra T: elengeded)\nA készletek elsüllyedt ládákban vannak: figyeld a felszálló buborékokat\nA kincs akkor számít, ha beviszed egy biztonsági kamrába\nM – szonártérkép\nHa elestél: a szellemed egy társadat követi (bal klikk: következő társ, egér: körülnézés)\nF1 – nyelvváltás\nH – irányítás elrejtése\nEsc – menü",
 	"prompt_share": "%s",
 	"msg_revived_other": "%s újra a csapattal van!",
 	"msg_share_low": "Neked sincs elég oxigéned",
@@ -324,7 +324,7 @@
 	"log_lure": "Csalis hal",
 	"log_leviathan": "A leviatán",
 	"log_sentinel": "Kőőrszem",
-	"controls_pad": "Kontroller: bal kar úszás · jobb kar nézés · A fel · B le · LT vagy L3 sprint · X vagy RT használat · Y lámpa · LB/RB tárgy · D-pad fel jelölés, le eldobás, jobbra súgó · Back térkép · Start menü",
+	"controls_pad": "Kontroller: bal kar úszás · jobb kar nézés · A fel · B le · LT vagy L3 sprint · X vagy RT használat · Y lámpa · LB/RB tárgy · D-pad fel jelölés, balra vontatás, le eldobás, jobbra súgó · Back térkép · Start menü",
 	"prompt_note": "Búvártábla",
 	"note_count": "Megtalált Halcyon-táblák: %d / %d",
 	"lobby_notes": "Halcyon-táblák  %d / %d",
@@ -347,5 +347,12 @@
 	"note_n5_1_t": "Halcyon-tábla · 13. nap",
 	"note_n5_1": "A város. Utcák, oszlopok, mindenbe vésett jelek. A kőőrök utánad fordítják a fejüket. Nem szeretik, ha sokáig bámulják őket.",
 	"note_n5_2_t": "Az utolsó tábla",
-	"note_n5_2": "A jelek egyszerre figyelmeztetés és térkép. A város nem süllyedt el: levitték, mint a hajókat. A szívében valami még mindig ébren van. Bemegyünk. Ha ezt megtaláljátok, ne oltsátok le a lámpát, és maradjatok együtt. – Halcyon"
+	"note_n5_2": "A jelek egyszerre figyelmeztetés és térkép. A város nem süllyedt el: levitték, mint a hajókat. A szívében valami még mindig ébren van. Bemegyünk. Ha ezt megtaláljátok, ne oltsátok le a lámpát, és maradjatok együtt. – Halcyon",
+	"key_tow": "Társ vontatása",
+	"msg_tow_none": "Nézz egy közeli társra, hogy rácsatold a vontatókötelet.",
+	"msg_tow_on": "Vontatod: %s",
+	"msg_tow_off": "Elengedted: %s",
+	"msg_towed": "%s vontat téged",
+	"msg_tow_lost": "Elszakadt a kötél: %s",
+	"tip_tow": "Egy társ bajban van? Nézz rá, és nyomd meg a T-t, hogy kötélen magad után húzd."
 }

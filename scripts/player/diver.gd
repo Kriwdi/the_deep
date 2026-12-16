@@ -45,6 +45,16 @@ var warmth := 100.0
 var strain := 0.0
 var battery := 100.0
 var exhausted := false
+## Towing: `towing` is the teammate this diver pulls along on a short line
+## (known on every peer from the synced state); on the towed diver's own
+## peer `towed_by_peer` names who pulls it.
+const TOW_BREAK := 7.0
+const TOW_SPEED := 7.5
+var towing: Diver = null
+var towed_by_peer := 0
+var tows_received := 0  # how often a line was clipped on (tests)
+var _tow_peer := 0      # remote: peer id of the diver this one tows
+var _rope: MeshInstance3D
 var sprinting := false
 var _silt_t := 0.0
 var _silt_last := Vector3.INF
@@ -372,6 +382,13 @@ func _unhandled_input(event: InputEvent) -> void:
 		set_flashlight(not flashlight_on)
 	elif event.is_action_pressed("ping"):
 		_ping()
+	elif event.is_action_pressed("tow"):
+		if towing:
+			stop_tow()
+		elif focus is Diver and not (focus as Diver).dead:
+			start_tow(focus)
+		else:
+			message.emit(Loc.t("msg_tow_none"))
 	elif event.is_action_pressed("interact"):
 		_interact()
 	elif event.is_action_pressed("drop_item"):
@@ -471,6 +488,8 @@ func _physics_process(delta: float) -> void:
 	_dive_lock = maxf(0.0, _dive_lock - delta)
 	if dead:
 		# The spirit is tied to the teammate it watches (no collision).
+		towing = null
+		towed_by_peer = 0
 		velocity = Vector3.ZERO
 		if spectate_target and is_instance_valid(spectate_target) and not spectate_target.dead:
 			global_position = spectate_target.global_position
@@ -560,6 +579,7 @@ func _physics_process(delta: float) -> void:
 			velocity.y -= GRAVITY * delta
 			if is_on_floor() and Input.is_action_just_pressed("swim_up"):
 				velocity.y = 6.0
+	_tow_pull(delta)
 	move_and_slide()
 	var wants := in2.length() > 0.3 or move_override != Vector3.ZERO \
 			or absf(Input.get_axis("swim_down", "swim_up")) > 0.3
@@ -649,7 +669,7 @@ func unstuck() -> void:
 
 
 func _speed_mult() -> float:
-	var m := 1.0
+	var m := 0.85 if towing else 1.0
 	if health < 30.0:
 		m *= 0.8
 	if warmth < 25.0:
@@ -681,12 +701,15 @@ func _send_state(delta: float) -> void:
 	_net_timer = 1.0 / NET_RATE
 	var flags := (1 if flashlight_on else 0) | (2 if dead else 0) | (4 if underwater else 0) | (8 if sprinting else 0) | (16 if scooting else 0)
 	_net_state.rpc(global_position, velocity, cam_yaw.rotation.y, cam_pitch.rotation.x,
-			rig.rotation.y, mode, flags, int(oxygen), int(health))
+			rig.rotation.y, mode, flags, int(oxygen), int(health), towing.peer_id if towing else 0)
 
 
 @rpc("authority", "call_remote", "unreliable_ordered")
 func _net_state(pos: Vector3, vel: Vector3, yaw: float, pitch: float, body_yaw: float,
-		m: int, flags: int, o2: int, hp: int) -> void:
+		m: int, flags: int, o2: int, hp: int, tow: int) -> void:
+	if tow != _tow_peer:
+		_tow_peer = tow
+		towing = _diver_by_peer(tow)
 	_net_pos = pos
 	_net_vel = vel
 	_net_body_yaw = body_yaw
@@ -740,6 +763,111 @@ func interact(by: Diver) -> void:
 		net_give_oxygen.rpc_id(peer_id, SHARE_AMOUNT, by.display_name)
 		by.message.emit(Loc.t("msg_shared", [display_name]))
 		Sfx.play("hiss")
+
+
+# ---------------------------------------------------------------- towing
+
+func _diver_by_peer(id: int) -> Diver:
+	if id == 0:
+		return null
+	for d in get_tree().get_nodes_in_group("divers"):
+		if (d as Diver).peer_id == id:
+			return d
+	return null
+
+
+## Clips a short line onto a teammate's harness and pulls them along.
+func start_tow(t: Diver) -> void:
+	if t == self or t == null or t.dead or dead:
+		return
+	towing = t
+	Sfx.play("click", 0.8)
+	message.emit(Loc.t("msg_tow_on", [t.display_name]))
+	t.net_towed.rpc_id(t.peer_id, peer_id, true, display_name)
+
+
+func stop_tow() -> void:
+	if towing and is_instance_valid(towing):
+		towing.net_towed.rpc_id(towing.peer_id, peer_id, false, display_name)
+		message.emit(Loc.t("msg_tow_off", [towing.display_name]))
+	towing = null
+
+
+## On the towed diver's own peer: the line is clipped on or off.
+@rpc("any_peer", "call_local", "reliable")
+func net_towed(by_peer: int, on: bool, by_name: String) -> void:
+	if not is_local:
+		return
+	if on:
+		towed_by_peer = by_peer
+		tows_received += 1
+		message.emit(Loc.t("msg_towed", [by_name]))
+	elif towed_by_peer == by_peer:
+		towed_by_peer = 0
+
+
+## On the towing diver's own peer: the line came loose at the other end.
+@rpc("any_peer", "call_local", "reliable")
+func net_tow_lost() -> void:
+	if is_local and towing:
+		message.emit(Loc.t("msg_tow_lost", [towing.display_name]))
+		towing = null
+
+
+## The towed diver is pulled to a spot just behind the one towing it; the
+## line lets go if they drift too far apart, either dies or leaves the water.
+func _tow_pull(delta: float) -> void:
+	if towing and (not is_instance_valid(towing) or towing.dead or dead or mode != Mode.SWIM
+			or towing.global_position.distance_to(global_position) > TOW_BREAK):
+		if is_instance_valid(towing):
+			towing.net_towed.rpc_id(towing.peer_id, peer_id, false, display_name)
+			message.emit(Loc.t("msg_tow_lost", [towing.display_name]))
+		towing = null
+	if towed_by_peer == 0:
+		return
+	var t := _diver_by_peer(towed_by_peer)
+	if t == null or t.dead or dead or mode != Mode.SWIM or t.global_position.distance_to(global_position) > TOW_BREAK:
+		if t:
+			t.net_tow_lost.rpc_id(t.peer_id)
+		towed_by_peer = 0
+		return
+	var anchor := t.global_position + t.rig.global_transform.basis.z * 1.4
+	var to := anchor - global_position
+	if to.length() > 0.3:
+		velocity = velocity.lerp((to * 2.2).limit_length(TOW_SPEED), 1.0 - exp(-4.0 * delta))
+
+
+## The line, drawn on every peer from the hand of the one towing to the
+## harness of the one towed.
+func _update_rope() -> void:
+	var on := towing != null and is_instance_valid(towing) and not towing.dead and not dead
+	if not on:
+		if _rope:
+			_rope.visible = false
+		return
+	if _rope == null:
+		_rope = MeshInstance3D.new()
+		var cm := CylinderMesh.new()
+		cm.top_radius = 0.009
+		cm.bottom_radius = 0.009
+		cm.height = 1.0
+		cm.radial_segments = 5
+		cm.rings = 1
+		_rope.mesh = cm
+		_rope.material_override = BuildKit.smooth(Color(0.95, 0.6, 0.1), 0.3)
+		_rope.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_rope.top_level = true
+		add_child(_rope)
+	var a := global_position + rig.global_transform.basis.x * 0.3 + Vector3.UP * (0.1 if fps_view and is_local else 0.35)
+	if fps_view and is_local:
+		a = camera.global_position - camera.global_transform.basis.y * 0.45 + camera.global_transform.basis.x * 0.25
+	var b := towing.global_position + Vector3.UP * 0.45
+	var mid := (a + b) * 0.5
+	var rl := maxf(0.05, a.distance_to(b))
+	var up := (b - a) / rl
+	var side := up.cross(Vector3.FORWARD if absf(up.z) < 0.9 else Vector3.RIGHT).normalized()
+	_rope.global_transform = Transform3D(Basis(side, up * rl, side.cross(up)), mid)
+	_rope.visible = true
 
 
 @rpc("any_peer", "call_local", "reliable")
@@ -1201,6 +1329,7 @@ func _stir_silt(delta: float) -> void:
 func _process(delta: float) -> void:
 	_t += delta
 	_stir_silt(delta)
+	_update_rope()
 	if is_local and not GameInput.menu_open:
 		_pad_look(delta)
 	if is_local:

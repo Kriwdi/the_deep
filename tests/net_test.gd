@@ -65,6 +65,8 @@ func _host() -> void:
 	check(ok, "client's pickup request removed the item on the host")
 	ok = await wait_for(func() -> bool: return main.dive.get_children().any(func(n: Node) -> bool: return n is PingMarker and n.who == "Client"), 8.0)
 	check(ok, "the client's mark (Q) shows on the host")
+	ok = await wait_for(func() -> bool: return main.dive.local_diver.tows_received > 0, 8.0)
+	check(ok, "the client's tow line reaches the host's diver")
 	var crate := main.dive.zone.get_node("C1") as LootCrate
 	ok = await wait_for(func() -> bool: return crate.opened and main.dive.zone.has_node("D1"), 15.0)
 	check(ok and main.dive.zone.has_node("D1"), "client opened a crate: open on the host, contents popped out")
@@ -123,6 +125,12 @@ func _client() -> void:
 	var me: Diver = main.dive.local_diver
 	check(me.display_name == "Client" and me.is_local, "own diver is local")
 	me._ping()
+	var host_d: Diver = null
+	for d in main.dive.divers():
+		if d != me:
+			host_d = d
+	me.start_tow(host_d)
+	check(me.towing == host_d, "the client clips a tow line onto the host")
 	me.global_position = main.dive.zone.route_point(0.3)
 	var coins_before: int = me.money + me.total_items()
 	main.dive.request_pickup("P0")

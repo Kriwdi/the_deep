@@ -56,7 +56,7 @@
 	"complete_body": "Deepest point: %.1f m\nTime: %s\nCoins: %d",
 	"sign_safe_room": "SAFE ROOM",
 	"help_title": "CONTROLS",
-	"help_body": "WASD – swim / walk\nMouse – look\nSpace – up / jump / climb out\nC or Ctrl – down\nShift – sprint (more oxygen)\nF – flashlight\nE – interact / pick up / open\nE on a teammate – share oxygen\n1–5 – take out the item in that slot (again: put it away)\nE with an item in hand – use it\nMouse wheel – select a slot,  G – drop it\nQ – mark a spot for the team\nSupplies are in sunken crates: look for the trickle of air bubbles\nTreasure counts once it reaches a safe room\nM – sonar map\nFallen? Your spirit follows a teammate (left click: next, mouse: look around)\nF1 – language\nH – show / hide controls\nEsc – menu",
+	"help_body": "WASD – swim / walk\nMouse – look\nSpace – up / jump / climb out\nC or Ctrl – down\nShift – sprint (more oxygen)\nF – flashlight\nE – interact / pick up / open\nE on a teammate – share oxygen\n1–5 – take out the item in that slot (again: put it away)\nE with an item in hand – use it\nMouse wheel – select a slot,  G – drop it\nQ – mark a spot for the team\nT on a teammate – tow them on a line (T again: let go)\nSupplies are in sunken crates: look for the trickle of air bubbles\nTreasure counts once it reaches a safe room\nM – sonar map\nFallen? Your spirit follows a teammate (left click: next, mouse: look around)\nF1 – language\nH – show / hide controls\nEsc – menu",
 	"prompt_share": "%s",
 	"msg_revived_other": "%s is back with the team!",
 	"msg_share_low": "Not enough oxygen to share",
@@ -324,7 +324,7 @@
 	"log_lure": "Lurefish",
 	"log_leviathan": "The leviathan",
 	"log_sentinel": "Stone sentinel",
-	"controls_pad": "Gamepad: left stick swim · right stick look · A up · B down · LT or L3 sprint · X or RT use · Y light · LB/RB item · D-pad up mark, down drop, right help · Back map · Start menu",
+	"controls_pad": "Gamepad: left stick swim · right stick look · A up · B down · LT or L3 sprint · X or RT use · Y light · LB/RB item · D-pad up mark, left tow, down drop, right help · Back map · Start menu",
 	"prompt_note": "Dive slate",
 	"note_count": "Halcyon slates found: %d / %d",
 	"lobby_notes": "Halcyon slates  %d / %d",
@@ -347,5 +347,12 @@
 	"note_n5_1_t": "Halcyon slate · day 13",
 	"note_n5_1": "The city. Streets, columns, glyphs cut into everything. The stone guardians turn their heads to watch you. They do not like being stared at for long.",
 	"note_n5_2_t": "The last slate",
-	"note_n5_2": "The glyphs are a warning and a map at once. The city did not sink: it was carried down, like the ships. Something at its heart is still awake. We are going in. If you find this, keep your lights on and stay together. – Halcyon"
+	"note_n5_2": "The glyphs are a warning and a map at once. The city did not sink: it was carried down, like the ships. Something at its heart is still awake. We are going in. If you find this, keep your lights on and stay together. – Halcyon",
+	"key_tow": "Tow a teammate",
+	"msg_tow_none": "Look at a teammate close by to clip on the tow line.",
+	"msg_tow_on": "Towing %s",
+	"msg_tow_off": "Let go of %s",
+	"msg_towed": "%s is towing you",
+	"msg_tow_lost": "The line to %s came loose",
+	"tip_tow": "A teammate is struggling? Look at them and press T to tow them on a line."
 }

@@ -350,7 +350,7 @@ static func help_text() -> String:
 	if custom.is_empty():
 		return "\n".join(lines)
 	var moves := ["move_forward", "move_left", "move_back", "move_right"]
-	var single := {"flashlight": "F", "interact": "E", "ping": "Q", "map": "M", "help": "H", "sprint": "Shift"}
+	var single := {"flashlight": "F", "interact": "E", "ping": "Q", "tow": "T", "map": "M", "help": "H", "sprint": "Shift"}
 	for i in lines.size():
 		var l: String = lines[i]
 		if l.begins_with("WASD") and moves.any(func(a: String) -> bool: return custom.has(a)):
@@ -425,8 +425,12 @@ func _update_tips(delta: float) -> void:
 	for o in dive.divers():
 		if o != d and not o.dead and o.oxygen < 30.0:
 			_show_tip("tip_share")
+		if o != d and not o.dead and o.health < 45.0:
+			_show_tip("tip_tow")
 	if dive.divers().size() > 1 and _under_t > 40.0:
 		_show_tip("tip_ping")
+	if dive.divers().size() > 1 and _under_t > 150.0:
+		_show_tip("tip_tow")
 
 
 ## Shows the tip if this profile has not seen it yet (only one at a time).

@@ -29,6 +29,8 @@ func _ready() -> void:
 		_run_camps()
 	elif args.size() > 1 and args[1] == "scooter":
 		_run_scooter()
+	elif args.size() > 1 and args[1] == "tow":
+		_run_tow()
 	elif args.size() > 1 and args[1] == "notes":
 		_run_notes()
 	elif args.size() > 1 and args[1] == "logbook":
@@ -1168,6 +1170,42 @@ func _run_menu() -> void:
 
 
 ## Zone 4's lurefish up close, in the dark and in torchlight.
+func _run_tow() -> void:
+	await frames(10)
+	main._start_solo(false)
+	await frames(40)
+	var dv: Dive = main.dive
+	var d: Diver = dv.local_diver
+	var z := dv.zone
+	dv.hud._help.visible = false
+	var mate := Diver.new()
+	mate.name = "D2"
+	mate.peer_id = 2
+	mate.display_name = "Bubbles"
+	mate.suit_color = Net.COLORS[1]
+	mate.zone = z
+	mate.set_multiplayer_authority(2)
+	dv.divers_root.add_child(mate)
+	var p := z.route_point(0.12) + Vector3(0, 3.0, 0)
+	d.mode = Diver.Mode.SWIM
+	mate.mode = Diver.Mode.SWIM
+	# Looking back over the shoulder at the teammate on the line.
+	place(d, p, 0.0, -0.25)
+	mate._net_pos = p + Vector3(0.6, -0.4, 3.0)
+	mate._net_vel = Vector3(0, 0, -2.0)
+	mate._net_body_yaw = 0.0
+	mate.global_position = mate._net_pos
+	d.towing = mate
+	d.cam_yaw.rotation.y = PI
+	await hold(d, p, Vector3(0, 0, -2.0), 30)
+	await shot("T0_towing_fp", 1)
+	d.set_fps_view(false)
+	d.cam_yaw.rotation.y = PI * 0.5
+	await hold(d, p, Vector3(0, 0, -2.0), 20)
+	await shot("T1_towing_third", 1)
+	get_tree().quit()
+
+
 func _run_notes() -> void:
 	await frames(10)
 	for zi in [1, 4]:

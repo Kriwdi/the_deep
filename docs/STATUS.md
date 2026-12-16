@@ -6,6 +6,7 @@ What exists in the game today, mapped to the GDD. Update this file with every fe
 
 - **Gamepad**: left stick swims, right stick looks (squared response, follows the sensitivity and invert settings), A up, B down, LT or L3 sprint, X or RT use (the trigger acts once per squeeze), Y torch, LB/RB previous/next item, d-pad up marks, down drops, right shows the help, Back the map, Start the menu. In menus a gamepad press gives the first button the focus so the d-pad and A work (`GameInput._ensure_focus`, panels in group "pad_focus" first). The layout is listed under Controls.
 - **Halcyon slates** (`StoryNote`): ten dive slates left by a lost earlier expedition, two in every zone (one in each half of the route, away from the route scenes; a slate that lands in a rock rests on its top). A small lamp on the clip blinks so they can be found in the dark. Reading one opens it on the HUD (title, text, how many have been found; Esc or Close shuts it, the game runs on) and keeps it in the profile; together they tell the Halcyon team's way down to the city. The Dive Station's logbook board shows the count. They have an RNG of their own from the seed, so nothing else in the zones moved. Screenshot mode `notes`.
+- **Towing a teammate** (T, gamepad d-pad left): look at a teammate and clip a short line onto them; they are pulled to a spot just behind you (up to 7.5 m/s) while you swim 15 % slower. T again lets go; the line comes loose by itself past 7 m, when either diver dies or leaves the water. The towed diver's own peer does the pulling (`Diver.net_towed` / `net_tow_lost`), and the line is drawn on every peer from the synced state. A tip explains it when a teammate is hurt. Screenshot mode `tow`.
 
 ## v0.15 – finer details
 
@@ -217,4 +218,4 @@ What exists in the game today, mapped to the GDD. Update this file with every fe
 
 ## Not built yet
 
-Proximity voice chat, Steam lobbies and invites, carrying a teammate, rope and towing, the submarine lobby, the shop, XP and gear levels, Zones 3–5 and alternative maps, vehicles, creatures that hunt, chaos items, story logs and the radio operator, music, the remaining languages (de, es, it, ru, pl), the checkpoint item. Zone 3 (named on the veil title card) is not built yet.
+Proximity voice chat, Steam lobbies and invites, carrying a teammate, tying off ropes, the submarine lobby, the shop, XP and gear levels, alternative maps, creatures that hunt, chaos items, the radio operator, the remaining languages (de, es, it, ru, pl), the checkpoint item.
