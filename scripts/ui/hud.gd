@@ -35,6 +35,7 @@ var _tip_label: Label
 var _tip_t := 0.0       # seconds the shown tip stays up
 var _tip_check := 1.0   # seconds to the next look for a tip
 var _under_t := 0.0     # seconds spent under water this dive
+var _log_t := 1.0       # seconds to the next logbook look-round
 var _overlay_box: VBoxContainer
 var _overlay_kind := ""
 var _death_cause := ""
@@ -310,6 +311,13 @@ func _process(delta: float) -> void:
 	_help_label.text = Loc.t("help_title") + "\n\n" + help_text()
 
 	_update_tips(delta)
+	_log_t -= delta
+	if _log_t <= 0.0:
+		_log_t = 0.5
+		if not dive.lobby:
+			for e in Logbook.scan(diver):
+				show_message(Loc.t("msg_logbook", [Loc.t("log_" + e)]))
+				Sfx.play("pickup", 1.5, -6.0)
 
 	# Screen effects.
 	_damage_flash = maxf(0.0, _damage_flash - delta)

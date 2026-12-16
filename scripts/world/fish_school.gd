@@ -13,6 +13,7 @@ var _scatter := Vector3.ZERO
 
 
 func _ready() -> void:
+	Logbook.tag(self, {"sardine": "sardine", "cave": "cave_fish"}.get(kind, "reef_fish"))
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
 	_t = rng.randf() * 10.0

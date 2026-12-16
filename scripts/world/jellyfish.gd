@@ -14,6 +14,7 @@ var _cooldown := 0.0
 
 
 func _ready() -> void:
+	Logbook.tag(self, "jelly")
 	_base = position
 	var mi := MeshInstance3D.new()
 	mi.mesh = SeaLife.jelly_mesh(int(phase) % 3)

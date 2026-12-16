@@ -16,6 +16,7 @@ var _tick := 0.0
 
 
 func _ready() -> void:
+	Logbook.tag(self, "vent")
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
 	var st := MeshLib.begin()

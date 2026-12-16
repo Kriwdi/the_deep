@@ -44,6 +44,8 @@ var last_lap := -1.0
 var last_splash := 0.0
 var bell_rings := 0
 var records: Label3D
+var log_cols: Array[Label3D] = []  # the logbook board's two columns
+var log_title: Label3D
 var chart_view: SubViewport
 
 var _ring_mats: Array[StandardMaterial3D] = []
@@ -815,6 +817,17 @@ func _build_north_wall() -> void:
 	records = _label(Vector3(10.6, DECK_Y + 5.0, Z_MIN + 0.16), 0.0, "", [], 56, 0.008, Color(0.85, 0.95, 1.0), 0.0, HORIZONTAL_ALIGNMENT_LEFT)
 	records.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 	records.line_spacing = 6.0
+	# The logbook board on the east wall, above the tank racks.
+	var lx := X_MAX - 0.05
+	_block(Vector3(lx - 0.12, DECK_Y + 2.5, 0.6), Vector3(lx, DECK_Y + 6.9, 9.6), frame, false, _decor)
+	_block(Vector3(lx - 0.14, DECK_Y + 2.7, 0.8), Vector3(lx - 0.12, DECK_Y + 6.7, 9.4), board, false, _decor)
+	log_title = _label(Vector3(lx - 0.16, DECK_Y + 6.25, 5.1), -PI * 0.5, "", [], 80, 0.008, Color(1.0, 0.8, 0.35))
+	for k in 2:
+		var lc := _label(Vector3(lx - 0.16, DECK_Y + 5.7, 1.2 + k * 4.2), -PI * 0.5, "", [], 46, 0.008,
+				Color(0.85, 0.95, 1.0), 0.0, HORIZONTAL_ALIGNMENT_LEFT)
+		lc.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+		lc.line_spacing = 4.0
+		log_cols.append(lc)
 	# The last dive's depth chart on a big screen.
 	_block(Vector3(-10.5, DECK_Y + 1.2, Z_MIN), Vector3(2.5, DECK_Y + 7.6, Z_MIN + 0.14), frame, false, _decor)
 	chart_view = SubViewport.new()
@@ -896,6 +909,20 @@ func _refresh_records() -> void:
 	var t := "\n".join(lines)
 	if records.text != t:
 		records.text = t
+	# Logbook: names of what has been seen, question marks for the rest.
+	if log_title:
+		var f := Logbook.found()
+		var keys := Logbook.ENTRIES.keys()
+		log_title.text = Loc.t("lobby_logbook", [f.size(), keys.size()])
+		var half := ceili(keys.size() / 2.0)
+		for k in 2:
+			var col_lines: Array[String] = []
+			for i in range(k * half, mini(keys.size(), (k + 1) * half)):
+				var e: String = keys[i]
+				col_lines.append(("•  " + Loc.t("log_" + e)) if e in f else "•  " + Loc.t("log_unknown"))
+			var ct := "\n".join(col_lines)
+			if log_cols[k].text != ct:
+				log_cols[k].text = ct
 
 
 ## Draws GameState.run_log (the last dive) into the screen's viewport.

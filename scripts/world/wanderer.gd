@@ -12,6 +12,7 @@ var _parts := {}
 
 
 func _ready() -> void:
+	Logbook.tag(self, kind)
 	_anchor = position
 	match kind:
 		"turtle":

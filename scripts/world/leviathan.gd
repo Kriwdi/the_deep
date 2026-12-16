@@ -16,6 +16,7 @@ var _body: MeshInstance3D
 
 
 func _ready() -> void:
+	Logbook.tag(self, "leviathan")
 	_body = MeshInstance3D.new()
 	_body.mesh = MeshLib.cached("leviathan3", _build.bind(length))
 	_body.material_override = SeaLife.creature_mat(0, {"length": length, "amp": 1.2, "speed": 0.7, "sheen": 0.14, "glow": 2.4})

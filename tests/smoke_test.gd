@@ -113,6 +113,24 @@ func _lobby() -> void:
 	await wait(1.0)
 	check(Sfx._music_name == "music_z%d" % main.dive.zone.zone_index and Sfx._music[Sfx._music_on].stream != null,
 			"the zone's music takes over from the lobby's (%s)" % Sfx._music_name)
+	# Logbook: a creature right in front of the eyes gets written in once.
+	var lb_saved = GameState.profile.get("logbook", "")
+	GameState.profile["logbook"] = ""
+	var me2: Diver = main.dive.local_diver
+	var cr: Node3D = null
+	for n in get_tree().get_nodes_in_group("creature"):
+		if str(n.get_meta("log", "")) == "crab":
+			cr = n
+			break
+	if cr:
+		var was := cr.global_position
+		cr.global_position = me2.camera.global_position - me2.camera.global_transform.basis.z * 2.5
+		var got := Logbook.scan(me2)
+		check("crab" in got and Logbook.scan(me2).is_empty(), "a creature seen up close goes in the logbook once")
+		cr.global_position = was
+	else:
+		check(false, "the zone has creatures tagged for the logbook")
+	GameState.profile["logbook"] = lb_saved
 
 
 func wait_for(cond: Callable, timeout: float) -> bool:

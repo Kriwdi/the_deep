@@ -21,6 +21,7 @@ var _watch := Vector2.ZERO  # head yaw / pitch toward a diver
 
 
 func _ready() -> void:
+	Logbook.tag(self, "moray")
 	_t = float(hash(str(position)) % 1000) * 0.01
 	_build_lair()
 	_eel = Node3D.new()

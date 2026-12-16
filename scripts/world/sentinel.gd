@@ -28,6 +28,7 @@ var _flash := 0.0
 
 
 func _ready() -> void:
+	Logbook.tag(self, "sentinel")
 	_t = phase
 	var stone := LostCity.stone_mat()
 	var st := MeshLib.begin()

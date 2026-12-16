@@ -10,6 +10,7 @@ var _flee := Vector3.ZERO
 
 
 func _ready() -> void:
+	Logbook.tag(self, "crab")
 	_home = position
 	_t = variant * 1.7
 	var mi := MeshInstance3D.new()

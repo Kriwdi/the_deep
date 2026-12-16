@@ -6,6 +6,7 @@ var _cooldown := 0.0
 
 
 func _ready() -> void:
+	Logbook.tag(self, "urchin")
 	var mi := MeshInstance3D.new()
 	mi.mesh = MeshLib.cached("urchin2", _build)
 	# Spines sway a little in the swell (creature shader, upward sway).
