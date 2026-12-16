@@ -818,15 +818,15 @@ func _build_north_wall() -> void:
 	records.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 	records.line_spacing = 6.0
 	# The logbook board on the east wall, above the tank racks.
-	var lx := X_MAX - 0.05
-	_block(Vector3(lx - 0.12, DECK_Y + 2.5, 0.6), Vector3(lx, DECK_Y + 6.9, 9.6), frame, false, _decor)
-	_block(Vector3(lx - 0.14, DECK_Y + 2.7, 0.8), Vector3(lx - 0.12, DECK_Y + 6.7, 9.4), board, false, _decor)
+	var lx := X_MAX - 0.6  # on the face of the wall columns
+	_block(Vector3(lx - 0.12, DECK_Y + 2.2, 0.6), Vector3(lx, DECK_Y + 6.9, 9.6), frame, false, _decor)
+	_block(Vector3(lx - 0.14, DECK_Y + 2.35, 0.8), Vector3(lx - 0.12, DECK_Y + 6.7, 9.4), board, false, _decor)
 	log_title = _label(Vector3(lx - 0.16, DECK_Y + 6.25, 5.1), -PI * 0.5, "", [], 80, 0.008, Color(1.0, 0.8, 0.35))
 	for k in 2:
-		var lc := _label(Vector3(lx - 0.16, DECK_Y + 5.7, 1.2 + k * 4.2), -PI * 0.5, "", [], 46, 0.008,
+		var lc := _label(Vector3(lx - 0.16, DECK_Y + 5.8, 1.3 + k * 4.2), -PI * 0.5, "", [], 36, 0.008,
 				Color(0.85, 0.95, 1.0), 0.0, HORIZONTAL_ALIGNMENT_LEFT)
 		lc.vertical_alignment = VERTICAL_ALIGNMENT_TOP
-		lc.line_spacing = 4.0
+		lc.line_spacing = 2.0
 		log_cols.append(lc)
 	# The last dive's depth chart on a big screen.
 	_block(Vector3(-10.5, DECK_Y + 1.2, Z_MIN), Vector3(2.5, DECK_Y + 7.6, Z_MIN + 0.14), frame, false, _decor)

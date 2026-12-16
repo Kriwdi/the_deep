@@ -29,6 +29,8 @@ func _ready() -> void:
 		_run_camps()
 	elif args.size() > 1 and args[1] == "scooter":
 		_run_scooter()
+	elif args.size() > 1 and args[1] == "logbook":
+		_run_logbook()
 	elif args.size() > 1 and args[1] == "lure":
 		_run_lure()
 	elif args.size() > 1 and args[1] == "menu":
@@ -1200,6 +1202,27 @@ func _run_lure() -> void:
 
 
 ## The dive scooter: on the lobby deck, held, ridden in first and third person.
+func _run_logbook() -> void:
+	await frames(10)
+	var saved = GameState.profile.get("logbook", "")
+	GameState.profile["logbook"] = "reef_fish,sardine,crab,urchin,jelly,moray,turtle"
+	main._start_solo(true)
+	await frames(10)
+	var dv: Dive = main.dive
+	var d: Diver = dv.local_diver
+	var lb := dv.zone as Lobby
+	dv.hud._help.visible = false
+	lb._refresh_records()
+	var eye := Vector3(Lobby.X_MAX - 7.5, Lobby.DECK_Y + 1.7, 5.1)
+	place(d, eye, -PI * 0.5, 0.22)
+	await frames(200)  # let the title card fade
+	await hold(d, eye, Vector3.ZERO, 20)
+	await shot("L0_board", 1)
+	dv.hud.show_message(Loc.t("msg_logbook", [Loc.t("log_manta")]))
+	await shot("L1_message", 1)
+	GameState.profile["logbook"] = saved
+
+
 func _run_scooter() -> void:
 	await frames(10)
 	main._start_solo(true)
