@@ -1146,6 +1146,13 @@ func _run_menu() -> void:
 	GameState.profile["tips"] = ""
 	dv.hud._show_tip("tip_crate")
 	await shot("M6_tip", 30)
+	place(d, d.global_position, PI * 0.9, -0.05)
+	await frames(3)
+	d._ping()
+	await frames(1)
+	await shot("M7_ping", 2)
+	place(d, d.global_position, PI * 0.4, -0.05)
+	await shot("M8_ping_edge", 2)
 	get_tree().quit()
 
 

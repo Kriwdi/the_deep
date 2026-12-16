@@ -63,6 +63,8 @@ func _host() -> void:
 	check(ok, "the Dive Planner takes both divers into the dive")
 	ok = await wait_for(func() -> bool: return main.dive.zone.get_node_or_null("P0") == null, 15.0)
 	check(ok, "client's pickup request removed the item on the host")
+	ok = await wait_for(func() -> bool: return main.dive.get_children().any(func(n: Node) -> bool: return n is PingMarker and n.who == "Client"), 8.0)
+	check(ok, "the client's mark (Q) shows on the host")
 	var crate := main.dive.zone.get_node("C1") as LootCrate
 	ok = await wait_for(func() -> bool: return crate.opened and main.dive.zone.has_node("D1"), 15.0)
 	check(ok and main.dive.zone.has_node("D1"), "client opened a crate: open on the host, contents popped out")
@@ -120,6 +122,7 @@ func _client() -> void:
 	var seed_first: int = GameState.dive_seed
 	var me: Diver = main.dive.local_diver
 	check(me.display_name == "Client" and me.is_local, "own diver is local")
+	me._ping()
 	me.global_position = main.dive.zone.route_point(0.3)
 	var coins_before: int = me.money + me.total_items()
 	main.dive.request_pickup("P0")

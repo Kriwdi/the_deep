@@ -135,6 +135,9 @@ func _ready() -> void:
 	_help.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, 18)
 
 	_build_tip(root)
+	var pings := PingLayer.new()
+	root.add_child(pings)
+	pings.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 	# Menus sit above everything else on screen, over a dimmed view.
 	_dim = ColorRect.new()
@@ -385,6 +388,8 @@ func _update_tips(delta: float) -> void:
 	for o in dive.divers():
 		if o != d and not o.dead and o.oxygen < 30.0:
 			_show_tip("tip_share")
+	if dive.divers().size() > 1 and _under_t > 40.0:
+		_show_tip("tip_ping")
 
 
 ## Shows the tip if this profile has not seen it yet (only one at a time).

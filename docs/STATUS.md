@@ -11,7 +11,8 @@ What exists in the game today, mapped to the GDD. Update this file with every fe
 - **Hits read better**: the screen edge on the side a blow came from flushes red (`screen_fx` `hit_dir`, from `Diver.last_hit_dir`), and the view jolts (`Diver.shake`).
 - **Tips for new divers**: one-time hints (kept in the profile, `tips`) when the moment comes: first time under water, a crate in reach, the first item, the sonar map, getting dark, cold, pressure strain, half the tank gone, a teammate short of air.
 - **Life in the dark**: lurefish (`Wanderer` kind `lure`) drift low over the routes of Zones 4 and 5, near-black fish with needle teeth and a softly pulsing light on a stalk over the head, the first thing you see of them. In Zones 3–5 every moving diver stirs up glowing plankton that flares blue-green and fades behind them.
-- Screenshot mode `lure` (lurefish in the dark and in torchlight, plankton),  ten frames through the stroke, torch, point, holding, three third-person frames; `menu`: main menu with options (English and Hungarian), pause and options in the game.
+- **Marks for the team** (Q): a diver marks the spot under the crosshair (or a point ahead in open water); every peer gets it (`Dive.send_ping`, RPC) as a `PingMarker`, and the HUD's `PingLayer` draws a ring with the diver's name and the distance, through rock and at the screen edge with an arrow when it is out of view. A soft ping sounds at the spot; each diver has one mark at a time, and it fades after 9 s. The net test checks that the client's mark reaches the host.
+- Screenshot mode `lure` (lurefish in the dark and in torchlight, plankton); `stroke`: ten frames through the stroke, torch, point, holding, three third-person frames; `menu`: main menu with options (English and Hungarian), pause and options in the game, a hit, a tip, a mark on and off screen.
 
 ## v0.14 – the Dive Station, more detail
 

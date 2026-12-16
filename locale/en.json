@@ -56,7 +56,7 @@
 	"complete_body": "Deepest point: %.1f m\nTime: %s\nCoins: %d",
 	"sign_safe_room": "SAFE ROOM",
 	"help_title": "CONTROLS",
-	"help_body": "WASD – swim / walk\nMouse – look\nSpace – up / jump / climb out\nC or Ctrl – down\nShift – sprint (more oxygen)\nF – flashlight\nE – interact / pick up / open\nE on a teammate – share oxygen\n1–5 – take out the item in that slot (again: put it away)\nE with an item in hand – use it\nMouse wheel – select a slot,  G – drop it\nSupplies are in sunken crates: look for the trickle of air bubbles\nTreasure counts once it reaches a safe room\nM – sonar map\nFallen? Your spirit follows a teammate (left click: next, mouse: look around)\nF1 – language\nH – show / hide controls\nEsc – menu",
+	"help_body": "WASD – swim / walk\nMouse – look\nSpace – up / jump / climb out\nC or Ctrl – down\nShift – sprint (more oxygen)\nF – flashlight\nE – interact / pick up / open\nE on a teammate – share oxygen\n1–5 – take out the item in that slot (again: put it away)\nE with an item in hand – use it\nMouse wheel – select a slot,  G – drop it\nQ – mark a spot for the team\nSupplies are in sunken crates: look for the trickle of air bubbles\nTreasure counts once it reaches a safe room\nM – sonar map\nFallen? Your spirit follows a teammate (left click: next, mouse: look around)\nF1 – language\nH – show / hide controls\nEsc – menu",
 	"prompt_share": "%s",
 	"msg_revived_other": "%s is back with the team!",
 	"msg_share_low": "Not enough oxygen to share",
@@ -283,5 +283,6 @@
 	"tip_cold": "The water is cold down here and you are losing heat. A safe room or a warming pack warms you up again.",
 	"tip_strain": "Pressure strain builds up the deeper and longer you dive. Rest in air (an air pocket or a safe room) to let it ease.",
 	"tip_o2": "Half the tank is gone. Air pockets and safe rooms refill it; oxygen canisters help on the way.",
-	"tip_share": "A teammate is short of air: look at them and press E to share your oxygen."
+	"tip_share": "A teammate is short of air: look at them and press E to share your oxygen.",
+	"tip_ping": "Found something? Look at it and press Q: your team sees the mark and how far it is."
 }

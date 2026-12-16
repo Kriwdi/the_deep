@@ -79,6 +79,7 @@ var arms: FPArms
 var bubbles: GPUParticles3D
 var _plankton: GPUParticles3D  # glowing plankton stirred up in the dark zones
 var _plank_prev := Vector3.ZERO
+var _last_ping := -10000
 var _fp_bubbles: Array[GPUParticles3D] = []  # first person: out of the regulator on both sides of the mask
 var name_tag: Label3D
 var ghost: GhostMermaid
@@ -247,6 +248,26 @@ func _make_bubbles(size: float = 0.055, amount: int = 44) -> GPUParticles3D:
 ## the breathing sound for the local player.
 ## Tiny blue-green sparks that flare where a diver moves through the dark
 ## water of Zones 3–5 and fade a moment later.
+## Marks the spot under the crosshair (or a point ahead in open water)
+## for the whole team.
+func _ping() -> void:
+	var now := Time.get_ticks_msec()
+	if now - _last_ping < 600:
+		return
+	_last_ping = now
+	var from := camera.global_position
+	var dir := -camera.global_transform.basis.z
+	var q := PhysicsRayQueryParameters3D.create(from, from + dir * 90.0)
+	q.exclude = [get_rid()]
+	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	var pos: Vector3 = hit.position - dir * 0.3 if hit else from + dir * 25.0
+	var dv := get_tree().get_first_node_in_group("dive")
+	if dv:
+		dv.send_ping(peer_id, pos)
+	if arms and fps_view:
+		arms.poke()
+
+
 func _make_plankton() -> GPUParticles3D:
 	var p := GPUParticles3D.new()
 	p.amount = 70
@@ -345,6 +366,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event.is_action_pressed("flashlight"):
 		set_flashlight(not flashlight_on)
+	elif event.is_action_pressed("ping"):
+		_ping()
 	elif event.is_action_pressed("interact"):
 		if focus and is_instance_valid(focus):
 			if arms:

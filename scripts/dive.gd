@@ -209,6 +209,26 @@ func _bank(completed: bool) -> void:
 # ---------------------------------------------------------------- death and recall
 
 ## A diver died here: every peer puts its remains on the floor below.
+## A diver marks a spot for the whole team (PingMarker), one at a time each.
+func send_ping(peer: int, pos: Vector3) -> void:
+	_rpc_ping.rpc(peer, pos)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _rpc_ping(peer: int, pos: Vector3) -> void:
+	var old := get_node_or_null("Ping%d" % peer)
+	if old:
+		old.name = "PingOld"
+		old.queue_free()
+	var m := PingMarker.new()
+	m.name = "Ping%d" % peer
+	m.suit_color = Net.color_of(peer)
+	m.who = Net.name_of(peer)
+	add_child(m)
+	m.global_position = pos
+	Sfx.play_at("sonar", pos, -14.0, 2.2, 30.0, 400.0)
+
+
 func announce_remains(peer: int, pos: Vector3, yaw: float) -> void:
 	_rpc_remains.rpc(peer, pos, yaw)
 

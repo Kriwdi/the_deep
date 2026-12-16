@@ -56,7 +56,7 @@
 	"complete_body": "Legnagyobb mélység: %.1f m\nIdő: %s\nGyűjtött érmék: %d",
 	"sign_safe_room": "BIZTONSÁGI KAMRA",
 	"help_title": "IRÁNYÍTÁS",
-	"help_body": "WASD – úszás / járás\nEgér – körülnézés\nSzóköz – felfelé / ugrás / kimászás\nC vagy Ctrl – lefelé\nShift – gyorsúszás (több oxigént fogyaszt)\nF – lámpa\nE – felvétel / kinyitás / használat\nE egy társon – oxigén átadása\n1–5 – a táska adott helyén lévő tárgy elővétele (újra: elrakás)\nE, ha tárgy van a kezedben – használat\nGörgő – hely kiválasztása,  G – eldobás\nA készletek elsüllyedt ládákban vannak: figyeld a felszálló buborékokat\nA kincs akkor számít, ha beviszed egy biztonsági kamrába\nM – szonártérkép\nHa elestél: a szellemed egy társadat követi (bal klikk: következő társ, egér: körülnézés)\nF1 – nyelvváltás\nH – irányítás elrejtése\nEsc – menü",
+	"help_body": "WASD – úszás / járás\nEgér – körülnézés\nSzóköz – felfelé / ugrás / kimászás\nC vagy Ctrl – lefelé\nShift – gyorsúszás (több oxigént fogyaszt)\nF – lámpa\nE – felvétel / kinyitás / használat\nE egy társon – oxigén átadása\n1–5 – a táska adott helyén lévő tárgy elővétele (újra: elrakás)\nE, ha tárgy van a kezedben – használat\nGörgő – hely kiválasztása,  G – eldobás\nQ – hely megjelölése a csapatnak\nA készletek elsüllyedt ládákban vannak: figyeld a felszálló buborékokat\nA kincs akkor számít, ha beviszed egy biztonsági kamrába\nM – szonártérkép\nHa elestél: a szellemed egy társadat követi (bal klikk: következő társ, egér: körülnézés)\nF1 – nyelvváltás\nH – irányítás elrejtése\nEsc – menü",
 	"prompt_share": "%s",
 	"msg_revived_other": "%s újra a csapattal van!",
 	"msg_share_low": "Neked sincs elég oxigéned",
@@ -283,5 +283,6 @@
 	"tip_cold": "Hideg a víz idelent, és fázol. Egy biztonságos teremben vagy egy kézmelegítővel újra átmelegszel.",
 	"tip_strain": "A nyomásterhelés annál nagyobb, minél mélyebbre és tovább merülsz. Pihenj levegőn (légzsákban vagy biztonságos teremben), hogy enyhüljön.",
 	"tip_o2": "Elfogyott a palack fele. A légzsákok és a biztonságos termek feltöltik; útközben az oxigénpalackok segítenek.",
-	"tip_share": "Egy társadnak fogy a levegője: nézz rá, és E-vel adj neki a te oxigénedből."
+	"tip_share": "Egy társadnak fogy a levegője: nézz rá, és E-vel adj neki a te oxigénedből.",
+	"tip_ping": "Találtál valamit? Nézz rá, és nyomd meg a Q-t: a csapatod látja a jelet és a távolságát."
 }
