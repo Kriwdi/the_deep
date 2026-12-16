@@ -18,6 +18,9 @@ const STAGES := {
 	5: ["city", "caldera"],
 }
 
+## The first world of every stage (the tests' default route).
+const CLASSIC := {2: "wrecks", 3: "mine", 4: "abyss"}
+
 ## The colour of each world on charts and cards.
 const COLORS := {
 	"reef": Color(0.35, 0.85, 0.95),
@@ -54,9 +57,61 @@ static func roll(seed_value: int, picks: Dictionary = {}) -> Dictionary:
 	return out
 
 
+## The first worlds keep their old per-stage locale keys.
+const OLD := {"reef": 1, "wrecks": 2, "mine": 3, "abyss": 4, "city": 5}
+
+
+static func depths(id: String) -> String:
+	return Loc.t("zone_depths_%d" % OLD[id]) if OLD.has(id) else Loc.t("biome_depths_" + id)
+
+
+static func goal(id: String) -> String:
+	if id == "reef":
+		return Loc.t("goal")
+	return Loc.t("goal_%d" % OLD[id]) if OLD.has(id) else Loc.t("goal_" + id)
+
+
+static func supply_msg(id: String) -> String:
+	return Loc.t("msg_supply_%d" % OLD[id]) if OLD.has(id) else Loc.t("msg_supply_" + id)
+
+
+## What waits below the hatch (shown when a zone is completed).
+static func next_text(id: String) -> String:
+	return Loc.t("complete_next_%d" % (OLD[id] - 1)) if OLD.has(id) else Loc.t("next_" + id)
+
+
+## Prefix of the zone's sign text keys.
+static func sign_prefix(id: String) -> String:
+	if id == "reef":
+		return "sign_"
+	return "sign%d_" % OLD[id] if OLD.has(id) else "sign_%s_" % id
+
+
+static func stage_of(id: String) -> int:
+	for st in STAGES:
+		if id in STAGES[st]:
+			return st
+	return 1
+
+
 static func color(id: String) -> Color:
 	return COLORS.get(id, Color(0.6, 0.9, 1.0))
 
 
 static func title(id: String) -> String:
 	return Loc.t("biome_" + id)
+
+
+## Name of a stage for menus, following the host's picks: the picked world,
+## or both worlds when the seed decides ("Twilight Wrecks / Kelp Forest").
+static func stage_label(stage: int) -> String:
+	var pick := GameState.route_pick(4 if stage == 5 else stage)
+	var opts: Array = STAGES.get(stage, ["reef"])
+	if opts.size() == 1:
+		return title(opts[0])
+	if pick != "auto":
+		return title(of(stage, {4: pick}) if stage == 5 else pick)
+	var names: Array[String] = []
+	for o in opts:
+		names.append(title(o))
+	return " / ".join(names)

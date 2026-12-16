@@ -17,6 +17,7 @@ Every push to `main` is tested and built by GitHub Actions:
 - **Irányítás:** a játékban a **H** gomb mutatja; **F1** váltja a nyelvet (magyar/angol); **Esc** a menü. A táska 5 helyes: **1–5** előveszi (kézbe) az adott helyen lévő tárgyat, **E** használja, görgővel választasz, **G**-vel eldobod. **Q**-val megjelölöd, amire nézel (a csapat látja); a víz alatti robogót kézben tartva lenyomott **E**-vel vezeted. A **Beállítások** menüben állítható a látószög, az egérérzékenység, a fordított egér, a fejmozgás, a teljes képernyő és a V-Sync. Ha valamire nézel, csak a neve jelenik meg, közelről pedig körvonalat kap.
 - **Cél:** a mély cenote biztonsági kamrájában lévő zsiliphez 3 energiacella kell. Ezeket minden merülésnél máshol rejti el a pálya (mellékbarlangok, roncs, romok, légbuborék…). A kincs csak akkor számít, ha beviszed egy biztonsági kamrába.
 - **Zónák:** ha a csapat bekapcsolta a zsilipet, a host a *Lemerülés* gombbal továbbviszi mindenkit a következő zónába (a táska tartalma megmarad). A főmenüben a kezdő zóna is választható.
+- **Világok:** a 2–4. szakasznak két-két világa van, a merülés magja dönt, melyik jön (a Merülés-tervezőben a host rögzítheti): Alkonyati roncsok vagy Hínárerdő (hullámzás, tűzanemónák, robbanó gázhólyagok), Barlangmélyek vagy Fagyott árok (fagypont alatti víz, brinikulák, lezuhanó jégcsapok, meleg források), Éjféli mélység vagy Parázshasadék (lávarepedések, gejzírek, lávabombát szóró vulkánok). Az 5. a 4.-et követi: a mélység után Az elveszett város, a hasadék után A kráter szíve, ahol a vulkán belsejében felfelé kell feljutni.
 - **Ládák:** faláda, rozsdás láda, sárga búvártáska (jobb felszerelés) és kincsesláda (csak értékek). E-vel nyitod, a tartalom a fedél felnyílása után emelkedik ki.
 - **Ha beragadnál:** a játék magától kiszabadít, de az Esc menüben is van „Beragadtam” gomb.
 - **Lobby:** az egyéni játék és a hostolás is egy zárt, beltéri merülőbázison indul. Van benne edzőmedence 20 méteres mélykúttal, ugrótorony (a csobbanásmérő méri a magasságot), karikapálya stopperrel, kagylók a medence és a kút alján, harang, felszerelésfal, akvárium, rekordtábla, az utolsó merülés mélységgrafikonja egy nagy kijelzőn és a befejezések vitrinje. A host a medence melletti *Merülés-tervezőnél* (E) állítja be a nehézséget és a kezdő zónát, és ott indítja a merülést mindenkinek. Ha a csapat odaveszett, a statisztika grafikonon mutatja, ki mikor milyen mélyen járt.
@@ -50,9 +51,9 @@ Every push to `main` is tested and built by GitHub Actions:
 
 - Engine: Godot **4.3** (standard build, GDScript). Open `project.godot`.
 - Run the automated test: `godot --headless --path . res://tests/smoke_test.tscn` (exit code 0 = all checks pass).
-- Stuck test (a bot swims every route and tunnel): `godot --headless --path . res://tests/stuck_test.tscn -- <seed> [z2|z3|z4|z5]` (`z2` = Zone 2 … `z5` = Zone 5).
-- Hole test (no way out of the level into the void): `godot --headless --path . res://tests/hole_test.tscn -- <seed> [z2|z3|z4|z5]`.
-- Top-down map of a seed: `godot --headless --path . --script res://tools/map_preview.gd -- <seed> map.png [zone]`.
+- Stuck test (a bot swims every route and tunnel): `godot --headless --path . res://tests/stuck_test.tscn -- <seed> [z2|z3|z4|z5] [w=<world>]` (`z2` = Zone 2 … `z5` = Zone 5; `w=kelp|ice|rift|caldera` = that stage's other world).
+- Hole test (no way out of the level into the void): `godot --headless --path . res://tests/hole_test.tscn -- <seed> [z2|z3|z4|z5] [w=<world>]`.
+- Top-down map of a seed: `godot --headless --path . --script res://tools/map_preview.gd -- <seed> map.png [zone] [world]`.
 - Network test: start `godot --headless --path . res://tests/net_test.tscn -- host` and then `... -- client` in a second terminal.
 - Regenerate sounds: `python3 tools/gen_audio.py` (needs numpy).
 - Render review screenshots (needs a display): `godot --path . res://tests/screenshots.tscn -- /some/output/dir`.

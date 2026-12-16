@@ -1,6 +1,6 @@
 extends SceneTree
 ## Top-down map of a zone layout for reviewing level shape:
-##   godot --headless --path . --script res://tools/map_preview.gd -- <seed> <out.png> [zone]
+##   godot --headless --path . --script res://tools/map_preview.gd -- <seed> <out.png> [zone] [world]
 ## Water is shaded by depth, land by height; tunnels are drawn in red.
 
 func _init() -> void:
@@ -9,7 +9,8 @@ func _init() -> void:
 	var out := args[1] if args.size() > 1 else "user://map.png"
 	var lay := ZoneLayout.new()
 	var zone := int(args[2]) if args.size() > 2 else 1
-	lay.generate(seed_value, zone)
+	var world := args[3] if args.size() > 3 else ""  # a Biome id (kelp, ice, rift, caldera)
+	lay.generate(seed_value, zone, world)
 	var deep := 60.0 if zone == 1 else (126.0 if zone == 2 else 192.0 if zone == 3 else 260.0 if zone == 4 else 330.0)
 	var scale := 1.0  # metres per pixel
 	var w := int((ZoneLayout.X_MAX - ZoneLayout.X_MIN) / scale)

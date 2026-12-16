@@ -23,6 +23,10 @@ func build() -> void:
 	_outcrops()
 	if z.zone_index >= 2:
 		_wall_glow()
+	if z.world:
+		_scenes(int(z.world.scene_count()), z.world.detail_scene)
+		_notes()
+		return
 	match z.zone_index:
 		1:
 			_scenes(9, _reef_scene)
@@ -196,6 +200,8 @@ func _outcrops() -> void:
 func _wall_glow() -> void:
 	var palette: Array = [[Color(0.2, 0.85, 0.8), Color(0.45, 0.6, 1.0)], [Color(0.3, 1.0, 0.85), Color(0.6, 0.95, 1.0)],
 			[Color(0.35, 0.45, 1.0), Color(0.75, 0.35, 1.0)], [Color(0.95, 0.85, 0.45), Color(0.4, 1.0, 0.7)]][z.zone_index - 2]
+	if z.world:
+		palette = z.world.wall_glow()
 	var mms: Array[MultiMesh] = []
 	var xforms: Array = [[], []]
 	var lights := 0

@@ -2,7 +2,7 @@ extends Node
 ## Can a diver get stuck anywhere? A bot swims both routes and both cave
 ## tunnels, is pushed into walls at random spots, and is wedged on purpose
 ## to check that the unstuck logic frees it. Run headless:
-##   godot --headless --path . res://tests/stuck_test.tscn [-- <seed> [wedge]]
+##   godot --headless --path . res://tests/stuck_test.tscn [-- <seed> [wedge]] [z2..z5] [w=<world>]
 ## Exits with code 0 when every check passes.
 
 var main: Node
@@ -71,7 +71,8 @@ func _report_blockers() -> void:
 	q.exclude = [d.get_rid()]
 	for hit in d.get_world_3d().direct_space_state.intersect_shape(q, 12):
 		var c: Object = hit.collider
-		print("      touching ", c.get_path() if c is Node else c)
+		print("      touching ", c.get_path() if c is Node else c, (" at %s scale %s" % [(c as Node3D).global_position, (c as Node3D).scale]) if c is Node3D else "")
+	print("      floor here ", z.floor_height(d.global_position.x, d.global_position.z), " roof ", z.roof_height(d.global_position.x, d.global_position.z))
 
 
 func _run() -> void:
@@ -80,17 +81,34 @@ func _run() -> void:
 	var zone_i := 2 if args.has("z2") else 3 if args.has("z3") else 4 if args.has("z4") else 5 if args.has("z5") else 1
 	for zf in ["z2", "z3", "z4", "z5"]:
 		args.erase(zf)
+	# "w=kelp" etc. forces that world on its stage (and the stage itself).
+	var route := {}
+	for a: String in args.duplicate():
+		if a.begins_with("w="):
+			var w := a.substr(2)
+			for st: int in Biome.STAGES:
+				if w in Biome.STAGES[st]:
+					zone_i = st
+					route[st] = w
+					if st == 5:
+						route[4] = "rift" if w == "caldera" else "abyss"
+			args.erase(a)
 	await get_tree().process_frame
 	Net.start_solo()
 	GameState.new_seed()
 	if args.size() > 0:
 		GameState.dive_seed = int(args[0])
-	main._begin(main._new_data(GameState.dive_seed, zone_i))
+	main._begin(main._new_data(GameState.dive_seed, zone_i, route if not route.is_empty() else Biome.CLASSIC))
 	await physics(10)
 	Engine.max_physics_steps_per_frame = 16
 	Engine.time_scale = 4.0
 	d = main.dive.local_diver
 	z = main.dive.zone
+	# The Kelp Forest's swell throws the bot off its line; this test is about
+	# the level's shape, so calm the water.
+	var swell := z.get_node_or_null("Hazards/Swell")
+	if swell:
+		swell.queue_free()
 	d.message.connect(func(t: String) -> void:
 		if t == Loc.t("msg_unstuck"):
 			unstuck_count += 1)

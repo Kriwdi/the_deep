@@ -91,7 +91,7 @@ func _ready() -> void:
 func snapshot() -> Dictionary:
 	return {"seed": GameState.dive_seed, "difficulty": GameState.difficulty(),
 			"time_of_day": atmosphere.time_of_day, "elapsed": elapsed, "taken": taken,
-			"cells_in": cells_in, "zone": zone.zone_index}
+			"cells_in": cells_in, "zone": zone.zone_index, "route": GameState.route}
 
 
 # ---------------------------------------------------------------- divers
@@ -464,8 +464,8 @@ func _rpc_set_cells(n: int) -> void:
 			hud.show_title(Loc.t("core_wakes"), Loc.t("core_title"), Loc.t("core_sub"), 1.2)
 		elif hud:
 			var nz := zone.zone_index + 1
-			hud.show_title(Loc.t("veil_open"), Loc.t("zone_short_%d" % nz),
-					Loc.t("zone_depths_%d" % nz), 1.2)
+			var nb := Biome.of(nz, GameState.route)
+			hud.show_title(Loc.t("veil_open"), Biome.title(nb), Biome.depths(nb), 1.2)
 	if hud:
 		hud.show_message(Loc.t("msg_hatch_ready") if n >= Zone.CELLS_NEEDED else Loc.t("msg_cells_in", [n, Zone.CELLS_NEEDED]))
 	zone._refresh_signs()

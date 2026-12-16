@@ -81,6 +81,14 @@ func apply_volume() -> void:
 
 
 ## Crossfades to a music loop (assets/music/<name>.wav); "" fades out.
+## The music of a world: the first five keep their per-stage tracks.
+static func music_for(biome: String) -> String:
+	if Biome.OLD.has(biome):
+		return "music_z%d" % Biome.OLD[biome]
+	var n := "music_" + biome
+	return n if ResourceLoader.exists("res://assets/music/%s.wav" % n) else "music_z%d" % Biome.stage_of(biome)
+
+
 func set_music(n: String) -> void:
 	if n == _music_name:
 		return
@@ -91,7 +99,11 @@ func set_music(n: String) -> void:
 	if n == "" or not ResourceLoader.exists(path):
 		p.stop()
 		return
-	var s := (load(path) as AudioStreamWAV).duplicate() as AudioStreamWAV
+	var src := load(path) as AudioStreamWAV
+	if src == null:
+		p.stop()
+		return
+	var s := src.duplicate() as AudioStreamWAV
 	s.loop_mode = AudioStreamWAV.LOOP_FORWARD
 	s.loop_begin = 0
 	s.loop_end = int(s.get_length() * s.mix_rate)
@@ -173,7 +185,7 @@ func update(d: Diver, delta: float) -> void:
 			if p.stream:
 				p.play()
 	if d.zone:
-		set_music("music_lobby" if d.zone.zone_index == 0 else "music_z%d" % d.zone.zone_index)
+		set_music("music_lobby" if d.zone.zone_index == 0 else Sfx.music_for(d.zone.biome))
 	var under := d.underwater and not d.dead
 	var depth := d.depth()
 	var target := {
@@ -208,6 +220,7 @@ func _ambient(d: Diver, delta: float) -> void:
 		return
 	_amb_t = randf_range(10.0, 26.0)
 	var zi := d.zone.zone_index
+	var bi := d.zone.biome
 	var a := randf() * TAU
 	var far := d.global_position + Vector3(cos(a), randf_range(-0.3, 0.2), sin(a)) * randf_range(25.0, 45.0)
 	var near := d.global_position + Vector3(cos(a), 0.4, sin(a)) * randf_range(6.0, 14.0)
@@ -215,6 +228,25 @@ func _ambient(d: Diver, delta: float) -> void:
 		if d.current_pocket != null:
 			play_at("drip", near, -6.0, randf_range(0.85, 1.2), 3.0, 30.0)
 		return
+	match bi:
+		"kelp":
+			if randf() < 0.5:
+				play_at("song", far, -6.0, randf_range(1.1, 1.3), 30.0, 400.0)
+			else:
+				play_at("hiss", far * 0.5 + near * 0.5, -10.0, randf_range(0.5, 0.7), 10.0, 100.0)
+			return
+		"ice":
+			if randf() < 0.6:
+				play_at("creak", far, -4.0, randf_range(1.3, 1.6), 14.0, 160.0)
+			else:
+				play_at("snap", far * 0.5 + near * 0.5, -8.0, randf_range(1.2, 1.5), 10.0, 120.0)
+			return
+		"rift", "caldera":
+			if randf() < 0.6:
+				play_at("rocks", far, -4.0, randf_range(0.45, 0.6), 18.0, 200.0)
+			else:
+				play_at("hiss", far * 0.5 + near * 0.5, -6.0, randf_range(0.6, 0.85), 10.0, 100.0)
+			return
 	match zi:
 		1:
 			if randf() < 0.35:

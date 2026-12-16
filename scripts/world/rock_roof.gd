@@ -26,6 +26,8 @@ var follow := false
 var lifts: Array[Vector4] = []
 ## Share of cells that grow a stalactite.
 var tip_chance := 0.05
+var color := Color(0.42, 0.4, 0.38)
+var tip_len := Vector2(0.8, 2.6)  # stalactite (or icicle) lengths
 
 var _noise := FastNoiseLite.new()
 var _crag := FastNoiseLite.new()
@@ -106,7 +108,7 @@ func _chunk(x0: int, z0: int, x1: int, z1: int, nx: int, grow: PackedByteArray, 
 	var st := MeshLib.begin()
 	var faces := PackedVector3Array()
 	var any := false
-	var col := Color(0.42, 0.4, 0.38)
+	var col := color
 	var rng := RandomNumberGenerator.new()
 	rng.seed = zone.seed_value * 31 + x0 * 977 + z0
 	var tips: Array = []
@@ -137,7 +139,7 @@ func _chunk(x0: int, z0: int, x1: int, z1: int, nx: int, grow: PackedByteArray, 
 	# Stalactites: short, so they never close a passage.
 	for t in tips:
 		var top := Vector3(t.x, height(t.x, t.z) + 0.5, t.z)
-		var len := rng.randf_range(0.8, 2.6)
+		var len := rng.randf_range(tip_len.x, tip_len.y)
 		if follow:
 			len = minf(len, zone.layout.headroom(t.x, t.z) * 0.22)
 		var r := len * rng.randf_range(0.18, 0.28)

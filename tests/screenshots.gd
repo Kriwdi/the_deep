@@ -57,6 +57,8 @@ func _ready() -> void:
 		_run_surface()
 	elif args.size() > 1 and args[1] == "bubbles":
 		_run_bubbles()
+	elif args.size() > 2 and args[1] == "world":
+		_run_world(args[2])
 	else:
 		_run()
 
@@ -1396,3 +1398,77 @@ func _run_scooter() -> void:
 		await get_tree().physics_frame
 	await shot("K4_riding_side", 1)
 	get_tree().quit()
+
+
+## One of the alternative worlds (Biome): "world kelp|ice|rift|caldera".
+## The arrival title, first-person views along the route and a close look at
+## each of its set pieces and hazards.
+func _run_world(w: String) -> void:
+	await frames(10)
+	var stage := Biome.stage_of(w)
+	GameState.settings["start_zone"] = stage
+	GameState.settings["route_picks"] = {str(stage): w, "4": "rift" if w == "caldera" else GameState.route_pick(4)}
+	main._start_solo(false)
+	GameState.settings["start_zone"] = 1
+	GameState.settings["route_picks"] = {}
+	await frames(5)
+	var dv: Dive = main.dive
+	var d: Diver = dv.local_diver
+	var z: Zone = dv.zone
+	dv.hud._help.visible = false
+	var sp := d.global_position
+	place(d, sp, z.spawn_yaw, -0.1)
+	d.mode = Diver.Mode.SWIM
+	d.set_flashlight(true)
+	await hold(d, sp, Vector3.ZERO, 70)
+	await shot("W0_%s_title" % w, 1)
+	await hold(d, sp, Vector3.ZERO, 260)
+	await shot("W1_%s_arrival" % w, 1)
+	for k in 3:
+		var t: float = [0.12, 0.3, 0.45][k]
+		var p := z.route_point(t)
+		var ahead := z.route_point(t + 0.03)
+		place(d, p, atan2(-(ahead.x - p.x), -(ahead.z - p.z)), -0.08)
+		await hold(d, p, Vector3.ZERO, 50)
+		await shot("W2_%s_route_%d" % [w, k], 1)
+	var cam := Camera3D.new()
+	cam.far = 500.0
+	z.add_child(cam)
+	cam.current = true
+	var entries: Dictionary = {
+		"kelp": [["habitat", 16.0, 6.0], ["stinger", 4.0, 2.0], ["gas_pod", 3.0, 1.2]],
+		"ice": [["drill_camp", 14.0, 5.0], ["brinicle", 9.0, 6.0], ["icicle", 6.0, -3.0], ["warm_seep", 5.0, 2.5]],
+		"rift": [["ember_cone", 26.0, 10.0], ["lander", 9.0, 3.0], ["lava_crack", 6.0, 3.0], ["geyser", 7.0, 3.0]],
+		"caldera": [["ember_cone", 26.0, 10.0], ["fixed_line", 12.0, 5.0], ["lava_crack", 6.0, 3.0], ["rockfall", 8.0, -2.0]],
+	}
+	for e: Array in entries.get(w, []):
+		var target: Node3D = null
+		for n in get_tree().get_nodes_in_group("creature"):
+			if n.get_meta("log", "") == e[0] and n is Node3D:
+				target = n
+				break
+		if target == null:
+			print("no ", e[0])
+			continue
+		var c := target.global_position
+		if target is MeshInstance3D and (target as MeshInstance3D).mesh:
+			c = target.global_transform * (target as MeshInstance3D).mesh.get_aabb().get_center()
+		var dist: float = e[1]
+		var best := c + Vector3(dist, e[2], 0)
+		for k in 8:
+			var a := TAU * k / 8.0
+			var q := c + Vector3(cos(a) * dist, e[2], sin(a) * dist)
+			if q.y > z.floor_height(q.x, q.z) + 1.5 and q.y < z.roof_height(q.x, q.z) - 1.0:
+				best = q
+				break
+		cam.global_position = best
+		cam.look_at(c + Vector3(0, 0.5, 0), Vector3.UP)
+		d.global_position = best + Vector3(0, -1.5, 0)
+		# Fire the timed hazards so the shot shows them working.
+		if target is Geyser:
+			(target as Geyser).phase = (target as Geyser).period - fposmod(WorldBuilder.clock(get_tree()), (target as Geyser).period) - 1.2
+		if target is EmberCone:
+			var ec := target as EmberCone
+			ec.phase = ec.period - fposmod(WorldBuilder.clock(get_tree()), ec.period) - EmberCone.FLIGHT * 0.5 - 0.6
+		await frames(40)
+		await shot("W3_%s_%s" % [w, e[0]], 1)

@@ -169,10 +169,11 @@ func _ready() -> void:
 		show_title(Loc.t("lobby_top"), Loc.t("lobby_title"), Loc.t("lobby_sub"), 1.0)
 		show_message(Loc.t("lobby_goal"))
 		return
-	show_title(Loc.t("zone_title_top", [zi]), Loc.t("zone_short_%d" % zi), Loc.t("zone_depths_%d" % zi), 1.5)
-	show_message(Loc.t("goal") if zi == 1 else Loc.t("goal_%d" % zi))
+	var bi: String = dive.zone.biome
+	show_title(Loc.t("zone_title_top", [zi]), Biome.title(bi), Biome.depths(bi), 1.5)
+	show_message(Biome.goal(bi))
 	if dive.zone.supply_crate and not dive.zone.supply_crate.opened:
-		show_message(Loc.t("msg_supply_%d" % mini(zi, Zone.LAST_ZONE)))
+		show_message(Biome.supply_msg(bi))
 
 
 ## A big centred title card that fades in, holds and fades out: the zone's
@@ -686,10 +687,29 @@ func _rebuild_overlay() -> void:
 					GameState.cycle_difficulty()
 					_rebuild_overlay())
 				_text(Loc.t("planner_diff_" + str(GameState.settings.get("difficulty", "normal"))))
-				_button(Loc.t("planner_zone", [GameState.start_zone(), Loc.t("zone_short_%d" % GameState.start_zone())]), func() -> void:
+				_button(Loc.t("planner_zone", [GameState.start_zone(), Biome.stage_label(GameState.start_zone())]), func() -> void:
 					GameState.cycle_start_zone()
 					_rebuild_overlay())
-				_text(Loc.t("zone_depths_%d" % GameState.start_zone()))
+				var sz := GameState.start_zone()
+				var sp := GameState.route_pick(4 if sz == 5 else sz)
+				_text(Biome.depths(Biome.of(sz, {4: sp}) if sz == 5 else sp) if sp != "auto" and sz > 1 else Loc.t("zone_depths_%d" % sz))
+				var rr := HBoxContainer.new()
+				rr.add_theme_constant_override("separation", 8)
+				_overlay_box.add_child(rr)
+				for stg in [2, 3, 4]:
+					var pick := GameState.route_pick(stg)
+					var rb := Button.new()
+					rb.text = Loc.t("planner_route", [stg, Loc.t("route_auto") if pick == "auto" else Biome.title(pick)])
+					if stg == 4 and pick != "auto":
+						rb.text += " → " + Biome.title(Biome.of(5, {4: pick}))
+					rb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+					rb.clip_text = true
+					rb.add_theme_font_size_override("font_size", 15)
+					rb.pressed.connect(func() -> void:
+						GameState.cycle_route(stg)
+						_rebuild_overlay())
+					rr.add_child(rb)
+				_text(Loc.t("planner_route_hint"))
 				var b := Button.new()
 				b.text = Loc.t("btn_start_dive")
 				b.custom_minimum_size = Vector2(0, 58)
@@ -725,7 +745,7 @@ func _rebuild_overlay() -> void:
 			if zi >= Zone.LAST_ZONE:
 				_run_stats()
 			if zi < Zone.LAST_ZONE:
-				_text(Loc.t("complete_next_%d" % zi))
+				_text(Biome.next_text(Biome.of(zi + 1, GameState.route)))
 				if host:
 					_button(Loc.t("btn_descend"), func() -> void: _app().host_next_zone())
 				else:

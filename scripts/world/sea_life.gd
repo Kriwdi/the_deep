@@ -253,9 +253,9 @@ static func starfish_mesh(variant: int) -> ArrayMesh:
 
 
 ## Sea anemone: column and a crown of tentacles (sway shader, glowing tips).
-static func anemone_mesh(variant: int) -> ArrayMesh:
-	return MeshLib.cached("anem%d" % variant, func() -> ArrayMesh:
-		var base: Color = [Color(0.95, 0.4, 0.6), Color(0.6, 0.35, 0.95), Color(0.3, 0.85, 0.7)][variant % 3]
+static func anemone_mesh(variant: int, col: Color = Color(-1, 0, 0)) -> ArrayMesh:
+	return MeshLib.cached("anem%d%s" % [variant, "" if col.r < 0.0 else str(col)], func() -> ArrayMesh:
+		var base: Color = [Color(0.95, 0.4, 0.6), Color(0.6, 0.35, 0.95), Color(0.3, 0.85, 0.7)][variant % 3] if col.r < 0.0 else col
 		var st := MeshLib.begin()
 		MeshLib.tube_into(st, [Vector3(0, 0, 0), Vector3(0, 0.12, 0), Vector3(0, 0.2, 0)], [0.12, 0.1, 0.13], 12, base.darkened(0.4), base.darkened(0.2), false)
 		for i in 34:

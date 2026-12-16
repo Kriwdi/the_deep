@@ -429,7 +429,7 @@ func _run() -> void:
 
 	# Zone 2: complete Zone 1 and go down with the bag.
 	Net.start_solo()
-	main._begin(main._new_data(4242, 1))
+	main._begin(main._new_data(4242, 1, Biome.CLASSIC))
 	await wait(1.0)
 	dv = main.dive
 	d = dv.local_diver
@@ -608,5 +608,65 @@ func _run() -> void:
 	main.leave_to_menu()
 	await wait(0.5)
 
+	await _worlds()
 	print("\n%d failure(s)" % failures)
 	get_tree().quit(1 if failures > 0 else 0)
+
+
+## The second world of every stage builds, plays its own music and its own
+## hazards work; the Caldera Heart climbs.
+func _worlds() -> void:
+	var r1 := Biome.roll(777)
+	check(Biome.roll(777) == r1 and Biome.of(2, r1) in Biome.STAGES[2], "the route is rolled from the seed (%s)" % r1)
+	check(Biome.roll(777, {"3": "ice"})[3] == "ice" and Biome.of(5, {4: "rift"}) == "caldera", "the host's picks fix a stage; the caldera follows the rift")
+	var route := {2: "kelp", 3: "ice", 4: "rift"}
+	for w in ["kelp", "ice", "rift", "caldera"]:
+		var st := Biome.stage_of(w)
+		Net.start_solo()
+		main._begin(main._new_data(5151, st, route))
+		await wait(1.0)
+		var dv: Dive = main.dive
+		var d: Diver = dv.local_diver
+		var z: Zone = dv.zone
+		check(z.biome == w and z.world != null and z.zone_index == st, "stage %d builds the %s world" % [st, w])
+		check(Sfx._music_name == "music_" + w, "the %s has its own music (%s)" % [w, Sfx._music_name])
+		d.health = 100.0
+		match w:
+			"kelp":
+				check(z.get_node_or_null("Hazards/Swell") != null, "the swell sweeps the kelp forest")
+				var pods := z.find_children("*", "GasPod", true, false)
+				check(pods.size() > 5 and z.find_children("*", "StingerPatch", true, false).size() > 5, "gas pods and fire anemones grow there")
+				var gp: GasPod = pods[0]
+				d.global_position = gp.global_position + Vector3(1.2, 1.0, 0)
+				d.velocity = Vector3.ZERO
+				await wait(1.6)
+				check(d.health < 100.0, "a gas pod bursts next to a diver (%.0f)" % d.health)
+			"ice":
+				check(z.water_temperature_at(z.route_point(0.4)) < 1.0, "the trench is below freezing")
+				var brs := z.find_children("*", "Brinicle", true, false)
+				check(brs.size() > 3 and z.find_children("*", "IcicleFall", true, false).size() > 5, "brinicles and icicles hang from the ice")
+				var br: Brinicle = brs[0]
+				d.warmth = 100.0
+				for i in 6:
+					d.global_position = br.global_position + Vector3(0.9, 2.0, 0)
+					d.velocity = Vector3.ZERO
+					await wait(0.15)
+				check(d.warmth < 90.0 and d.health < 100.0, "a brinicle freezes a diver (warmth %.0f)" % d.warmth)
+			"rift":
+				var gs := z.find_children("*", "Geyser", true, false)
+				check(gs.size() > 2 and z.find_children("*", "LavaCrack", true, false).size() > 5 and z.find_children("*", "EmberCone", true, false).size() >= 2,
+						"geysers, lava cracks and volcanoes in the rift")
+				var g: Geyser = gs[0]
+				g.phase = g.period - fposmod(WorldBuilder.clock(get_tree()), g.period) - 2.0
+				for i in 5:
+					d.global_position = g.global_position + Vector3(0, 4.0, 0)
+					d.velocity = Vector3.ZERO
+					await wait(0.12)
+				check(d.health < 100.0, "a geyser blast burns a diver (%.0f)" % d.health)
+			"caldera":
+				var lay := z.layout
+				check(lay.basin("cenote").depth < lay.basin("wreck_basin").depth and lay.basin("wreck_basin").depth < lay.basin("lagoon").depth,
+						"the caldera climbs (%.0f > %.0f > %.0f m)" % [lay.basin("lagoon").depth, lay.basin("wreck_basin").depth, lay.basin("cenote").depth])
+				check(z.veil != null and z.veil.final, "the Core sleeps at the top of the caldera")
+		main.leave_to_menu()
+		await wait(0.5)

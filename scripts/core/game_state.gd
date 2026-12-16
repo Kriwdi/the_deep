@@ -22,6 +22,7 @@ var settings := {
 	"player_name": "",
 	"last_ip": "127.0.0.1",
 	"start_zone": 1,
+	"route_picks": {},  # stage ("2".."4") -> world id or "auto" (Biome)
 	"binds": {},
 	"fov": 75.0,
 	"music": 0.6,
@@ -87,6 +88,21 @@ func start_zone() -> int:
 
 func cycle_start_zone() -> void:
 	settings["start_zone"] = start_zone() % Zone.LAST_ZONE + 1
+	save_settings()
+
+
+## The host's pick for a stage's world: auto (the seed decides) or one of
+## the stage's worlds (Biome.STAGES).
+func route_pick(stage: int) -> String:
+	var picks: Dictionary = settings.get("route_picks", {})
+	return str(picks.get(str(stage), "auto"))
+
+
+func cycle_route(stage: int) -> void:
+	var opts: Array = ["auto"] + Array(Biome.STAGES[stage])
+	var picks: Dictionary = settings.get("route_picks", {}).duplicate()
+	picks[str(stage)] = opts[(opts.find(route_pick(stage)) + 1) % opts.size()]
+	settings["route_picks"] = picks
 	save_settings()
 
 

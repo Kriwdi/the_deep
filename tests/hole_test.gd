@@ -3,7 +3,7 @@ extends Node
 ## inside the caves it casts rays downwards and sideways. Every such ray must
 ## hit something (sea floor, cave wall, land); a ray that hits nothing has
 ## found a gap a diver could swim through into empty water.
-##   godot --headless --path . res://tests/hole_test.tscn [-- <seed>]
+##   godot --headless --path . res://tests/hole_test.tscn [-- <seed>] [z2..z5] [w=<world>]
 
 var main: Node
 var leaks: Array[Vector3] = []
@@ -21,12 +21,24 @@ func _run() -> void:
 	var zone_i := 2 if args.has("z2") else 3 if args.has("z3") else 4 if args.has("z4") else 5 if args.has("z5") else 1
 	for zf in ["z2", "z3", "z4", "z5"]:
 		args.erase(zf)
+	# "w=kelp" etc. forces that world on its stage (and the stage itself).
+	var route := {}
+	for a: String in args.duplicate():
+		if a.begins_with("w="):
+			var w := a.substr(2)
+			for st: int in Biome.STAGES:
+				if w in Biome.STAGES[st]:
+					zone_i = st
+					route[st] = w
+					if st == 5:
+						route[4] = "rift" if w == "caldera" else "abyss"
+			args.erase(a)
 	await get_tree().process_frame
 	Net.start_solo()
 	GameState.new_seed()
 	if args.size() > 0:
 		GameState.dive_seed = int(args[0])
-	main._begin(main._new_data(GameState.dive_seed, zone_i))
+	main._begin(main._new_data(GameState.dive_seed, zone_i, route if not route.is_empty() else Biome.CLASSIC))
 	for i in 5:
 		await get_tree().physics_frame
 	var z: Zone = main.dive.zone
@@ -50,7 +62,7 @@ func _run() -> void:
 			# The real collision surface (the mesh can differ from
 			# floor_height on steep crags).
 			var top := minf(80.0, z.roof_height(x, zz) - 0.5)
-			if z.zone_index >= 4 and (top > 0.0 or z.ground_height(x, zz) > top - 1.0):
+			if (z.zone_index >= 4 or z.biome == "ice") and (top > 0.0 or z.ground_height(x, zz) > top - 1.0):
 				# Zone 4's rock under the overhang lies under the sea: the
 				# water above it is outside the sealed abyss. Where the land
 				# reaches the roof there is no water column at all.

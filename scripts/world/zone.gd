@@ -27,6 +27,12 @@ const FAR := 340.0  # distant hills reach this far past the edge
 var seed_value := 0
 var zone_index := 1
 var biome := "reef"  # which world this stage is (Biome); set before _ready
+## The builder of an alternative world (KelpForest, FrozenTrench, EmberRift,
+## CalderaHeart): set pieces, decor, look, hazards. Null for the first five.
+var world: RefCounted
+var jelly_mult := 1.0   # worlds scale the shared hazards
+var urchin_mult := 1.0
+var moray_mult := 1.0
 # Per-zone look and feel (set in _ready from zone_index).
 var tint_depth := 62.0  # terrain colour reaches its deepest tone here
 var strain_free_depth := 0.0  # pressure strain counts from this depth on
@@ -106,7 +112,10 @@ func _ready() -> void:
 		water_shallow = Color(0.08, 0.3, 0.34)
 		water_deep = Color(0.015, 0.05, 0.07)
 		fog_scale = 0.5
-	layout.generate(seed_value, zone_index)
+	world = _make_world()
+	if world:
+		world.look()
+	layout.generate(seed_value, zone_index, biome)
 	caves = Caves.new(seed_value)
 	for t in layout.tunnels:
 		caves.add_tube(t.pts, t.r)
@@ -119,12 +128,14 @@ func _ready() -> void:
 	_far_noise.frequency = 0.004
 	_far_noise.fractal_octaves = 4
 	_build_terrain()
-	if zone_index != 3:
-		_build_roofs()  # Zone 3's roof is lifted over its air pockets: built after them
+	if biome != "mine":
+		_build_roofs()  # the mine's roof is lifted over its air pockets: built after them
 	_build_backdrop()
 	_build_caves()
 	_build_sea_surface()
-	if zone_index == 2:
+	if world:
+		world.build_set_pieces()
+	elif zone_index == 2:
 		var tw := TwilightWrecks.new(self)
 		tw.build_set_pieces()
 	elif zone_index == 3:
@@ -145,13 +156,15 @@ func _ready() -> void:
 	_build_tunnels()
 	_build_air_bell()
 	_build_safe_room()
-	if zone_index == 3:
+	if biome == "mine":
 		_build_roofs()
 		silt = SiltCloud.new()
 		silt.name = "Silt"
 		add_child(silt)
 	_build_currents()
-	if zone_index == 2:
+	if world:
+		world.scatter_decor()
+	elif zone_index == 2:
 		TwilightWrecks.new(self).scatter_decor()
 	elif zone_index == 3:
 		CavernDepths.new(self).scatter_decor()
@@ -175,6 +188,19 @@ func _ready() -> void:
 	Loc.language_changed.connect(_refresh_signs)
 
 
+func _make_world() -> RefCounted:
+	match biome:
+		"kelp":
+			return KelpForest.new(self)
+		"ice":
+			return FrozenTrench.new(self)
+		"rift":
+			return EmberRift.new(self)
+		"caldera":
+			return CalderaHeart.new(self)
+	return null
+
+
 ## Deep water has no surface: Zone 2 lies under a rock overhang, and Zone
 ## 1's Deep Cenote is a cavern only the tunnels lead into (no swimming up
 ## and walking over the land to the end).
@@ -182,7 +208,9 @@ func _build_roofs() -> void:
 	var rf := RockRoof.new()
 	rf.name = "Roof"
 	rf.zone = self
-	if zone_index == 3:
+	if world and world.has_method("roof"):
+		world.roof(rf)
+	elif zone_index == 3:
 		# A closed cave: the roof follows the floor, low over the passages
 		# and high over the caverns.
 		rf.area = Rect2(ZoneLayout.X_MIN - BAND, ZoneLayout.Z_MIN - BAND,
@@ -246,6 +274,8 @@ func current_at(p: Vector3) -> Vector3:
 ## Water temperature in °C (GDD 5.4: the deeper, the colder; Zone 1 surface
 ## temperature follows the time of day).
 func water_temperature(depth: float) -> float:
+	if world:
+		return world.temperature(depth)
 	if zone_index == 2:
 		return lerpf(10.0, 7.5, clampf((depth - 66.0) / 60.0, 0.0, 1.0))
 	if zone_index == 3:
@@ -307,7 +337,7 @@ func ground_height(x: float, z: float) -> float:
 	# beyond it the hills roll on to the horizon.
 	var cliff := smoothstep(6.0, 20.0, d + _far_noise.get_noise_2d(x * 3.1, z * 3.1) * 4.0) * (16.0 + ridge * 12.0)
 	var rise := smoothstep(20.0, 240.0, d) * (18.0 + ridge * ridge * 60.0)
-	if zone_index >= 4:
+	if zone_index >= 4 or biome == "ice":
 		return h + cliff + rise  # the abyss and the city: their "land" is the rock under the roof
 	return maxf(h, 2.0 * smoothstep(0.0, 6.0, d)) + cliff + rise
 
@@ -448,7 +478,9 @@ static func terrain_material() -> ShaderMaterial:
 func _terrain_tint(p: Vector3) -> Color:
 	var depth := clampf(-p.y / tint_depth, 0.0, 1.0)
 	var c := Color(1.0, 0.98, 0.94).lerp(Color(0.6, 0.68, 0.8), depth)
-	if zone_index == 2:
+	if world:
+		c = world.tint(p)
+	elif zone_index == 2:
 		# Grey silt with rust-brown sediment streaks.
 		var streak := smoothstep(0.2, 0.7, _noise.get_noise_2d(p.x * 0.15, p.z * 0.15 + 40.0))
 		c = Color(0.78, 0.8, 0.84).lerp(Color(0.86, 0.68, 0.55), streak * 0.5)
@@ -1704,8 +1736,8 @@ func _scatter_hazards() -> void:
 	hz.name = "Hazards"
 	add_child(hz)
 	var z2 := zone_index >= 2
-	var z3 := zone_index == 3
-	for i in (14 if z3 else 26 if z2 else 40):
+	var z3 := biome == "mine"
+	for i in int((14 if z3 else 26 if z2 else 40) * jelly_mult):
 		var p := _random_floor_point(0.05, 1.0, 0.8)
 		var j := Jellyfish.new()
 		j.phase = _rng.randf() * 100.0
@@ -1715,12 +1747,14 @@ func _scatter_hazards() -> void:
 		j.position.y = minf(j.position.y, minf(-1.5, roof_height(j.position.x, j.position.z) - 2.5))
 		if z3:
 			j.hue = _rng.randf_range(0.42, 0.52)  # pale green cave jellies
-		elif zone_index == 4:
+		elif biome == "abyss":
 			j.hue = _rng.randf_range(0.97, 1.0)  # deep red, nearly invisible
-		elif zone_index == 5:
+		elif biome == "city":
 			j.hue = _rng.randf_range(0.47, 0.52)  # glyph-cyan
+		elif world:
+			j.hue = world.jelly_hue(_rng)
 		hz.add_child(j)
-	for i in (30 if z2 else 55):
+	for i in int((30 if z2 else 55) * urchin_mult):
 		var ids := ["kelp_hollow", "hollow_path"] if i < 12 else []
 		var p := _random_floor_point(0.05, 1.0, 0.9, ids)
 		var u := Urchin.new()
@@ -1729,7 +1763,7 @@ func _scatter_hazards() -> void:
 	# Moray eels hide in holes in the gorge and basin walls.
 	var placed := 0
 	for attempt in 160:
-		if placed >= int((38 if z3 else 10 if zone_index == 5 else 30 if z2 else 16) * DENSITY):
+		if placed >= int((38 if z3 else 10 if zone_index == 5 else 30 if z2 else 16) * DENSITY * moray_mult):
 			break
 		var p := _random_floor_point(0.1, 1.0, 0.2)
 		var a := _rng.randf() * TAU
@@ -1741,6 +1775,8 @@ func _scatter_hazards() -> void:
 		hz.add_child(eel)
 		eel.look_at(spot.pos + spot.out, Vector3.UP)
 		placed += 1
+	if world:
+		world.hazards(hz)
 
 
 func _add_pickup(pos: Vector3, kind: String) -> Pickup:
@@ -1810,6 +1846,11 @@ func _scatter_loot() -> void:
 		wood_table = [["oxygen", 32], ["battery", 24], ["warmth", 24], ["flare", 12], ["medkit", 8]]
 		rust_table = [["oxygen", 24], ["battery", 16], ["warmth", 16], ["flare", 6], ["medkit", 16], ["coin", 16], ["relic", 6]]
 		rust_share = 0.55
+	if world:
+		var t: Array = world.loot()
+		wood_table = t[0]
+		rust_table = t[1]
+		rust_share = t[2]
 	# Now and then a locker holds a dive scooter.
 	rust_table.append(["scooter", 3])
 	var spots: Array = []  # [ids, count]
@@ -1897,7 +1938,7 @@ func add_crate(p: Vector3, style: String, items: Array) -> LootCrate:
 		c.contents.append(it)
 	c.position = p
 	c.rotation = Vector3(_rng.randf_range(-0.08, 0.08), _rng.randf() * TAU, _rng.randf_range(-0.1, 0.1))
-	if zone_index == 4 and style == LootCrate.STRONG and _rng.randf() < 0.4:
+	if biome == "abyss" and style == LootCrate.STRONG and _rng.randf() < 0.4:
 		# A mimic: it bites, and swallowed only a pearl.
 		c.mimic = true
 		c.contents = ["pearl"]
@@ -1937,7 +1978,7 @@ func _build_guide_lights() -> void:
 
 ## Sign text key for a place: "sign_<id>" in Zone 1, "sign2_<id>" in Zone 2.
 func _sk(id: String) -> String:
-	return ("sign_" if zone_index == 1 else "sign%d_" % zone_index) + id
+	return Biome.sign_prefix(biome) + id
 
 
 ## Wooden signposts at the junctions (localised, see _refresh_signs).

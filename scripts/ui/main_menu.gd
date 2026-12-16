@@ -233,7 +233,7 @@ func refresh() -> void:
 		return
 	_apply_keys(_layer)
 	_buttons.difficulty.text = Loc.t("btn_difficulty_menu", [Loc.t("diff_" + str(GameState.settings.get("difficulty", "normal")))])
-	_buttons.start_zone.text = Loc.t("btn_start_zone", [GameState.start_zone(), Loc.t("zone_short_%d" % GameState.start_zone())])
+	_buttons.start_zone.text = Loc.t("btn_start_zone", [GameState.start_zone(), Biome.stage_label(GameState.start_zone())])
 	for b in _opt_buttons:
 		(b as Button).text = Options.text(str(b.get_meta("opt")))
 	_buttons.language.text = Loc.t("btn_language", [Loc.t("lang_name")])

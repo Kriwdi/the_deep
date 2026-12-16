@@ -165,6 +165,38 @@ def main():
     x += bells(n, ["E5", "F5", "G5", "B5", "C6", "E6"], 2.5, 0.8, 0.1, 1.4, partial=2.4)
     save("music_z5", lowpass(x, 2600), 0.42)
 
+    # The other worlds (Biome). Kelp Forest: lydian, swaying, a soft pulse
+    # like the swell.
+    n = int(40 * SR)
+    x = chords(n, [["F2", "C3", "A3", "E4"], ["G2", "D3", "B3", "E4"], ["E2", "B2", "G3", "D4"], ["F2", "C3", "G3", "B3"]], 10.0, 4.5, 0.14, vib=0.003)
+    x += bells(n, ["C5", "E5", "F5", "G5", "B5", "C6"], 2.2, 0.8, 0.1, 1.2, partial=2.0)
+    x += swells(n, 200, 1400, 5, 0.12)
+    save("music_kelp", lowpass(x, 2800), 0.4)
+
+    # Frozen Trench: thin, high, glassy; a cold open fifth and creaking lows.
+    n = int(44 * SR)
+    x = drone(n, note("B1"), 0.3, 0.05)
+    x += chords(n, [["B3", "F#4"], ["B3", "E4"], ["A3", "E4"], ["B3", "C#5"]], 11.0, 6.0, 0.06, gain=0.55)
+    x += bells(n, ["F#6", "B6", "C#7", "E6"], 4.0, 1.5, 0.08, 3.0, partial=4.1)
+    x += swells(n, 60, 300, 2, 0.15)
+    save("music_ice", lowpass(x, 4200), 0.4)
+
+    # Ember Rift: a heavy pulse, tritone pads and a roaring low band.
+    n = int(40 * SR)
+    x = drone(n, note("C1"), 0.65, 0.4)
+    x += chords(n, [["C2", "Gb2", "C3"], ["Db2", "G2", "Db3"], ["C2", "Gb2", "Bb2"], ["B1", "F2", "B2"]], 10.0, 3.0, 0.2, gain=0.7)
+    x += swells(n, 30, 180, 8, 0.35)
+    x += bells(n, ["C4", "Db4", "Gb4"], 7.0, 2.0, 0.08, 2.0, partial=3.1)
+    save("music_rift", lowpass(x, 1600), 0.42)
+
+    # Caldera Heart: rising, a climb; the chords go up, bright bells at the top.
+    n = int(40 * SR)
+    x = drone(n, note("D2"), 0.35, 0.2)
+    x += chords(n, [["D3", "A3", "F4"], ["E3", "B3", "G4"], ["F3", "C4", "A4"], ["G3", "D4", "Bb4"]], 10.0, 3.5, 0.18, vib=0.003)
+    x += bells(n, ["D5", "F5", "A5", "D6", "E6"], 1.8, 0.5, 0.09, 1.2, partial=2.4)
+    x += swells(n, 40, 220, 4, 0.2)
+    save("music_caldera", lowpass(x, 2600), 0.42)
+
 
 if __name__ == "__main__":
     main()
