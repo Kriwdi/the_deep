@@ -307,7 +307,7 @@ func _process(delta: float) -> void:
 		_help_timer -= delta
 		if _help_timer <= 0.0:
 			_help.visible = false
-	_help_label.text = Loc.t("help_title") + "\n\n" + Loc.t("help_body")
+	_help_label.text = Loc.t("help_title") + "\n\n" + help_text()
 
 	_update_tips(delta)
 
@@ -332,6 +332,31 @@ func _process(delta: float) -> void:
 	_fx_mat.set_shader_parameter("wobble", s)
 	var vd := dive.view_diver()
 	_fx_mat.set_shader_parameter("vignette", 0.35 + (0.4 if vd and vd.underwater else 0.0))
+
+
+## The help text with the player's own keys put in where they rebound one.
+static func help_text() -> String:
+	var lines := Loc.t("help_body").split("\n")
+	var custom: Dictionary = GameState.settings.get("binds", {})
+	if custom.is_empty():
+		return "\n".join(lines)
+	var moves := ["move_forward", "move_left", "move_back", "move_right"]
+	var single := {"flashlight": "F", "interact": "E", "ping": "Q", "map": "M", "help": "H", "sprint": "Shift"}
+	for i in lines.size():
+		var l: String = lines[i]
+		if l.begins_with("WASD") and moves.any(func(a: String) -> bool: return custom.has(a)):
+			var ks: Array[String] = []
+			for a in moves:
+				ks.append(GameInput.key_name(GameInput.key_of(a)))
+			l = "/".join(ks) + l.substr(4)
+		for a in single:
+			var dflt: String = single[a]
+			if custom.has(a) and (l.begins_with(dflt + " ") or l.begins_with(dflt + ",")):
+				l = GameInput.key_name(GameInput.key_of(a)) + l.substr(dflt.length())
+		if custom.has("drop_item"):
+			l = l.replace(",  G –", ",  %s –" % GameInput.key_name(GameInput.key_of("drop_item")))
+		lines[i] = l
+	return "\n".join(lines)
 
 
 # ---------------------------------------------------------------- tips

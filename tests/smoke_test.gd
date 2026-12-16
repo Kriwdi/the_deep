@@ -42,6 +42,7 @@ func _lobby() -> void:
 	check(InputMap.event_is_action(ev, "ping") and not InputMap.event_is_action(old, "ping"), "a rebound key does the action")
 	GameInput.set_bind("map", KEY_P)
 	check(GameInput.key_of("ping") == KEY_Q and InputMap.event_is_action(ev, "map"), "taking a used key gives the other action its default back")
+	check(Hud.help_text().contains("\nP – "), "the help shows the rebound key")
 	GameState.settings["binds"] = saved_binds
 	GameInput.apply_binds()
 	check(me != null and me.global_position.y > 0.5, "the team gathers on the beach")
