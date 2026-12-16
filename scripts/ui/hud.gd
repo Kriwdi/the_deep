@@ -543,6 +543,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			_open_overlay("pause")
 		elif _overlay_kind == "controls" and _keybind:
 			_keybind.closed.emit()
+		elif _overlay_kind in ["note", "planner"]:
+			_close_pause()
 		elif _overlay_kind == "":
 			_open_overlay("pause")
 			if not Net.is_online():
@@ -570,6 +572,15 @@ func show_zone_complete() -> void:
 	_open_overlay("complete")
 	if not Net.is_online():
 		get_tree().paused = true
+
+
+var _note_id := ""
+
+## A Halcyon slate read from the floor.
+func open_note(id: String) -> void:
+	if _overlay_kind == "" or _overlay_kind == "note":
+		_note_id = id
+		_open_overlay("note")
 
 
 ## The lobby's Dive Planner (opened from its console).
@@ -676,6 +687,14 @@ func _rebuild_overlay() -> void:
 				_overlay_box.add_child(b)
 			else:
 				_text(Loc.t("planner_wait"))
+			_button(Loc.t("btn_close"), _close_pause)
+		"note":
+			_title(Loc.t("note_%s_t" % _note_id))
+			var body := _label(_overlay_box, 19)
+			body.text = Loc.t("note_%s" % _note_id)
+			body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			body.modulate = Color(1.0, 0.93, 0.75)
+			_text(Loc.t("note_count", [Logbook.notes_found().size(), StoryNote.IDS.size()]))
 			_button(Loc.t("btn_close"), _close_pause)
 		"lost":
 			_title(Loc.t("lost_title"))

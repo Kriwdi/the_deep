@@ -30,6 +30,21 @@ static func record(entry: String) -> bool:
 	return true
 
 
+## Story slates read (ids from `StoryNote.IDS`).
+static func notes_found() -> PackedStringArray:
+	return str(GameState.profile.get("notes", "")).split(",", false)
+
+
+static func record_note(id: String) -> bool:
+	var f := notes_found()
+	if id in f:
+		return false
+	f.append(id)
+	GameState.profile["notes"] = ",".join(f)
+	GameState.save_profile()
+	return true
+
+
 static func tag(node: Node, entry: String) -> void:
 	node.add_to_group("creature")
 	node.set_meta("log", entry)

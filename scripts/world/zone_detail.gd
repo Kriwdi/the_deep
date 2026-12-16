@@ -36,6 +36,35 @@ func build() -> void:
 		5:
 			_scenes(12, _city_scene)
 			_lurefish(int(4 * Zone.DENSITY))
+	_notes()
+
+
+## Two Halcyon slates per zone, one in each half of the route. They get an
+## RNG of their own (from the seed) so adding them moves nothing else.
+func _notes() -> void:
+	if z.zone_index < 1 or z.zone_index > 5:
+		return
+	var saved := rng
+	rng = RandomNumberGenerator.new()
+	rng.seed = hash(z.seed_value * 7919 + z.zone_index * 31 + 5)
+	for k in 2:
+		var spot := {}
+		for attempt in 6:
+			spot = _route_spot(0.1 + k * 0.45, 0.48 + k * 0.45)
+			if not spot.is_empty() and z.detail_spots.all(func(d: Vector3) -> bool: return d.distance_to(spot.pos) > 5.0):
+				break
+			if attempt < 5:
+				spot = {}
+		if spot.is_empty():
+			push_warning("no place for Halcyon slate %d in zone %d" % [k + 1, z.zone_index])
+			continue
+		var n := StoryNote.new()
+		n.note_id = "n%d_%d" % [z.zone_index, k + 1]
+		n.position = (spot.pos as Vector3) + (spot.along as Vector3).cross(Vector3.UP) * rng.randf_range(-1.5, 1.5)
+		n.position.y = z.floor_height(n.position.x, n.position.z) + 0.04
+		n.rotation.y = rng.randf() * TAU
+		z._decor.add_child(n)
+	rng = saved
 
 
 ## Deep fish with glowing lures drifting low over the route: small lights

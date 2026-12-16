@@ -168,6 +168,20 @@ func _lobby() -> void:
 	else:
 		check(false, "the zone has creatures tagged for the logbook")
 	GameState.profile["logbook"] = lb_saved
+	# Halcyon slates: two per zone; reading one opens it and records it.
+	var notes := get_tree().get_nodes_in_group("story_note")
+	check(notes.size() == 2, "the zone has two Halcyon slates (%d)" % notes.size())
+	if notes.size() > 0:
+		var nt_saved = GameState.profile.get("notes", "")
+		GameState.profile["notes"] = ""
+		var sn := notes[0] as StoryNote
+		var fl: float = main.dive.zone.floor_height(sn.global_position.x, sn.global_position.z)
+		check(sn.global_position.y - fl > -0.1 and sn.global_position.y - fl < 4.0, "a slate lies on the floor or a rock")
+		sn.interact(me2)
+		await wait(0.1)
+		check(main.dive.hud._overlay_kind == "note" and sn.note_id in Logbook.notes_found(), "reading a slate opens it and keeps it")
+		main.dive.hud._close_pause()
+		GameState.profile["notes"] = nt_saved
 
 
 func wait_for(cond: Callable, timeout: float) -> bool:

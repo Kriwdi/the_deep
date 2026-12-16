@@ -29,6 +29,8 @@ func _ready() -> void:
 		_run_camps()
 	elif args.size() > 1 and args[1] == "scooter":
 		_run_scooter()
+	elif args.size() > 1 and args[1] == "notes":
+		_run_notes()
 	elif args.size() > 1 and args[1] == "logbook":
 		_run_logbook()
 	elif args.size() > 1 and args[1] == "lure":
@@ -1166,6 +1168,33 @@ func _run_menu() -> void:
 
 
 ## Zone 4's lurefish up close, in the dark and in torchlight.
+func _run_notes() -> void:
+	await frames(10)
+	for zi in [1, 4]:
+		GameState.settings["start_zone"] = zi
+		main._start_solo(false)
+		GameState.settings["start_zone"] = 1
+		await frames(5)
+		var dv: Dive = main.dive
+		var d: Diver = dv.local_diver
+		dv.hud._help.visible = false
+		d.mode = Diver.Mode.SWIM
+		d.set_flashlight(zi == 4)
+		await frames(40)  # the spawn on the boat and the slates' settling
+		d.mode = Diver.Mode.SWIM
+		var sn: StoryNote = get_tree().get_nodes_in_group("story_note")[0]
+		var f := sn.global_position
+		print("slate at ", f, " floor ", dv.zone.floor_height(f.x, f.z))
+		var eye := f + Vector3(1.0, 1.3, 1.0)
+		place(d, eye, atan2(-(f.x - eye.x), -(f.z - eye.z)), -0.75)
+		await hold(d, eye, Vector3.ZERO, 10)
+		await shot("N%d_slate" % zi, 1)
+		sn.interact(d)
+		await shot("N%d_read" % zi, 2)
+		dv.hud._close_pause()
+	get_tree().quit()
+
+
 func _run_lure() -> void:
 	await frames(10)
 	GameState.settings["start_zone"] = 4
