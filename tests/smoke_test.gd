@@ -45,6 +45,43 @@ func _lobby() -> void:
 	check(Hud.help_text().contains("\nP – "), "the help shows the rebound key")
 	GameState.settings["binds"] = saved_binds
 	GameInput.apply_binds()
+	# Gamepad: the right stick turns the view, the shoulder buttons pick items.
+	var yaw0: float = me.cam_yaw.rotation.y
+	var stick := InputEventJoypadMotion.new()
+	stick.axis = JOY_AXIS_RIGHT_X
+	stick.axis_value = 1.0
+	Input.parse_input_event(stick)
+	await wait(0.3)
+	stick.axis_value = 0.0
+	Input.parse_input_event(stick)
+	check(me.cam_yaw.rotation.y < yaw0 - 0.2, "the right stick turns the view (%.2f)" % (yaw0 - me.cam_yaw.rotation.y))
+	var rb := InputEventJoypadButton.new()
+	rb.button_index = JOY_BUTTON_RIGHT_SHOULDER
+	rb.pressed = true
+	check(InputMap.event_is_action(rb, "slot_next"), "RB is the next-item button")
+	var sel0: int = me.selected_slot
+	Input.parse_input_event(rb)
+	await wait(0.1)
+	rb.pressed = false
+	Input.parse_input_event(rb)
+	check(me.selected_slot == posmod(sel0 + 1, Diver.SLOTS), "RB moves to the next item slot")
+	me.select_slot(sel0, false)
+	me.cam_yaw.rotation.y = yaw0
+	lv.hud._open_overlay("pause")
+	get_tree().paused = true
+	await wait(0.1)
+	var dd := InputEventJoypadButton.new()
+	dd.button_index = JOY_BUTTON_DPAD_DOWN
+	dd.pressed = true
+	Input.parse_input_event(dd)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var fo := get_viewport().gui_get_focus_owner()
+	check(fo is Button and fo.is_visible_in_tree(), "a gamepad in the pause menu gets a focused button")
+	dd.pressed = false
+	Input.parse_input_event(dd)
+	lv.hud._close_pause()
+	await wait(0.1)
 	check(me != null and me.global_position.y > 0.5, "the team gathers on the beach")
 	await wait(0.6)
 	check(me.mode == Diver.Mode.LAND and me.is_on_floor(), "standing on the sand")

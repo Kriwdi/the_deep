@@ -22,7 +22,43 @@ const BINDINGS := {
 	"pause": [KEY_ESCAPE],
 	"language": [KEY_F1],
 	"help": [KEY_H],
+	"slot_prev": [],
+	"slot_next": [],
+	"look_left": [],
+	"look_right": [],
+	"look_up": [],
+	"look_down": [],
 }
+
+## Gamepad layout (fixed): buttons, or [axis, direction] for sticks and triggers.
+const PAD := {
+	"move_forward": [[JOY_AXIS_LEFT_Y, -1.0]],
+	"move_back": [[JOY_AXIS_LEFT_Y, 1.0]],
+	"move_left": [[JOY_AXIS_LEFT_X, -1.0]],
+	"move_right": [[JOY_AXIS_LEFT_X, 1.0]],
+	"look_left": [[JOY_AXIS_RIGHT_X, -1.0]],
+	"look_right": [[JOY_AXIS_RIGHT_X, 1.0]],
+	"look_up": [[JOY_AXIS_RIGHT_Y, -1.0]],
+	"look_down": [[JOY_AXIS_RIGHT_Y, 1.0]],
+	"swim_up": [JOY_BUTTON_A],
+	"swim_down": [JOY_BUTTON_B],
+	"sprint": [JOY_BUTTON_LEFT_STICK, [JOY_AXIS_TRIGGER_LEFT, 1.0]],
+	"interact": [JOY_BUTTON_X, [JOY_AXIS_TRIGGER_RIGHT, 1.0]],
+	"flashlight": [JOY_BUTTON_Y],
+	"ping": [JOY_BUTTON_DPAD_UP],
+	"drop_item": [JOY_BUTTON_DPAD_DOWN],
+	"help": [JOY_BUTTON_DPAD_RIGHT],
+	"slot_prev": [JOY_BUTTON_LEFT_SHOULDER],
+	"slot_next": [JOY_BUTTON_RIGHT_SHOULDER],
+	"map": [JOY_BUTTON_BACK],
+	"pause": [JOY_BUTTON_START],
+}
+
+## True while the last input came from a gamepad (menus then keep a focused button).
+var using_pad := false
+## Set by the HUD while one of its menus is open (the right stick then
+## leaves the camera alone).
+var menu_open := false
 
 
 ## Actions the player may rebind (Controls panel); the first key of each
@@ -32,6 +68,7 @@ const REBINDABLE := ["move_forward", "move_back", "move_left", "move_right", "sw
 
 
 func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS  # menus open while the game is paused
 	for action in BINDINGS:
 		if InputMap.has_action(action):
 			continue
@@ -51,6 +88,57 @@ func apply_binds() -> void:
 			var ev := InputEventKey.new()
 			ev.physical_keycode = key
 			InputMap.action_add_event(action, ev)
+		for p in PAD.get(action, []):
+			if p is Array:
+				var m := InputEventJoypadMotion.new()
+				m.axis = p[0]
+				m.axis_value = p[1]
+				InputMap.action_add_event(action, m)
+			else:
+				var b := InputEventJoypadButton.new()
+				b.button_index = p
+				InputMap.action_add_event(action, b)
+	for a in ["look_left", "look_right", "look_up", "look_down"]:
+		InputMap.action_set_deadzone(a, 0.15)
+
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventJoypadButton or (event is InputEventJoypadMotion and absf(event.axis_value) > 0.4):
+		using_pad = true
+		if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+			_ensure_focus()
+	elif event is InputEventMouseMotion or event is InputEventMouseButton or event is InputEventKey:
+		using_pad = false
+
+
+## With a gamepad in a menu, some button must hold the focus so the d-pad
+## and A work. The newest visible panel in group "pad_focus" wins, else the
+## first visible button anywhere.
+func _ensure_focus() -> void:
+	var fo := get_viewport().gui_get_focus_owner()
+	if fo and fo.is_visible_in_tree():
+		return
+	var roots := get_tree().get_nodes_in_group("pad_focus")
+	roots.reverse()
+	for r in roots:
+		if (r as CanvasItem).is_visible_in_tree():
+			var b := first_button(r)
+			if b:
+				b.grab_focus()
+				return
+	var b2 := first_button(get_tree().root)
+	if b2:
+		b2.grab_focus()
+
+
+static func first_button(n: Node) -> Button:
+	for c in n.get_children():
+		if c is Button and (c as Button).is_visible_in_tree() and not (c as Button).disabled:
+			return c
+		var f := first_button(c)
+		if f:
+			return f
+	return null
 
 
 ## The key that does the action now (physical keycode).

@@ -323,5 +323,6 @@
 	"log_vent": "Hőforrás",
 	"log_lure": "Csalis hal",
 	"log_leviathan": "A leviatán",
-	"log_sentinel": "Kőőrszem"
+	"log_sentinel": "Kőőrszem",
+	"controls_pad": "Kontroller: bal kar úszás · jobb kar nézés · A fel · B le · LT vagy L3 sprint · X vagy RT használat · Y lámpa · LB/RB tárgy · D-pad fel jelölés, le eldobás, jobbra súgó · Back térkép · Start menü"
 }

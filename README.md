@@ -38,6 +38,7 @@ Every push to `main` is tested and built by GitHub Actions:
 | Mouse wheel / G | select a bag slot / drop the selected item |
 | E held, scooter in hand | ride the dive scooter where you look (runs on the flashlight battery) |
 | Q | mark the spot you look at for the whole team |
+| Gamepad | left stick swim, right stick look, A/B up/down, X or RT use, Y torch, LB/RB item, d-pad up mark, Start menu |
 | M | sonar map (shows only where the team has been) |
 | F1 | language |
 | Left click | when down: switch the teammate you watch |

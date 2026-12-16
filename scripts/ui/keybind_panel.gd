@@ -12,6 +12,7 @@ var _waiting := ""   # action waiting for a key press
 
 func _ready() -> void:
 	custom_minimum_size = Vector2(560, 0)
+	add_to_group("pad_focus")
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 6)
 	add_child(box)
@@ -36,6 +37,13 @@ func _ready() -> void:
 			_refresh())
 		row.add_child(b)
 		_rows[action] = b
+	var pad := Label.new()
+	pad.text = Loc.t("controls_pad")
+	pad.add_theme_font_size_override("font_size", 14)
+	pad.add_theme_color_override("font_color", Color(0.7, 0.8, 0.85))
+	pad.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	pad.custom_minimum_size = Vector2(540, 0)
+	box.add_child(pad)
 	var reset := Button.new()
 	reset.text = Loc.t("controls_reset")
 	reset.custom_minimum_size = Vector2(0, 38)

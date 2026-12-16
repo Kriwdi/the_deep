@@ -323,5 +323,6 @@
 	"log_vent": "Thermal vent",
 	"log_lure": "Lurefish",
 	"log_leviathan": "The leviathan",
-	"log_sentinel": "Stone sentinel"
+	"log_sentinel": "Stone sentinel",
+	"controls_pad": "Gamepad: left stick swim · right stick look · A up · B down · LT or L3 sprint · X or RT use · Y light · LB/RB item · D-pad up mark, down drop, right help · Back map · Start menu"
 }

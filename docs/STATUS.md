@@ -2,6 +2,10 @@
 
 What exists in the game today, mapped to the GDD. Update this file with every feature.
 
+## v0.16 – gamepad, more polish
+
+- **Gamepad**: left stick swims, right stick looks (squared response, follows the sensitivity and invert settings), A up, B down, LT or L3 sprint, X or RT use (the trigger acts once per squeeze), Y torch, LB/RB previous/next item, d-pad up marks, down drops, right shows the help, Back the map, Start the menu. In menus a gamepad press gives the first button the focus so the d-pad and A work (`GameInput._ensure_focus`, panels in group "pad_focus" first). The layout is listed under Controls.
+
 ## v0.15 – finer details
 
 - **Hands in first person** (`FPArms`): each glove is now a palm, four two-jointed fingers and a jointed thumb, scaled to read on screen. Through the breaststroke the wrists turn: palms out and tipped down to catch the water in the pull, turned in for the insweep, flat for the shoot and glide; the fingers close slightly while pulling (each a little out of step) and spread when relaxed. High-elbow pull (the elbow pole rises during the catch), the shoulders reach forward on the shoot, a light camera surge (FOV and pitch) on each stroke, and fast-moving hands shed a trail of bubbles. Backwards the palms push forward; at the surface they scull in a figure of eight; holding an item or the torch closes the grip; the poke points the index finger.
@@ -212,4 +216,4 @@ What exists in the game today, mapped to the GDD. Update this file with every fe
 
 ## Not built yet
 
-Proximity voice chat, Steam lobbies and invites, carrying a teammate, rope and towing, the submarine lobby, the shop, XP and gear levels, Zones 3–5 and alternative maps, vehicles, creatures that hunt, chaos items, story logs and the radio operator, music, the remaining languages (de, es, it, ru, pl), controller support, the checkpoint item. Zone 3 (named on the veil title card) is not built yet.
+Proximity voice chat, Steam lobbies and invites, carrying a teammate, rope and towing, the submarine lobby, the shop, XP and gear levels, Zones 3–5 and alternative maps, vehicles, creatures that hunt, chaos items, story logs and the radio operator, music, the remaining languages (de, es, it, ru, pl), the checkpoint item. Zone 3 (named on the veil title card) is not built yet.

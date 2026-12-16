@@ -366,21 +366,19 @@ func _unhandled_input(event: InputEvent) -> void:
 		cam_yaw.rotation.y -= event.relative.x * sens
 		var inv := -1.0 if GameState.settings.get("invert_y", false) else 1.0
 		cam_pitch.rotation.x = clampf(cam_pitch.rotation.x - event.relative.y * sens * inv, -1.45, 1.3)
-	if dead:
-		return
+	if dead or event is InputEventJoypadMotion:
+		return  # triggers act on their edge in _pad_triggers
 	if event.is_action_pressed("flashlight"):
 		set_flashlight(not flashlight_on)
 	elif event.is_action_pressed("ping"):
 		_ping()
 	elif event.is_action_pressed("interact"):
-		if focus and is_instance_valid(focus):
-			if arms:
-				arms.poke()
-			focus.interact(self)
-		elif held:
-			begin_use(selected_slot)
+		_interact()
 	elif event.is_action_pressed("drop_item"):
 		drop_slot(selected_slot)
+	elif event.is_action_pressed("slot_prev") or event.is_action_pressed("slot_next"):
+		var st := 1 if event.is_action_pressed("slot_next") else -1
+		select_slot(posmod(selected_slot + st, SLOTS), true)
 	elif event is InputEventMouseButton and event.pressed and \
 			event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
 		var step := 1 if event.button_index == MOUSE_BUTTON_WHEEL_DOWN else -1
@@ -391,6 +389,41 @@ func _unhandled_input(event: InputEvent) -> void:
 				# Take the item out; the same key again puts it away.
 				select_slot(i, not (held and selected_slot == i))
 				break
+
+
+func _interact() -> void:
+	if focus and is_instance_valid(focus):
+		if arms:
+			arms.poke()
+		focus.interact(self)
+	elif held:
+		begin_use(selected_slot)
+
+
+var _rt_down := false
+
+## The right trigger uses like X, once per squeeze.
+func _pad_triggers() -> void:
+	var rt := false
+	for j in Input.get_connected_joypads():
+		rt = rt or Input.get_joy_axis(j, JOY_AXIS_TRIGGER_RIGHT) > 0.5
+	if rt and not _rt_down and not dead and not GameInput.menu_open:
+		_interact()
+	_rt_down = rt
+
+
+## Right stick: turn rate grows with the stick (squared) and follows the
+## mouse sensitivity setting.
+func _pad_look(delta: float) -> void:
+	var v := Input.get_vector("look_left", "look_right", "look_up", "look_down")
+	if v == Vector2.ZERO:
+		return
+	var sens: float = GameState.settings.get("mouse_sensitivity", 0.0025)
+	var rate := 3.0 * sens / 0.0025 * delta
+	v *= v.length()
+	cam_yaw.rotation.y -= v.x * rate
+	var inv := -1.0 if GameState.settings.get("invert_y", false) else 1.0
+	cam_pitch.rotation.x = clampf(cam_pitch.rotation.x - v.y * rate * 0.7 * inv, -1.45, 1.3)
 
 
 func select_slot(i: int, hold: bool) -> void:
@@ -1168,6 +1201,10 @@ func _stir_silt(delta: float) -> void:
 func _process(delta: float) -> void:
 	_t += delta
 	_stir_silt(delta)
+	if is_local and not GameInput.menu_open:
+		_pad_look(delta)
+	if is_local:
+		_pad_triggers()
 	if is_local:
 		focus = null if dead else _find_focus()
 		# Outline what we aim at, only when it is close.

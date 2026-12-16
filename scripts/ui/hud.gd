@@ -311,6 +311,7 @@ func _process(delta: float) -> void:
 	_help_label.text = Loc.t("help_title") + "\n\n" + help_text()
 
 	_update_tips(delta)
+	GameInput.menu_open = _overlay_kind != ""
 	_log_t -= delta
 	if _log_t <= 0.0:
 		_log_t = 0.5
