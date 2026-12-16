@@ -370,38 +370,71 @@ func scatter_decor() -> void:
 
 # ---------------------------------------------------------------- hazards
 
-func _dart_wall(p: Vector3, dir: Vector3, w: float, period: float) -> void:
+func _dart_wall(p: Vector3, dir: Vector3, w: float, period: float, lever: TrapLever = null) -> DartWall:
 	var dw := DartWall.new()
 	dw.width = w * 2.0 + 0.6
 	dw.period = period
 	dw.offset = rng.randf() * period
+	dw.salt = rng.randi() % 97
+	dw.lever = lever
 	dw.position = p
 	dw.rotation.y = atan2(-dir.x, -dir.z)
 	var hz := z.get_node_or_null("Hazards")
 	(hz if hz else z).add_child(dw)
 	z.blocked.append(Vector3(p.x, p.z, 3.0))
+	return dw
+
+
+## A warden's lever by the wall of a passage, `back` metres before `p`
+## (against the way in), facing into the passage.
+func _lever(hz: Node3D, p: Vector3, dir: Vector3, w: float, back: float) -> TrapLever:
+	var side := dir.cross(Vector3.UP).normalized()
+	var s := 1.0 if rng.randf() < 0.5 else -1.0
+	var q := p - dir * back + side * s * maxf(1.0, w - 1.4)
+	q = z._floor(q)
+	var lv := TrapLever.new()
+	lv.position = q + Vector3(0, 1.2, 0)
+	lv.rotation.y = atan2(-side.x * s, -side.z * s)
+	hz.add_child(lv)
+	return lv
 
 
 func hazards(hz: Node3D) -> void:
-	# Gallery of Blades: pendulums across the narrow route.
-	for e in along("kelp", 19.0, 0.12, 0.95):
+	# Gallery of Blades: pendulums across the narrow route, in runs of three
+	# with a warden's lever before each run; deeper in they swing faster.
+	var blades: Array = along("kelp", 19.0, 0.12, 0.95)
+	var lv: TrapLever = null
+	var run := 0
+	for i in blades.size():
+		var e: Array = blades[i]
 		var p: Vector3 = e[0]
 		if z.is_blocked(p.x, p.z):
 			continue
 		var room := ceil_at(p.x, p.z) - p.y
 		if room < 6.0:
 			continue
+		var heat := float(i) / maxf(1.0, blades.size() - 1.0)
+		if run % 3 == 0:
+			lv = _lever(hz, p, e[1], e[2], 6.0)
+		run += 1
 		var pv := PendulumBlade.new()
 		pv.length = room - 3.6
-		pv.amp = rng.randf_range(0.8, 1.1)
+		pv.amp = rng.randf_range(0.8, 1.0) + 0.15 * heat
+		pv.brisk = 1.0 + 0.3 * heat
 		pv.phase = rng.randf() * TAU
+		pv.lever = lv
 		pv.position = p + Vector3(0, room - 2.0, 0)
 		pv.rotation.y = atan2(-(e[1] as Vector3).x, -(e[1] as Vector3).z)
 		hz.add_child(pv)
 		z.blocked.append(Vector3(p.x, p.z, 3.0))
-	# The Great Stair: crushers and scalding grates, alternating.
+	# The Great Stair: crushers and scalding grates, alternating; the
+	# crushers fall more often further down, each pair with a lever.
+	var steps: Array = along("terraces", 16.0, 0.1, 0.95)
 	var k := 0
-	for e2 in along("terraces", 16.0, 0.1, 0.95):
+	var crushers := 0
+	var clv: TrapLever = null
+	for j in steps.size():
+		var e2: Array = steps[j]
 		var p2: Vector3 = e2[0]
 		var side: Vector3 = (e2[1] as Vector3).cross(Vector3.UP).normalized()
 		var off := side * rng.randf_range(-0.4, 0.4) * float(e2[2])
@@ -409,46 +442,59 @@ func hazards(hz: Node3D) -> void:
 		k += 1
 		if z.is_blocked(q.x, q.z):
 			continue
+		var heat2 := float(j) / maxf(1.0, steps.size() - 1.0)
 		if k % 2 == 0:
 			var room2 := ceil_at(q.x, q.z) - q.y
 			if room2 < 6.5:
 				continue
+			if crushers % 2 == 0:
+				clv = _lever(hz, p2, e2[1], e2[2], 7.0)
+			crushers += 1
 			var cb := CrusherBlock.new()
 			cb.size = rng.randf_range(2.6, 3.6)
 			cb.top = minf(room2 - 2.9, 9.0)
-			cb.period = rng.randf_range(6.5, 9.0)
+			cb.period = rng.randf_range(7.5, 9.0) - 2.0 * heat2
 			cb.offset = rng.randf() * 9.0
+			cb.lever = clv
 			cb.position = q
 			cb.rotation.y = atan2(-(e2[1] as Vector3).x, -(e2[1] as Vector3).z)
 			hz.add_child(cb)
 		else:
 			var g := Geyser.new()
 			g.grate = true
-			g.period = rng.randf_range(7.0, 11.0)
+			g.period = rng.randf_range(7.0, 11.0) - 2.0 * heat2
 			g.phase = rng.randf() * 10.0
 			g.position = q + Vector3(0, 0.05, 0)
 			hz.add_child(g)
 		z.blocked.append(Vector3(q.x, q.z, 3.0))
-	# Hall of Turning (central basin): two turning bars, off the middle.
+	# Hall of Turning (central basin): two turning bars, off the middle,
+	# and one lever between them that stops both.
 	var wb: Dictionary = z.layout.basin("wreck_basin")
 	var wc: Vector2 = wb.c
+	var slv := TrapLever.new()
+	var sp := z._floor(Vector3(wc.x, 0, wc.y + float(wb.r) * 0.55))
+	slv.position = sp + Vector3(0, 1.2, 0)
+	slv.rotation.y = PI
+	hz.add_child(slv)
 	for s3: float in [-1.0, 1.0]:
 		var q3 := z._floor(Vector3(wc.x + s3 * float(wb.r) * 0.42, 0, wc.y + rng.randf_range(-6.0, 6.0)))
 		var sb := SpinBar.new()
 		sb.length = minf(8.0, float(wb.r) * 0.35)
 		sb.speed = rng.randf_range(0.55, 0.8)
 		sb.offset = rng.randf() * 10.0
+		sb.lever = slv
 		sb.position = q3
 		hz.add_child(sb)
 		z.blocked.append(Vector3(q3.x, q3.z, sb.length + 1.0))
-	# Dart walls across the approach and the side ways.
+	# Dart walls across the approach and the side ways, each with a lever.
 	for id in ["to_sink", "garden_path", "hollow_path"]:
 		var ways: Array = along(id, 8.0, 0.35, 0.65)
 		if ways.is_empty():
 			continue
 		var w0: Array = ways[ways.size() / 2]
 		if not z.is_blocked((w0[0] as Vector3).x, (w0[0] as Vector3).z):
-			_dart_wall(w0[0], w0[1], w0[2], rng.randf_range(4.0, 5.5))
+			var dlv := _lever(hz, w0[0], w0[1], w0[2], 8.0)
+			_dart_wall(w0[0], w0[1], w0[2], rng.randf_range(4.0, 5.5), dlv)
 
 
 # ---------------------------------------------------------------- route scenes

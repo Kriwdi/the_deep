@@ -1444,7 +1444,7 @@ func _run_world(w: String) -> void:
 		"rift": [["ember_cone", 26.0, 10.0], ["lander", 9.0, 3.0], ["lava_crack", 6.0, 3.0], ["geyser", 7.0, 3.0]],
 		"caldera": [["ember_cone", 26.0, 10.0], ["fixed_line", 12.0, 5.0], ["lava_crack", 6.0, 3.0], ["rockfall", 8.0, -2.0]],
 		"lake": [["brine_lake", 28.0, 9.0], ["whale_fall", 18.0, 7.0], ["wisp", 5.0, 1.0], ["stone_circle", 14.0, 5.0], ["sink_mud", 7.0, 3.0]],
-		"temple": [["temple_gate", 14.0, 3.0], ["pendulum", 9.0, -4.0], ["crusher", 8.0, -3.0], ["dart_wall", 7.0, 0.5], ["spinner", 11.0, 3.0], ["scald_grate", 5.0, 3.0]],
+		"temple": [["temple_gate", 14.0, 3.0], ["pendulum", 9.0, -4.0], ["crusher", 8.0, 3.5], ["dart_wall", 6.0, 2.5], ["spinner", 11.0, 3.0], ["scald_grate", 5.0, 3.0], ["trap_lever", 2.6, 0.4]],
 	}
 	for e: Array in entries.get(w, []):
 		var target: Node3D = null
@@ -1475,6 +1475,13 @@ func _run_world(w: String) -> void:
 		if target is EmberCone:
 			var ec := target as EmberCone
 			ec.phase = ec.period - fposmod(WorldBuilder.clock(get_tree()), ec.period) - EmberCone.FLIGHT * 0.5 - 0.6
+		var now := WorldBuilder.clock(get_tree())
+		if target is CrusherBlock:
+			var cbk := target as CrusherBlock
+			cbk.offset = cbk.period * 0.64 - 0.67 - fposmod(now, cbk.period)
+		if target is DartWall:
+			var dwl := target as DartWall
+			dwl.offset = dwl.period * 0.5 - 0.45 - 0.67 - fposmod(now, dwl.period)
 		await frames(40)
 		await shot("W3_%s_%s" % [w, e[0]], 1)
 	get_tree().quit()

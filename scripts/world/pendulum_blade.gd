@@ -13,6 +13,8 @@ const DAMAGE := 28.0
 var length := 7.0
 var amp := 1.05        # radians either side
 var phase := 0.0
+var brisk := 1.0       # deeper in the gallery the blades swing faster
+var lever: TrapLever   # jams this blade while pulled
 var _period := 5.0
 var _arm: Node3D
 var _cool := 0.0
@@ -21,7 +23,7 @@ var _last_side := 0.0
 
 func _ready() -> void:
 	Logbook.tag(self, "pendulum")
-	_period = TAU * sqrt(length / 9.8) * 0.75  # a little brisker than real
+	_period = TAU * sqrt(length / 9.8) * 0.75 / brisk  # brisker than real
 	_arm = Node3D.new()
 	add_child(_arm)
 	var st := MeshLib.begin()
@@ -65,7 +67,8 @@ func edge() -> Array:
 
 
 func _process(delta: float) -> void:
-	var t := WorldBuilder.clock(get_tree())
+	var now := WorldBuilder.clock(get_tree())
+	var t := lever.time(now) if lever else now
 	var a := _angle(t)
 	_arm.rotation.z = a
 	var side := signf(a)
@@ -74,7 +77,7 @@ func _process(delta: float) -> void:
 		Sfx.play_at("stroke", global_position + global_transform.basis * Vector3(0, -length, 0), -4.0, 0.5, 6.0, 40.0)
 	_last_side = side
 	_cool -= delta
-	if d == null or d.dead or _cool > 0.0:
+	if d == null or d.dead or _cool > 0.0 or (lever and lever.jammed(now)):
 		return
 	var e := edge()
 	var p := d.global_position + Vector3(0, 0.4, 0)

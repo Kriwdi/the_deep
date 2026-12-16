@@ -4,7 +4,9 @@ extends Node3D
 ## mouths set in rows. On the shared clock the mouths glow, click, and a
 ## volley of bone darts flies across the corridor; a moment later the other
 ## side answers. Each dart that strikes stings. The node sits on the floor
-## at the corridor's middle; local X runs across it.
+## at the corridor's middle; local X runs across it. Each volley leaves one
+## row of mouths silent (it stays dark while the others glow): that height is
+## the way through.
 
 const ROWS := [0.9, 2.0, 3.1, 4.2]
 const SPEED := 16.0
@@ -14,8 +16,10 @@ const WARN := 0.9
 var width := 10.0       # wall to wall
 var period := 5.0
 var offset := 0.0
+var salt := 0           # varies the gap pattern between walls
+var lever: TrapLever
 var _darts: Array[MeshInstance3D] = []
-var _mouth_mat: StandardMaterial3D
+var _mouth_mats := {}   # Vector2i(side, row) -> material
 var _cool := 0.0
 var _clicked := -1
 
@@ -33,18 +37,19 @@ func _ready() -> void:
 	mi.material_override = LostCity.stone_mat()
 	mi.visibility_range_end = 120.0
 	add_child(mi)
-	var ms := MeshLib.begin()
-	for s: float in [-1.0, 1.0]:
-		for y in ROWS:
+	for s: int in [-1, 1]:
+		for r in ROWS.size():
+			var ms := MeshLib.begin()
 			for z in [-0.6, 0.0, 0.6]:
-				MeshLib.box_into(ms, Vector3(s * (hw - 0.17), y, z), Vector3(0.03, 0.12, 0.12), Color(1, 1, 1))
-	_mouth_mat = StandardMaterial3D.new()
-	_mouth_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_mouth_mat.albedo_color = Color(0.15, 0.1, 0.05)
-	var mm := MeshInstance3D.new()
-	mm.mesh = MeshLib.finish(ms, false)
-	mm.material_override = _mouth_mat
-	add_child(mm)
+				MeshLib.box_into(ms, Vector3(s * (hw - 0.17), ROWS[r], z), Vector3(0.03, 0.12, 0.12), Color(1, 1, 1))
+			var mat := StandardMaterial3D.new()
+			mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			mat.albedo_color = Color(0.15, 0.1, 0.05)
+			var mm := MeshInstance3D.new()
+			mm.mesh = MeshLib.finish(ms, false)
+			mm.material_override = mat
+			add_child(mm)
+			_mouth_mats[Vector2i(s, r)] = mat
 	var dmesh := MeshLib.begin()
 	MeshLib.tube_into(dmesh, [Vector3(-0.3, 0, 0), Vector3(0.3, 0, 0)], [0.025, 0.005], 4, Color(0.85, 0.82, 0.7))
 	var dart := MeshLib.finish(dmesh, false)
@@ -59,40 +64,62 @@ func _ready() -> void:
 		_darts.append(dm)
 
 
-## Which side fires (-1 / +1) and how far the volley has flown, or [0, 0].
+## The volley number at a time (two per period: even ones fire from -X).
+func volley_index(t: float) -> int:
+	return int(floor((t + offset) / (period * 0.5)))
+
+
+static func side_of(volley: int) -> int:
+	return -1 if posmod(volley, 2) == 0 else 1
+
+
+## The row that stays silent in a volley.
+func gap_row(volley: int) -> int:
+	return posmod(volley * 7 + salt * 3 + (volley / 3) * 5, ROWS.size())
+
+
+## Which side fires (-1 / +1), how far the volley has flown and its gap row,
+## or [0, 0, -1] between volleys.
 func _volley(t: float) -> Array:
-	var ph := fposmod(t + offset, period)
-	var fly := width / SPEED
-	var half := period * 0.5
-	for k in 2:
-		var start := k * half
-		if ph >= start and ph < start + fly:
-			return [-1.0 if k == 0 else 1.0, (ph - start) * SPEED]
-	return [0.0, 0.0]
+	var vi := volley_index(t)
+	var into := (t + offset) - vi * period * 0.5
+	if into < width / SPEED:
+		return [float(side_of(vi)), into * SPEED, gap_row(vi)]
+	return [0.0, 0.0, -1]
 
 
-func _warning(t: float) -> bool:
-	var ph := fposmod(t + offset, period)
-	var half := period * 0.5
-	return ph > period - WARN or (ph > half - WARN and ph < half)
+## Whether a diver this high over the floor would be struck by a volley.
+func row_hits(y: float, gap: int) -> bool:
+	for r in ROWS.size():
+		if r != gap and absf(y - float(ROWS[r])) < 0.75:
+			return true
+	return false
 
 
 func _process(delta: float) -> void:
-	var t := WorldBuilder.clock(get_tree())
+	var now := WorldBuilder.clock(get_tree())
+	var jam := lever != null and lever.jammed(now)
+	var t := lever.time(now) if lever else now
 	var v := _volley(t)
-	var side: float = v[0]
-	_mouth_mat.albedo_color = Color(1.0, 0.75, 0.3) if _warning(t) else Color(0.15, 0.1, 0.05)
+	var side: float = v[0] if not jam else 0.0
+	# The mouths of the side about to fire glow, all but the silent row.
+	var nv := volley_index(t) + 1
+	var into := (t + offset) - (nv - 1) * period * 0.5
+	var warn := into > period * 0.5 - WARN and not jam
+	for key: Vector2i in _mouth_mats:
+		var lit := warn and key.x == side_of(nv) and key.y != gap_row(nv)
+		(_mouth_mats[key] as StandardMaterial3D).albedo_color = Color(1.0, 0.75, 0.3) if lit else Color(0.15, 0.1, 0.05)
 	var hw := width * 0.5
 	var i := 0
-	for y in ROWS:
+	for r in ROWS.size():
 		for z in [-0.6, 0.0, 0.6]:
 			var dm := _darts[i]
 			i += 1
-			dm.visible = side != 0.0
-			if side != 0.0:
-				dm.position = Vector3(side * (hw - 0.2) - side * float(v[1]), y, z)
+			dm.visible = side != 0.0 and r != int(v[2])
+			if dm.visible:
+				dm.position = Vector3(side * (hw - 0.2) - side * float(v[1]), ROWS[r], z)
 				dm.rotation.y = 0.0 if side < 0.0 else PI
-	var cyc := int(floor((t + offset) / (period * 0.5)))
+	var cyc := volley_index(t)
 	var d := WorldBuilder.local_diver(get_tree())
 	if side != 0.0 and _clicked != cyc:
 		_clicked = cyc
@@ -103,7 +130,7 @@ func _process(delta: float) -> void:
 		return
 	var rel := global_transform.basis.inverse() * (d.global_position + Vector3(0, 0.4, 0) - global_position)
 	var front: float = side * (hw - 0.2) - side * float(v[1])
-	if absf(rel.z) > 1.1 or rel.y < 0.3 or rel.y > 4.8:
+	if absf(rel.z) > 1.1 or not row_hits(rel.y, int(v[2])):
 		return
 	if absf(rel.x - front) > 0.9:
 		return

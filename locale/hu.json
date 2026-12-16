@@ -481,5 +481,10 @@
 	"log_scald_grate": "Forróvizes rács",
 	"log_spinner": "Forgó rudak",
 	"log_temple_gate": "Templomkapu",
-	"tip_wisp": "A lidércfények félnek a fénytől: tartsd rájuk a lámpád (F), és nem érhetnek hozzád."
+	"tip_wisp": "A lidércfények félnek a fénytől: tartsd rájuk a lámpád (F), és nem érhetnek hozzád.",
+	"prompt_lever": "Őrkar · csapdák megakasztása",
+	"prompt_lever_wait": "Őrkar · visszatekeredik (%d mp)",
+	"log_trap_lever": "Őrkarok",
+	"tip_lever": "Az őrkar pár másodpercre megakasztja a közeli csapdákat. Egy búvár tarthatja az utat a többieknek, aztán utolsóként jön át.",
+	"msg_lever_jam": "A csapdák csikorogva megállnak!"
 }

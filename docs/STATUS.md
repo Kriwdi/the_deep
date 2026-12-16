@@ -2,6 +2,13 @@
 
 What exists in the game today, mapped to the GDD. Update this file with every feature.
 
+## v0.19 – temple trap refinement
+
+- **Warden's levers** (`TrapLever`): a bronze lever before each run of three pendulums, each pair of crushers, each dart wall and between the two turning bars. Pulling it jams its traps for 8 s (host-stamped via `Dive.request_jam`, so every peer stops the same traps at the same moment), then it winds back for 30 s. Traps read `lever.time(t)`, a clock that stands still while jammed, so they resume without a jump. One diver can hold the way for the others and come through last. Logbook entry, a one-time tip, prompts with the wind-back countdown.
+- **Dart walls** leave one row silent in every volley (the pattern changes per volley and per wall); only the side about to fire glows, and the silent row stays dark, so the safe height can be read before the volley.
+- **Crushers**: glowing cracks round the landing square while the block trembles, a grinding rumble from the shaft at the start of the warning, and the slam only hurts in the landing window (swimming in under a block that already lies on the floor just shoves you out).
+- **Buildup inside the temple**: deeper in the Gallery of Blades the pendulums swing wider and faster (up to +30 %), and the crushers and scalding grates on the Great Stair fire more often further down.
+
 ## v0.18 – the third road: Lake of the Dead and the Drowned Temple
 
 - Stage 4 has a third world and stage 5 a third ending (`Biome.STAGES`, `Biome.FINALE`: abyss → city, rift → caldera, lake → temple; `Biome.lead_in` gives the way back). The planner's stage-4 button cycles Random / abyss / rift / lake.

@@ -12,6 +12,7 @@ const HIGH := 3.6
 var length := 7.0
 var speed := 0.7         # radians per second
 var offset := 0.0
+var lever: TrapLever
 var _low: Node3D
 var _high: Node3D
 var _cool := 0.0
@@ -61,12 +62,13 @@ func _bar(y: float) -> Node3D:
 
 
 func _process(delta: float) -> void:
-	var t := WorldBuilder.clock(get_tree()) + offset
+	var now := WorldBuilder.clock(get_tree())
+	var t := (lever.time(now) if lever else now) + offset
 	_low.rotation.y = t * speed
 	_high.rotation.y = -t * speed * 1.3 + 0.9
 	_cool -= delta
 	var d := WorldBuilder.local_diver(get_tree())
-	if d == null or d.dead or _cool > 0.0:
+	if d == null or d.dead or _cool > 0.0 or (lever and lever.jammed(now)):
 		return
 	var rel := d.global_position + Vector3(0, 0.4, 0) - global_position
 	var r := Vector2(rel.x, rel.z).length()

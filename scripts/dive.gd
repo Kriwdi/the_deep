@@ -337,6 +337,29 @@ static func supply_for(n: int, zone_i: int) -> Array:
 	return items
 
 
+## A temple lever: the host stamps the jam with its clock so every peer
+## stops the same traps for the same seconds.
+func request_jam(lever: Node) -> void:
+	_rpc_request_jam.rpc_id(1, str(zone.get_path_to(lever)))
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _rpc_request_jam(path: String) -> void:
+	if not multiplayer.is_server():
+		return
+	var lv := zone.get_node_or_null(NodePath(path)) as TrapLever
+	if lv == null or lv.wait_left(elapsed) > 0.0:
+		return
+	_rpc_jam.rpc(path, elapsed)
+
+
+@rpc("authority", "call_local", "reliable")
+func _rpc_jam(path: String, start: float) -> void:
+	var lv := zone.get_node_or_null(NodePath(path)) as TrapLever
+	if lv:
+		lv.apply_jam(start)
+
+
 func request_open_crate(cname: String) -> void:
 	_rpc_request_open_crate.rpc_id(1, cname)
 

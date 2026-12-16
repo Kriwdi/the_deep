@@ -481,5 +481,10 @@
 	"log_scald_grate": "Scalding grate",
 	"log_spinner": "Turning bars",
 	"log_temple_gate": "Temple gate",
-	"tip_wisp": "Grave lights shy from torchlight: keep your torch (F) pointed at them and they cannot touch you."
+	"tip_wisp": "Grave lights shy from torchlight: keep your torch (F) pointed at them and they cannot touch you.",
+	"prompt_lever": "Warden's lever · jam the traps",
+	"prompt_lever_wait": "Warden's lever · winding back (%d s)",
+	"log_trap_lever": "Warden's levers",
+	"tip_lever": "A warden's lever jams the nearby traps for a few seconds. One diver can hold the way for the others, then come through last.",
+	"msg_lever_jam": "The traps grind to a halt!"
 }

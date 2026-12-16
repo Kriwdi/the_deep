@@ -715,5 +715,38 @@ func _worlds() -> void:
 					if d.health < 100.0:
 						break
 				check(d.health < 100.0, "a pendulum cuts a diver (%.0f)" % d.health)
+				var levers := z.find_children("*", "TrapLever", true, false)
+				var tied := true
+				for b in z.find_children("*", "PendulumBlade", true, false):
+					tied = tied and (b as PendulumBlade).lever != null
+				for sbar in z.find_children("*", "SpinBar", true, false):
+					tied = tied and (sbar as SpinBar).lever != null
+				check(levers.size() >= 4 and tied, "warden's levers tie the blades and bars (%d levers)" % levers.size())
+				var dw: DartWall = z.find_children("*", "DartWall", true, false)[0]
+				var gaps := {}
+				for vi in 8:
+					gaps[dw.gap_row(vi)] = true
+				var g0 := dw.gap_row(3)
+				check(gaps.size() >= 3 and not dw.row_hits(DartWall.ROWS[g0], g0) and dw.row_hits(DartWall.ROWS[g0], (g0 + 1) % 4),
+						"each dart volley leaves a different row silent (%d gaps)" % gaps.size())
+				var plv := pb.lever
+				plv.interact(d)
+				await wait(0.3)
+				var t0 := WorldBuilder.clock(main.get_tree())
+				var a0 := pb.get_child(0).rotation.z as float
+				await wait(0.5)
+				var a1 := pb.get_child(0).rotation.z as float
+				check(plv.jammed(WorldBuilder.clock(main.get_tree())) and absf(a1 - a0) < 0.001 and plv.wait_left(t0) > 10.0,
+						"a lever jams its blades (%.3f -> %.3f)" % [a0, a1])
+				d.health = 100.0
+				for i in 10:
+					var e2: Array = pb.edge()
+					d.global_position = (e2[0] as Vector3).lerp(e2[1], 0.5) - Vector3(0, 0.4, 0)
+					d.velocity = Vector3.ZERO
+					await wait(0.05)
+				check(d.health >= 100.0, "a jammed blade does not cut (%.0f)" % d.health)
+				plv.interact(d)
+				await wait(0.2)
+				check(plv.spans.size() == 1, "a winding lever cannot be pulled again")
 		main.leave_to_menu()
 		await wait(0.5)
