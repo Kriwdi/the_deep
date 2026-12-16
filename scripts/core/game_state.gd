@@ -22,6 +22,7 @@ var settings := {
 	"player_name": "",
 	"last_ip": "127.0.0.1",
 	"start_zone": 1,
+	"binds": {},
 	"fov": 75.0,
 	"music": 0.6,
 	"invert_y": false,

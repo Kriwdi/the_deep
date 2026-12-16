@@ -1140,6 +1140,11 @@ func _run_menu() -> void:
 	dv.hud._open_overlay("options")
 	await frames(3)
 	await shot("M4_pause_options", 1)
+	dv.hud._open_controls()
+	await frames(3)
+	await shot("M4b_controls", 1)
+	dv.hud._keybind.closed.emit()
+	await frames(2)
 	dv.hud._close_pause()
 	var d: Diver = dv.local_diver
 	# A hit from the left: the left edge flushes red and the view jolts.

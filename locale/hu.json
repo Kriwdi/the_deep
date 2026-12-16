@@ -288,5 +288,22 @@
 	"item_scooter": "Víz alatti robogó",
 	"msg_scooter_dead": "Lemerült az akkumulátor – a robogó leáll",
 	"tip_scooter": "Víz alatt tartsd lenyomva az E-t, és a robogó arra húz, amerre nézel. A lámpád akkumulátoráról megy.",
-	"opt_music": "Zene: %d%%"
+	"opt_music": "Zene: %d%%",
+	"btn_controls": "Irányítás",
+	"controls_title": "Irányítás",
+	"controls_press": "Nyomj egy gombot…",
+	"controls_reset": "Alapértelmezett",
+	"key_move_forward": "Előre úszás / séta",
+	"key_move_back": "Hátra",
+	"key_move_left": "Balra",
+	"key_move_right": "Jobbra",
+	"key_swim_up": "Fel / ugrás / kimászás",
+	"key_swim_down": "Le",
+	"key_sprint": "Gyorsítás",
+	"key_interact": "Használat / interakció",
+	"key_flashlight": "Lámpa",
+	"key_ping": "Hely megjelölése",
+	"key_drop_item": "Tárgy eldobása",
+	"key_map": "Szonártérkép",
+	"key_help": "Irányítás mutatása"
 }

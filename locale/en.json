@@ -288,5 +288,22 @@
 	"item_scooter": "Dive scooter",
 	"msg_scooter_dead": "The battery is flat – the scooter stops",
 	"tip_scooter": "Hold E under water to ride the scooter where you look. It runs on your flashlight battery.",
-	"opt_music": "Music: %d%%"
+	"opt_music": "Music: %d%%",
+	"btn_controls": "Controls",
+	"controls_title": "Controls",
+	"controls_press": "Press a key…",
+	"controls_reset": "Reset to defaults",
+	"key_move_forward": "Swim / walk forward",
+	"key_move_back": "Swim / walk back",
+	"key_move_left": "Left",
+	"key_move_right": "Right",
+	"key_swim_up": "Up / jump / climb out",
+	"key_swim_down": "Down",
+	"key_sprint": "Sprint",
+	"key_interact": "Interact / use",
+	"key_flashlight": "Flashlight",
+	"key_ping": "Mark a spot",
+	"key_drop_item": "Drop item",
+	"key_map": "Sonar map",
+	"key_help": "Show controls"
 }

@@ -29,6 +29,7 @@ var _help: PanelContainer
 var _help_label: Label
 var _overlay: PanelContainer
 var _dim: ColorRect
+var _keybind: KeybindPanel
 var _tip: PanelContainer
 var _tip_label: Label
 var _tip_t := 0.0       # seconds the shown tip stays up
@@ -506,6 +507,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			_close_pause()
 		elif _overlay_kind == "options":
 			_open_overlay("pause")
+		elif _overlay_kind == "controls" and _keybind:
+			_keybind.closed.emit()
 		elif _overlay_kind == "":
 			_open_overlay("pause")
 			if not Net.is_online():
@@ -558,6 +561,21 @@ func _open_overlay(kind: String) -> void:
 	_rebuild_overlay()
 
 
+func _open_controls() -> void:
+	_overlay_kind = "controls"
+	_overlay.visible = false
+	_keybind = KeybindPanel.new()
+	_keybind.z_index = 20
+	_overlay.get_parent().add_child(_keybind)
+	_keybind.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	_keybind.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_keybind.grow_vertical = Control.GROW_DIRECTION_BOTH
+	_keybind.closed.connect(func() -> void:
+		_keybind.queue_free()
+		_keybind = null
+		_open_overlay("options"))
+
+
 func _app() -> Node:
 	return dive.get_parent()
 
@@ -599,6 +617,7 @@ func _rebuild_overlay() -> void:
 					if oid == "graphics":
 						atmosphere.apply_quality()
 					_rebuild_overlay())
+			_button(Loc.t("btn_controls"), _open_controls)
 			_button(Loc.t("btn_back"), func() -> void: _open_overlay("pause"))
 		"planner":
 			_title(Loc.t("planner_title"))

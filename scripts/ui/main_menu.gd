@@ -161,6 +161,18 @@ func _build_ui() -> void:
 		_box.remove_child(ob)
 		obox.add_child(ob)
 		_opt_buttons.append(ob)
+	var kb := Button.new()
+	kb.set_meta("key", "btn_controls")
+	kb.custom_minimum_size = Vector2(0, 40)
+	kb.pressed.connect(func() -> void:
+		_opt_panel.visible = false
+		var kp := KeybindPanel.new()
+		root.add_child(kp)
+		kp.position = Vector2(560, 160)
+		kp.closed.connect(func() -> void:
+			kp.queue_free()
+			_opt_panel.visible = true))
+	obox.add_child(kb)
 	_buttons.language = _button("", Loc.cycle_language)
 	_buttons.quit = _button("menu_quit", func() -> void: get_tree().quit())
 

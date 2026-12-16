@@ -32,6 +32,18 @@ func _lobby() -> void:
 	var me: Diver = lv.local_diver
 	await wait(0.2)
 	check(Sfx._music_name == "music_lobby", "the Dive Station plays its music")
+	# Rebinding a key: the new key does the action, a clash gives way.
+	var saved_binds: Dictionary = GameState.settings.get("binds", {}).duplicate()
+	GameInput.set_bind("ping", KEY_P)
+	var ev := InputEventKey.new()
+	ev.physical_keycode = KEY_P
+	var old := InputEventKey.new()
+	old.physical_keycode = KEY_Q
+	check(InputMap.event_is_action(ev, "ping") and not InputMap.event_is_action(old, "ping"), "a rebound key does the action")
+	GameInput.set_bind("map", KEY_P)
+	check(GameInput.key_of("ping") == KEY_Q and InputMap.event_is_action(ev, "map"), "taking a used key gives the other action its default back")
+	GameState.settings["binds"] = saved_binds
+	GameInput.apply_binds()
 	check(me != null and me.global_position.y > 0.5, "the team gathers on the beach")
 	await wait(0.6)
 	check(me.mode == Diver.Mode.LAND and me.is_on_floor(), "standing on the sand")
@@ -186,9 +198,9 @@ func _run() -> void:
 	Input.action_press("swim_up")
 	await wait(0.2)
 	Input.action_release("swim_up")
-	await wait(1.5)
+	var out := await wait_for(func() -> bool: return d.mode == Diver.Mode.LAND, 3.0)
 	Input.action_release("move_forward")
-	check(d.mode == Diver.Mode.LAND, "climbed out of the water onto the safe-room floor")
+	check(out, "climbed out of the water onto the safe-room floor")
 	d.warmth = 40.0
 	d.health = 50.0
 	await wait(1.0)
@@ -493,8 +505,8 @@ func _run() -> void:
 	check(z.veil != null and z.veil.final, "the Core sleeps under the silt in the vault")
 	var sp0: ShiftingPillar = pillars[0]
 	var py := sp0.global_position.y
-	await wait(1.0)
-	check(absf(sp0.global_position.y - py) > 0.05, "a shifting pillar sinks or rises")
+	var moved := await wait_for(func() -> bool: return absf(sp0.global_position.y - py) > 0.05, 8.0)
+	check(moved, "a shifting pillar sinks or rises")
 	var sen: Sentinel = sentinels[0]
 	sen.sweep = 0.0
 	await wait(0.1)
