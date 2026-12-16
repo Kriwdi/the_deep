@@ -273,5 +273,15 @@
 	"opt_windowed": "Ablak",
 	"opt_vsync": "V-Sync: %s",
 	"opt_on": "Be",
-	"opt_off": "Ki"
+	"opt_off": "Ki",
+	"tip_title": "TIPP",
+	"tip_swim": "Minden karcsapás tovább visz: siklás közben spórolsz a levegővel. A Shift gyorsít, de sokkal többet fogyasztasz.",
+	"tip_crate": "E-vel nyitod ki a ládát. Messziről a felszálló légbuborékok árulják el az elsüllyedt ládákat.",
+	"tip_items": "Az 1–5 gombokkal veszed elő a tárgyat, E-vel használod. G-vel leteszed, hogy egy társad felvehesse.",
+	"tip_map": "Az M megnyitja a szonártérképet: az útvonal, a biztonságos termek és a csapatod helye.",
+	"tip_dark": "Sötétedik: az F bekapcsolja a lámpádat. Figyelj az akkumulátorra.",
+	"tip_cold": "Hideg a víz idelent, és fázol. Egy biztonságos teremben vagy egy kézmelegítővel újra átmelegszel.",
+	"tip_strain": "A nyomásterhelés annál nagyobb, minél mélyebbre és tovább merülsz. Pihenj levegőn (légzsákban vagy biztonságos teremben), hogy enyhüljön.",
+	"tip_o2": "Elfogyott a palack fele. A légzsákok és a biztonságos termek feltöltik; útközben az oxigénpalackok segítenek.",
+	"tip_share": "Egy társadnak fogy a levegője: nézz rá, és E-vel adj neki a te oxigénedből."
 }

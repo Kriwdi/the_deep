@@ -273,5 +273,15 @@
 	"opt_windowed": "Window",
 	"opt_vsync": "V-Sync: %s",
 	"opt_on": "On",
-	"opt_off": "Off"
+	"opt_off": "Off",
+	"tip_title": "TIP",
+	"tip_swim": "Each stroke carries you on: glide between strokes to save air. Shift sprints, but you breathe much harder.",
+	"tip_crate": "Press E to open the crate. From afar, sunken crates give themselves away with a trickle of air bubbles.",
+	"tip_items": "Press 1–5 to take an item out, then E to use it. G drops it, for a teammate to pick up.",
+	"tip_map": "M opens the sonar map: the route, the safe rooms and where your team is.",
+	"tip_dark": "It is getting dark: F switches your flashlight on. Keep an eye on its battery.",
+	"tip_cold": "The water is cold down here and you are losing heat. A safe room or a warming pack warms you up again.",
+	"tip_strain": "Pressure strain builds up the deeper and longer you dive. Rest in air (an air pocket or a safe room) to let it ease.",
+	"tip_o2": "Half the tank is gone. Air pockets and safe rooms refill it; oxygen canisters help on the way.",
+	"tip_share": "A teammate is short of air: look at them and press E to share your oxygen."
 }

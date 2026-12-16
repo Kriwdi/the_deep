@@ -28,7 +28,7 @@ var settings := {
 	"fullscreen": false,
 	"vsync": true,
 }
-var profile := {"coins": 0, "best_depth": 0.0, "dives": 0, "zones_completed": 0, "endings": ""}
+var profile := {"coins": 0, "best_depth": 0.0, "dives": 0, "zones_completed": 0, "endings": "", "tips": ""}
 ## Difficulty of the running dive (set by the host for everyone).
 var session_difficulty := ""
 ## The local diver's bag and flashlight charge, taken down to the next zone.

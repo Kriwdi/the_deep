@@ -29,6 +29,11 @@ var _help: PanelContainer
 var _help_label: Label
 var _overlay: PanelContainer
 var _dim: ColorRect
+var _tip: PanelContainer
+var _tip_label: Label
+var _tip_t := 0.0       # seconds the shown tip stays up
+var _tip_check := 1.0   # seconds to the next look for a tip
+var _under_t := 0.0     # seconds spent under water this dive
 var _overlay_box: VBoxContainer
 var _overlay_kind := ""
 var _death_cause := ""
@@ -128,6 +133,8 @@ func _ready() -> void:
 	_help.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	_help_label = _label(_help, 16)
 	_help.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, 18)
+
+	_build_tip(root)
 
 	# Menus sit above everything else on screen, over a dimmed view.
 	_dim = ColorRect.new()
@@ -298,6 +305,8 @@ func _process(delta: float) -> void:
 			_help.visible = false
 	_help_label.text = Loc.t("help_title") + "\n\n" + Loc.t("help_body")
 
+	_update_tips(delta)
+
 	# Screen effects.
 	_damage_flash = maxf(0.0, _damage_flash - delta)
 	var tint := Color(0, 0, 0, 0)
@@ -319,6 +328,79 @@ func _process(delta: float) -> void:
 	_fx_mat.set_shader_parameter("wobble", s)
 	var vd := dive.view_diver()
 	_fx_mat.set_shader_parameter("vignette", 0.35 + (0.4 if vd and vd.underwater else 0.0))
+
+
+# ---------------------------------------------------------------- tips
+
+## One-time hints for new divers, shown once per profile when the moment
+## comes up (first time under water, first crate in reach, getting cold...).
+func _build_tip(root: Control) -> void:
+	_tip = PanelContainer.new()
+	_tip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_tip.custom_minimum_size = Vector2(560, 0)
+	root.add_child(_tip)
+	_tip.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_tip.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_tip.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	_tip.offset_top = -250.0
+	_tip.offset_bottom = -170.0
+	_tip_label = _label(_tip, 17)
+	_tip_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_tip_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_tip.visible = false
+
+
+func _update_tips(delta: float) -> void:
+	if _tip_t > 0.0:
+		_tip_t -= delta
+		_tip.modulate.a = clampf(_tip_t / 0.6, 0.0, 1.0)
+		if _tip_t <= 0.0:
+			_tip.visible = false
+		return
+	if diver.underwater and not diver.dead:
+		_under_t += delta
+	_tip_check -= delta
+	if _tip_check > 0.0 or diver.dead or dive.lobby or _overlay_kind != "":
+		return
+	_tip_check = 0.5
+	var d := diver
+	if d.underwater and _under_t > 4.0:
+		_show_tip("tip_swim")
+	if d.focus is LootCrate and not (d.focus as LootCrate).opened:
+		_show_tip("tip_crate")
+	for sl in d.inventory:
+		if str(sl.kind) != "":
+			_show_tip("tip_items")
+			break
+	if _under_t > 70.0:
+		_show_tip("tip_map")
+	if d.underwater and d.depth() > 35.0 and not d.flashlight_on:
+		_show_tip("tip_dark")
+	if d.warmth < 60.0:
+		_show_tip("tip_cold")
+	if d.strain > 25.0:
+		_show_tip("tip_strain")
+	if d.oxygen < 45.0:
+		_show_tip("tip_o2")
+	for o in dive.divers():
+		if o != d and not o.dead and o.oxygen < 30.0:
+			_show_tip("tip_share")
+
+
+## Shows the tip if this profile has not seen it yet (only one at a time).
+func _show_tip(key: String) -> void:
+	if _tip_t > 0.0:
+		return
+	var seen := str(GameState.profile.get("tips", "")).split(",", false)
+	if key in seen:
+		return
+	seen.append(key)
+	GameState.profile["tips"] = ",".join(seen)
+	GameState.save_profile()
+	_tip_label.text = Loc.t("tip_title") + "\n" + Loc.t(key)
+	_tip.visible = true
+	_tip.modulate.a = 1.0
+	_tip_t = 9.0
 
 
 # ---------------------------------------------------------------- inventory bar

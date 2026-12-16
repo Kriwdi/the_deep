@@ -1141,4 +1141,7 @@ func _run_menu() -> void:
 	# A hit from the left: the left edge flushes red and the view jolts.
 	d.take_damage(10.0, d.camera.global_transform.basis.x * 5.0, "msg_moray")
 	await shot("M5_hit_left", 2)
+	GameState.profile["tips"] = ""
+	dv.hud._show_tip("tip_crate")
+	await shot("M6_tip", 30)
 	get_tree().quit()
