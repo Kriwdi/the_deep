@@ -168,7 +168,7 @@ func _build_ui() -> void:
 		_opt_panel.visible = false
 		var kp := KeybindPanel.new()
 		root.add_child(kp)
-		kp.position = Vector2(560, 160)
+		kp.position = Vector2(400, 140)
 		kp.closed.connect(func() -> void:
 			kp.queue_free()
 			_opt_panel.visible = true))

@@ -11,7 +11,7 @@ var _waiting := ""   # action waiting for a key press
 
 
 func _ready() -> void:
-	custom_minimum_size = Vector2(560, 0)
+	custom_minimum_size = Vector2(860, 0)
 	add_to_group("pad_focus")
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 6)
@@ -22,15 +22,20 @@ func _ready() -> void:
 	title.add_theme_color_override("font_color", Color(0.6, 0.95, 1.0))
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(title)
+	# Two columns of rows (label, key) so the panel fits a 720p screen.
+	var grid := GridContainer.new()
+	grid.columns = 4
+	grid.add_theme_constant_override("h_separation", 14)
+	grid.add_theme_constant_override("v_separation", 6)
+	box.add_child(grid)
 	for action in GameInput.REBINDABLE:
-		var row := HBoxContainer.new()
-		box.add_child(row)
+		var row := grid
 		var l := Label.new()
 		l.text = Loc.t("key_" + action)
 		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(l)
 		var b := Button.new()
-		b.custom_minimum_size = Vector2(170, 32)
+		b.custom_minimum_size = Vector2(120, 32)
 		var act: String = action
 		b.pressed.connect(func() -> void:
 			_waiting = act
@@ -42,7 +47,7 @@ func _ready() -> void:
 	pad.add_theme_font_size_override("font_size", 14)
 	pad.add_theme_color_override("font_color", Color(0.7, 0.8, 0.85))
 	pad.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	pad.custom_minimum_size = Vector2(540, 0)
+	pad.custom_minimum_size = Vector2(840, 0)
 	box.add_child(pad)
 	var reset := Button.new()
 	reset.text = Loc.t("controls_reset")
