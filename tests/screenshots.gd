@@ -29,6 +29,8 @@ func _ready() -> void:
 		_run_camps()
 	elif args.size() > 1 and args[1] == "scooter":
 		_run_scooter()
+	elif args.size() > 1 and args[1] == "graph":
+		_run_graph()
 	elif args.size() > 1 and args[1] == "tow":
 		_run_tow()
 	elif args.size() > 1 and args[1] == "notes":
@@ -1170,6 +1172,63 @@ func _run_menu() -> void:
 
 
 ## Zone 4's lurefish up close, in the dark and in torchlight.
+## A made-up run of three divers through four zones, for the end chart.
+func _fake_run() -> Dictionary:
+	var run := {"t": 1500.0, "zones": [[0.0, 1, "reef"], [380.0, 2, "kelp"], [800.0, 3, "ice"], [1250.0, 4, "rift"]], "divers": {}}
+	var who := [["Kriwdi", Net.COLORS[0], 0.0], ["Bubbles", Net.COLORS[1], 7.0], ["Marlin", Net.COLORS[2], -5.0]]
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	for w in who:
+		var pts: Array = []
+		var deaths: Array = []
+		var revives: Array = []
+		var down := false
+		var t := 0.0
+		var dep := 0.0
+		while t <= 1500.0:
+			var base: float = 0.0
+			if t < 380.0:
+				base = t / 380.0 * 55.0
+			elif t < 800.0:
+				base = 66.0 + (t - 380.0) / 420.0 * 58.0
+			elif t < 1250.0:
+				base = 130.0 + (t - 800.0) / 450.0 * 60.0
+			else:
+				base = 200.0 + (t - 1250.0) / 250.0 * 45.0
+			dep = maxf(0.0, base + float(w[2]) + sin(t * 0.03 + float(w[2])) * 6.0 + rng.randf_range(-1.5, 1.5))
+			var dead_now: bool = (w[0] == "Bubbles" and t > 900.0 and t < 1010.0) or (w[0] == "Bubbles" and t > 1380.0) \
+					or (w[0] == "Marlin" and t > 520.0 and t < 600.0)
+			if dead_now and not down:
+				deaths.append(Vector2(t, dep))
+			if not dead_now:
+				if down:
+					revives.append(Vector2(t, dep))
+				pts.append(Vector2(t, dep))
+			down = dead_now
+			t += 5.0
+		var mx := 0.0
+		for p in pts:
+			mx = maxf(mx, p.y)
+		run.divers[w[0]] = {"name": w[0], "color": w[1], "pts": pts, "max": mx, "deaths": deaths,
+				"revives": revives, "swum": 2400.0, "last": null, "down": down}
+	return run
+
+
+func _run_graph() -> void:
+	await frames(10)
+	main._start_solo(false)
+	await frames(40)
+	var dv: Dive = main.dive
+	dv.hud._help.visible = false
+	get_tree().paused = true  # no more live samples into the made-up log
+	GameState.run_log = _fake_run()
+	dv.hud._death_cause = "death_generic"
+	dv.hud.show_team_lost()
+	await shot("G0_start", 10)
+	await shot("G1_drawn", 60)
+	get_tree().quit()
+
+
 func _run_tow() -> void:
 	await frames(10)
 	main._start_solo(false)

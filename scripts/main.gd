@@ -43,9 +43,14 @@ func _clear_dive() -> void:
 		dive = null
 
 
-func _new_data(seed_value: int, zone: int = 1) -> Dictionary:
+func _new_data(seed_value: int, zone: int = 1, route: Dictionary = {}) -> Dictionary:
+	# A new run rolls its worlds from the seed (and the host's picks); going
+	# deeper keeps the run's route.
+	if route.is_empty():
+		route = Biome.roll(seed_value, GameState.settings.get("route_picks", {}))
 	return {"seed": seed_value, "difficulty": GameState.settings.get("difficulty", "normal"),
-			"time_of_day": 0.43 if zone == 0 else 0.3, "elapsed": 0.0, "taken": [], "cells_in": 0, "zone": zone}
+			"time_of_day": 0.43 if zone == 0 else 0.3, "elapsed": 0.0, "taken": [], "cells_in": 0, "zone": zone,
+			"route": route}
 
 
 ## Solo and hosting start in the lobby (zone 0); `to_lobby = false` starts
@@ -118,7 +123,7 @@ func host_restart(new_layout: bool) -> void:
 func host_next_zone() -> void:
 	if not multiplayer.is_server() or dive == null:
 		return
-	var d := _new_data(GameState.dive_seed, dive.zone.zone_index + 1)
+	var d := _new_data(GameState.dive_seed, dive.zone.zone_index + 1, GameState.route)
 	d.elapsed = dive.elapsed
 	_rpc_start_dive.rpc(d)
 

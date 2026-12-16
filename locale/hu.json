@@ -210,7 +210,7 @@
 	"sign5_tunnel_long": "Hosszú alagút\nfélúton légbuborék",
 	"sign5_tunnel_short": "Rövid alagút\nERŐS ÁRAMLAT",
 	"graph_zone": "Z%d",
-	"stats_team": "Merülési idő %s · a csapat legmélyebb pontja %.1f m · elért zóna: %d",
+	"stats_team": "Merülési idő %s · a csapat legmélyebb pontja %.1f m · elért zóna: %s",
 	"stats_made_it": "kijutott",
 	"stats_lost_at": "elveszett %s-kor, %.1f m-en",
 	"stats_revived": "%d× elesett, de visszatért",
@@ -354,5 +354,14 @@
 	"msg_tow_off": "Elengedted: %s",
 	"msg_towed": "%s vontat téged",
 	"msg_tow_lost": "Elszakadt a kötél: %s",
-	"tip_tow": "Egy társ bajban van? Nézz rá, és nyomd meg a T-t, hogy kötélen magad után húzd."
+	"tip_tow": "Egy társ bajban van? Nézz rá, és nyomd meg a T-t, hogy kötélen magad után húzd.",
+	"biome_reef": "Napsütötte zátony",
+	"biome_wrecks": "Alkonyati roncsok",
+	"biome_kelp": "Hínárerdő",
+	"biome_mine": "Barlangmélyek",
+	"biome_ice": "Fagyott árok",
+	"biome_abyss": "Éjféli mélység",
+	"biome_rift": "Parázshasadék",
+	"biome_city": "Az elveszett város",
+	"biome_caldera": "A kráter szíve"
 }

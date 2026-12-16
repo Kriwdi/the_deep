@@ -38,6 +38,8 @@ var carry := {}
 ## Depth samples of every diver over the whole run (Dive.sample_log), for the
 ## end-of-run graph: {t, zones: [[time, zone]], divers: {peer: track}}.
 var run_log := {"t": 0.0, "zones": [], "divers": {}}
+## This run's worlds: stage -> biome id (see Biome), from the dive data.
+var route := {}
 
 const PROFILE_PATH := "user://profile.cfg"
 ## Scanned textures and models ship in a separate pack next to the game, so a

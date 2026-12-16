@@ -958,6 +958,7 @@ func _refresh_chart() -> void:
 		chart_view.add_child(none)
 	else:
 		var g := DepthGraph.new(run)
+		g.animate = false  # the screen renders once
 		g.position = Vector2(20, 80)
 		g.size = Vector2(1240, 500)
 		g.add_theme_font_size_override("font_size", 24)

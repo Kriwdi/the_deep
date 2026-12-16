@@ -602,6 +602,13 @@ func _close_pause() -> void:
 
 
 func _open_overlay(kind: String) -> void:
+	# The run's chart needs a wider card.
+	var w := 900.0 if kind in ["lost", "complete", "ending"] else 540.0
+	_overlay.custom_minimum_size = Vector2(w, 0)
+	_overlay.offset_left = -w * 0.5
+	_overlay.offset_right = w * 0.5
+	_overlay.offset_top = 0.0
+	_overlay.offset_bottom = 0.0
 	_overlay_kind = kind
 	_overlay.visible = true
 	_dim.visible = true
@@ -741,8 +748,8 @@ func _run_stats() -> void:
 	var reached := dive.zone.zone_index
 	for z in run.get("zones", []):
 		reached = maxi(reached, int(z[1]))
-	_text(Loc.t("stats_team", ["%d:%02d" % [secs / 60, secs % 60], deepest, reached]))
-	var g := DepthGraph.new(run)
+	_text(Loc.t("stats_team", ["%d:%02d" % [secs / 60, secs % 60], deepest, "%d · %s" % [reached, Biome.title(Biome.of(reached, GameState.route))]]))
+	var g := DepthGraph.new(run, true)
 	_overlay_box.add_child(g)
 	for tr in DepthGraph.tracks(run):
 		var row := HBoxContainer.new()

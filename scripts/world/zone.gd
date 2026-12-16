@@ -26,6 +26,7 @@ const FAR := 340.0  # distant hills reach this far past the edge
 
 var seed_value := 0
 var zone_index := 1
+var biome := "reef"  # which world this stage is (Biome); set before _ready
 # Per-zone look and feel (set in _ready from zone_index).
 var tint_depth := 62.0  # terrain colour reaches its deepest tone here
 var strain_free_depth := 0.0  # pressure strain counts from this depth on

@@ -39,11 +39,13 @@ func _ready() -> void:
 	zone.name = "Zone"
 	zone.seed_value = GameState.dive_seed
 	zone.zone_index = zi
+	GameState.route = data.get("route", {})
+	zone.biome = Biome.of(zi, GameState.route) if zi > 0 else "lobby"
 	add_child(zone)
 	if elapsed <= 0.0 and not lobby:  # the lobby keeps the last dive's log for its chart
 		GameState.run_log = {"t": 0.0, "zones": [], "divers": {}}
 	if not lobby:
-		GameState.run_log.zones.append([elapsed, zone.zone_index])
+		GameState.run_log.zones.append([elapsed, zone.zone_index, zone.biome])
 	for k in GameState.run_log.divers:
 		GameState.run_log.divers[k].last = null  # new zone, new coordinates
 	_log_next = elapsed + 0.5
@@ -524,8 +526,13 @@ func sample_log() -> void:
 				var at: float = tr.pts[-1].y if not tr.pts.is_empty() else d.depth()
 				tr.deaths.append(Vector2(elapsed, at))
 			continue
-		tr.down = false
 		var dep: float = d.depth()
+		if tr.down:
+			# Back from a recall pod: the line starts again here.
+			if not tr.has("revives"):
+				tr.revives = []
+			tr.revives.append(Vector2(elapsed, dep))
+		tr.down = false
 		tr.pts.append(Vector2(elapsed, dep))
 		tr.max = maxf(float(tr.max), dep)
 		var p: Vector3 = d.global_position

@@ -210,7 +210,7 @@
 	"sign5_tunnel_long": "Long tunnel\nair bell halfway",
 	"sign5_tunnel_short": "Short tunnel\nSTRONG CURRENT",
 	"graph_zone": "Z%d",
-	"stats_team": "Run time %s · team's deepest %.1f m · reached Zone %d",
+	"stats_team": "Run time %s · team's deepest %.1f m · reached %s",
 	"stats_made_it": "made it",
 	"stats_lost_at": "lost at %s, %.1f m",
 	"stats_revived": "fell %d× but came back",
@@ -354,5 +354,14 @@
 	"msg_tow_off": "Let go of %s",
 	"msg_towed": "%s is towing you",
 	"msg_tow_lost": "The line to %s came loose",
-	"tip_tow": "A teammate is struggling? Look at them and press T to tow them on a line."
+	"tip_tow": "A teammate is struggling? Look at them and press T to tow them on a line.",
+	"biome_reef": "Sunlit Shallows",
+	"biome_wrecks": "Twilight Wrecks",
+	"biome_kelp": "Kelp Forest",
+	"biome_mine": "Cavern Depths",
+	"biome_ice": "Frozen Trench",
+	"biome_abyss": "Midnight Abyss",
+	"biome_rift": "Ember Rift",
+	"biome_city": "The Lost City",
+	"biome_caldera": "Caldera Heart"
 }
