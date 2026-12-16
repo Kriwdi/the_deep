@@ -17,14 +17,14 @@ func _ready() -> void:
 	_base = position
 	sync_to_physics = true
 	var st := MeshLib.begin()
-	var stone := Color(0.72, 0.74, 0.7)
-	var band := Color(0.6, 0.62, 0.58)
+	var stone := Color(0.562, 0.577, 0.546)
+	var band := Color(0.468, 0.484, 0.452)
 	var h := width * 0.5
-	MeshLib.box_into(st, Vector3(0, height * 0.5, 0), Vector3(h, height * 0.5, h), stone)
+	MeshLib.rounded_box_into(st, Vector3(0, height * 0.5, 0), Vector3(h, height * 0.5, h), h * 0.35, stone)
 	MeshLib.box_into(st, Vector3(0, height - 0.25, 0), Vector3(h + 0.12, 0.25, h + 0.12), band)
 	MeshLib.box_into(st, Vector3(0, height * 0.55, 0), Vector3(h + 0.04, 0.12, h + 0.04), band)
 	var mi := MeshInstance3D.new()
-	mi.mesh = MeshLib.finish(st, false)
+	mi.mesh = MeshLib.finish(st, true)
 	mi.material_override = LostCity.stone_mat()
 	add_child(mi)
 	# A glowing glyph on each face, so the moving stone catches the eye.

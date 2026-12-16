@@ -54,6 +54,8 @@ var spawn_point := Vector3.ZERO
 var spawn_yaw := 0.0  # which way divers face on arrival
 var safe_room: AirPocket
 var revive_station: ReviveStation
+var exit_hatch: ExitHatch
+var arrival_beacon: ArrivalBeacon  # deeper zones: clears the arrival silt
 var roofs: Array[RockRoof] = []
 var supply_crate: LootCrate  # the team's start pack (filled by the host)
 var veil: DepthVeil  # the silted-over way down to the next zone
@@ -184,6 +186,7 @@ func _ready() -> void:
 	_build_guide_lights()
 	_build_signs()
 	_refresh_signs()
+	_build_arrival_beacon()
 	if zone_index == 1:
 		shore = Shore.new(self)
 		shore.build()
@@ -1487,6 +1490,7 @@ func _build_safe_room() -> void:
 	Station.workbench(pk, Vector3(2.5, fy, -2.0), 0.0, 3.0)
 	var shelves := Assets.model("steel_frame_shelves_01")
 	shelves.position = Vector3(-3.6, fy, -7.45)
+	shelves.scale = Vector3.ONE * Station.SHELF_SCALE
 	pk.add_child(shelves)
 	Station.solid(pk, Vector3(-3.6, fy + 1.0, -7.45), Vector3(1.8, 2.0, 0.5))
 	Station.dress_safe_room(pk, size, fy, -size.z * 0.5 + 11.0)
@@ -1503,6 +1507,7 @@ func _build_safe_room() -> void:
 	hatch.position = Vector3(0, fy + 1.3, -size.z * 0.5 + 0.12)
 	pk.add_child(hatch)
 	hatch.used.connect(func(d: Node) -> void: exit_reached.emit(d))
+	exit_hatch = hatch
 	var power := Label3D.new()
 	power.name = "HatchPower"
 	power.position = Vector3(0, fy + 2.75, -size.z * 0.5 + 0.1)
@@ -1551,6 +1556,8 @@ func _refresh_signs() -> void:
 			var dive := get_tree().get_first_node_in_group("dive")
 			var have: int = dive.cells_in if dive else 0
 			n.text = Loc.t("sign_hatch_ready") if have >= CELLS_NEEDED else Loc.t(key, [have, CELLS_NEEDED])
+			if exit_hatch:
+				exit_hatch.set_cells(have)
 		else:
 			n.text = Loc.t(key)
 
@@ -1968,6 +1975,19 @@ func _scatter_loot() -> void:
 		for i in (3 if strong else 4):
 			items.append(_roll(strong_table if strong else case_table))
 		add_crate(p + Vector3(0, -0.06, 0), LootCrate.STRONG if strong else LootCrate.CASE, items)
+
+
+## The arrival buoy stands on the drop cage beside the supply case.
+func _build_arrival_beacon() -> void:
+	if zone_index <= 1 or supply_crate == null:
+		return
+	var c := supply_crate
+	var off := Basis(Vector3.UP, c.rotation.y) * Vector3(-1.25, 0, 0.55)
+	arrival_beacon = ArrivalBeacon.new()
+	arrival_beacon.name = "ArrivalBeacon"
+	arrival_beacon.position = c.position + off + Vector3(0, -0.04, 0)
+	arrival_beacon.rotation.y = c.rotation.y
+	add_child(arrival_beacon)
 
 
 ## The start pack: a diver's case by the start point. The host decides what

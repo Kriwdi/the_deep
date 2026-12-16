@@ -174,6 +174,8 @@ func _ready() -> void:
 	show_message(Biome.goal(bi))
 	if dive.zone.supply_crate and not dive.zone.supply_crate.opened:
 		show_message(Biome.supply_msg(bi))
+	if dive.zone.arrival_beacon and not dive.zone.arrival_beacon.on:
+		show_message(Loc.t("msg_beacon_find"))
 
 
 ## A big centred title card that fades in, holds and fades out: the zone's
@@ -600,6 +602,18 @@ func show_death(cause_key: String) -> void:
 
 func hide_death() -> void:
 	_dead_banner = false
+
+
+## A full-screen flash of `col` that fades out over `dur` seconds.
+func flash(col: Color, dur: float) -> void:
+	var r := ColorRect.new()
+	r.color = col
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(r)
+	r.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var tw := r.create_tween()
+	tw.tween_property(r, "color:a", 0.0, dur).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_callback(r.queue_free)
 
 
 func show_team_lost() -> void:

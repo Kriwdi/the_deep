@@ -30,7 +30,7 @@ func _ready() -> void:
 	var st := MeshLib.begin()
 	var stone := Color(0.62, 0.6, 0.54)
 	var hs := size * 0.5
-	MeshLib.box_into(st, Vector3(0, H * 0.5, 0), Vector3(hs, H * 0.5, hs), stone)
+	MeshLib.rounded_box_into(st, Vector3(0, H * 0.5, 0), Vector3(hs, H * 0.5, hs), hs * 0.25, stone)
 	MeshLib.box_into(st, Vector3(0, H * 0.55, 0), Vector3(hs + 0.06, 0.16, hs + 0.06), stone.darkened(0.2))
 	# Iron teeth on the underside.
 	for ix in 3:
@@ -38,7 +38,7 @@ func _ready() -> void:
 			var q := Vector3((ix - 1) * hs * 0.6, -0.12, (iz - 1) * hs * 0.6)
 			MeshLib.box_into(st, q, Vector3(0.14, 0.14, 0.14), Color(0.3, 0.28, 0.26), Basis(Vector3.UP, 0.785))
 	var mi := MeshInstance3D.new()
-	mi.mesh = MeshLib.finish(st, false)
+	mi.mesh = MeshLib.finish(st, true)
 	mi.material_override = LostCity.stone_mat()
 	mi.visibility_range_end = 120.0
 	_block.add_child(mi)

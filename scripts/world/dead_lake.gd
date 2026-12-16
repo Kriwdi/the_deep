@@ -192,12 +192,34 @@ func _stone_circle() -> void:
 	stones.position = ctr
 	z.add_child(stones)
 	var r := minf(9.0, float(b.r) * 0.6)
+	var menhirs: Array = z._rock_meshes()
 	for k in 9:
 		var a := TAU * k / 9.0
 		var q := z._floor(Vector3(c.x + cos(a) * r, 0, c.y + sin(a) * r))
 		var h := rng.randf_range(2.6, 4.2)
-		var st := BuildKit.box(stones, q - ctr + Vector3(0, h * 0.5 - 0.3, 0), Vector3(1.1, h, 0.6), Color(0.42, 0.43, 0.4))
+		# A weathered menhir: a scanned boulder stood on end, a round
+		# collider so nobody snags on it.
+		var info: Dictionary = menhirs[k % menhirs.size()]
+		var aabb: AABB = info.aabb
+		var st := StaticBody3D.new()
+		st.position = q - ctr + Vector3(0, -0.4, 0)
 		st.rotation = Vector3(rng.randf_range(-0.08, 0.08), -a, rng.randf_range(-0.08, 0.08))
+		stones.add_child(st)
+		var mi := MeshInstance3D.new()
+		mi.mesh = info.mesh
+		var sz := aabb.size
+		# Stand the scan's longest flat axis up.
+		mi.scale = Vector3(1.3 / sz.x, h / sz.y, 0.8 / sz.z)
+		mi.position = -Vector3(aabb.get_center().x * mi.scale.x, aabb.position.y * mi.scale.y, aabb.get_center().z * mi.scale.z)
+		mi.visibility_range_end = 140.0
+		st.add_child(mi)
+		var cs := CollisionShape3D.new()
+		var cap := CapsuleShape3D.new()
+		cap.radius = 0.5
+		cap.height = h
+		cs.shape = cap
+		cs.position = Vector3(0, h * 0.5, 0)
+		st.add_child(cs)
 	Logbook.tag(stones, "stone_circle")
 	var hs := MeshLib.begin()
 	for k in 5:

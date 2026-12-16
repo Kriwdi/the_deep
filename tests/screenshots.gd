@@ -55,6 +55,10 @@ func _ready() -> void:
 		_run_fp()
 	elif args.size() > 1 and args[1] == "surface":
 		_run_surface()
+	elif args.size() > 1 and args[1] == "descent":
+		await _run_descent()
+	elif args.size() > 1 and args[1] == "hatch":
+		_run_hatch()
 	elif args.size() > 1 and args[1] == "bubbles":
 		_run_bubbles()
 	elif args.size() > 2 and args[1] == "world":
@@ -650,8 +654,10 @@ func _run_zone4() -> void:
 func _run_zone5() -> void:
 	await frames(10)
 	GameState.settings["start_zone"] = 5
+	GameState.settings["route_picks"] = {"2": "wrecks", "3": "mine", "4": "abyss"}  # the Lost City
 	main._start_solo(false)
 	GameState.settings["start_zone"] = 1
+	GameState.settings.erase("route_picks")
 	await frames(5)
 	var dv: Dive = main.dive
 	var d: Diver = dv.local_diver
@@ -810,6 +816,76 @@ func _run_zone2() -> void:
 func lag3(lay: ZoneLayout) -> Vector3:
 	var c: Vector2 = lay.basin("lagoon").c
 	return Vector3(c.x, 0.0, c.y)
+
+
+## The safe room's exit hatch: two cells in, then the third spins it open,
+## then it swings wide; the diver climbing out onto the ledge.
+func _run_hatch() -> void:
+	await frames(10)
+	main._start_solo(false)
+	await frames(5)
+	var dv: Dive = main.dive
+	var d: Diver = dv.local_diver
+	var z: Zone = dv.zone
+	dv.hud._help.visible = false
+	var hatch: ExitHatch = z.exit_hatch
+	var fwd := hatch.global_transform.basis.z
+	var at := hatch.global_position + fwd * 2.6 + Vector3(0.5, 0.2, 0)
+	var tp := hatch.global_position - (at + Vector3.UP * 0.6)
+	place(d, at, atan2(-tp.x, -tp.z), atan2(tp.y, Vector2(tp.x, tp.z).length()))
+	d.mode = Diver.Mode.LAND
+	await hold(d, at, Vector3.ZERO, 20)
+	hatch.set_cells(2)
+	await hold(d, at, Vector3.ZERO, 40)
+	await shot("H0_hatch_two_cells", 1)
+	hatch.set_cells(3)
+	await hold(d, at, Vector3.ZERO, 120)
+	await shot("H1_hatch_powered", 1)
+	hatch.open_wide()
+	await hold(d, at, Vector3.ZERO, 90)
+	await shot("H2_hatch_open", 1)
+	get_tree().quit()
+
+
+func _run_descent() -> void:
+	await frames(10)
+	GameState.settings["route_picks"] = {"2": "wrecks", "3": "mine", "4": "abyss"}
+	main._start_solo(false)
+	await frames(5)
+	main.dive.hud._help.visible = false
+	main.host_next_zone()
+	var tr: DescentTransition = main._descent
+	while tr._phase == 0 and tr._t < 0.45:
+		await frames(1)
+	await shot("T0_descent_fade", 1)
+	while tr._phase < 1 or (tr._phase == 1 and tr._t < 1.4):
+		await frames(1)
+	await shot("T1_descent_fall", 1)
+	while is_instance_valid(tr) and (tr._phase < 2 or tr._t < 0.4):
+		await frames(1)
+	await shot("T2_descent_arrive", 1)
+	var dv: Dive = main.dive
+	var d: Diver = dv.local_diver
+	var z: Zone = dv.zone
+	dv.hud._help.visible = false
+	var bc: ArrivalBeacon = z.arrival_beacon
+	var at := bc.global_position + Vector3(2.6, 1.4, 2.2)
+	var tp := bc.global_position + Vector3(0, 1.4, 0) - at
+	place(d, at, atan2(-tp.x, -tp.z), atan2(tp.y, Vector2(tp.x, tp.z).length()))
+	await hold(d, at, Vector3.ZERO, 120)
+	await shot("T3_murk_buoy_waiting", 1)
+	bc.interact(d)
+	await hold(d, at, Vector3.ZERO, 150)
+	await shot("T4_buoy_ping", 1)
+	while dv.atmosphere.murk > 0.05:
+		await frames(1)
+	var back := at + Vector3(4.0, 2.5, 4.0)
+	var tp2 := bc.global_position + Vector3(0, 3.0, 0) - back
+	place(d, back, atan2(-tp2.x, -tp2.z), atan2(tp2.y, Vector2(tp2.x, tp2.z).length()))
+	await hold(d, back, Vector3.ZERO, 60)
+	await shot("T5_silt_settled", 1)
+	GameState.settings.erase("route_picks")
+	get_tree().quit()
 
 
 func _run_spirit() -> void:

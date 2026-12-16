@@ -2,6 +2,20 @@
 
 What exists in the game today, mapped to the GDD. Update this file with every feature.
 
+## v0.23 – weathered worlds, serious animations, the way down
+
+- **The way down**: going through the hatch no longer cuts straight to the next zone. The view sinks into deep blue-black, the next zone is built behind it, and the team drops through the water column: bubbles stream up past the mask, marine snow rises, the light shafts from above die out, a depth gauge rolls down to the new depth under the next zone's name, then the new zone fades in (`DescentTransition`, on every peer).
+- **Arrival silt and the arrival buoy**: every deeper zone starts hidden in thick silt stirred up by the arrival. A sonar buoy stands on the drop cage beside the supply case, blinking red. Any diver can switch it on (host RPC, kept in the dive data for late joiners): its float rises on its line with a cyan lamp, a sonar sweep rolls out over the floor and the silt settles over a few seconds for the whole team; afterwards it pings softly now and then (`ArrivalBeacon`, logbook entry).
+- **No raw cubes anywhere**: every procedural block (`MeshLib.box_into`) now has chamfered edges and corners, with a flat inner panel on each face so smooth shading only softens the edges. This reaches every zone and world at once: crates, wreck parts, rubble, house fronts, mine timber, temple traps.
+- **The Lost City renovated**: the stone is a darker, warmer, weathered sandstone instead of glaring white; gate pillars, aqueduct piers and spans, altars and the stepped pyramid are rounded blocks with varied shades, worn cornices, deep-water sponges, fans and cup corals growing on their tops and ledges, and chips of stone fallen round their feet (decoration from its own seeded stream, so layout and loot stay the same). The obelisk steps, the shifting pillars, the crusher and the sentinel plinths are rounded too.
+- **Drowned Temple columns** are turned: a moulded round base, a fluted tapering shaft and a flared capital under a soft abacus. **The Lake's stone circle** is nine weathered menhirs (scanned boulders stood on end, round colliders) instead of slabs.
+- **The exit hatch** is a proper pressure door: a heavy rim round a lit airlock throat, a hinged door with a brass locking wheel, and three cell sockets with lamps. Each installed cell slides into its socket with a flash; the last one spins the wheel and cracks the door open on the airlock light; finishing the zone swings it wide (on every peer).
+- **Climbing out**: hauling yourself out of the water onto a ledge plants both palms on the edge and presses you up (first person).
+- **Death**: the fallen diver's remains slump over and sink to the floor with a last breath of bubbles, settling in a puff of silt, instead of appearing there.
+- **Fixed a giant shelf**: the steel shelf scan is modelled in decimetres, so the one in the safe room stood 21 m tall and cut a huge plank across the room in front of the exit hatch (the lobby's were over 11 m). Both are now their real 1.1 x 2.1 m (`Station.SHELF_SCALE`).
+- **City facades**: house fronts have pilasters, a sill course, a moulded arched doorway, arched windows with sills and broken, uneven tops.
+- **Revive**: coming back in a recall pod flashes the pod's light and lifts your view from the floor; teammates see the body form out of the pod's light.
+
 ## v0.22 – rounded rooms, a lived-in station, a livelier start
 
 - **No more box rooms.** Air-pocket chambers and the safe rooms are lined with a rounded shell (`Habitat`): straight walls up to a spring line, a barrel vault over, bulkheads at both ends with the way in cut out under the water, and frames round the outline. The shell's mesh is also its collider (smooth, nothing to catch on). The vault's faces now point into the room, so it is lit from inside instead of rendering dark.

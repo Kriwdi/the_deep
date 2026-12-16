@@ -233,14 +233,20 @@ func column(parent: Node, p: Vector3, h: float, r: float) -> void:
 		return
 	var st := MeshLib.begin()
 	var stone := Color(0.66, 0.62, 0.54)
-	MeshLib.box_into(st, Vector3(0, 0.3, 0), Vector3(r + 0.25, 0.3, r + 0.25), stone.darkened(0.15))
-	MeshLib.tube_into(st, [Vector3(0, 0.5, 0), Vector3(0, h - 0.6, 0)], [r, r * 0.9], 12, stone)
-	for k in 8:
-		var a := TAU * k / 8.0
-		MeshLib.box_into(st, Vector3(cos(a) * r * 0.92, h * 0.5, sin(a) * r * 0.92), Vector3(0.06, h * 0.42, 0.06), stone.darkened(0.12), Basis(Vector3.UP, -a))
-	MeshLib.box_into(st, Vector3(0, h - 0.3, 0), Vector3(r + 0.3, 0.3, r + 0.3), stone.darkened(0.1))
+	# A turned column: a moulded round base, a tapering shaft with
+	# flutes, a flared capital under a soft-edged abacus.
+	var dk := stone.darkened(0.15)
+	MeshLib.tube_into(st, [Vector3(0, 0.0, 0), Vector3(0, 0.18, 0), Vector3(0, 0.34, 0), Vector3(0, 0.5, 0), Vector3(0, 0.62, 0)],
+			[r + 0.32, r + 0.34, r + 0.2, r + 0.12, r], 16, dk, stone)
+	MeshLib.tube_into(st, [Vector3(0, 0.6, 0), Vector3(0, h * 0.5, 0), Vector3(0, h - 0.75, 0)], [r, r * 0.97, r * 0.88], 16, stone)
+	for k in 10:
+		var a := TAU * k / 10.0
+		MeshLib.tube_into(st, [Vector3(cos(a) * r * 0.93, 0.75, sin(a) * r * 0.93), Vector3(cos(a) * r * 0.84, h - 0.85, sin(a) * r * 0.84)],
+				[0.05, 0.045], 5, stone.darkened(0.12))
+	MeshLib.tube_into(st, [Vector3(0, h - 0.8, 0), Vector3(0, h - 0.6, 0), Vector3(0, h - 0.45, 0)], [r * 0.88, r + 0.1, r + 0.28], 16, stone, dk)
+	MeshLib.rounded_box_into(st, Vector3(0, h - 0.25, 0), Vector3(r + 0.36, 0.22, r + 0.36), 0.1, stone.darkened(0.1))
 	var mi := MeshInstance3D.new()
-	mi.mesh = MeshLib.finish(st, false)
+	mi.mesh = MeshLib.finish(st, true)
 	mi.material_override = LostCity.stone_mat()
 	mi.position = p - Vector3(0, 0.4, 0)
 	mi.visibility_range_end = 160.0

@@ -16,6 +16,7 @@ var fp := false   # first person: own head and arms hidden, body and fins shown
 var sounds := true  # stroke swooshes and footsteps
 var scooting := false  # towed by a dive scooter: arms out front, legs trailing
 var _scooter: Node3D
+var _was_dead := false
 
 var _ph := 0.0      # walking / treading cycle (radians)
 var _kick := 0.0    # flutter kick (radians)
@@ -165,6 +166,22 @@ static func wrist_pose(p: float, side: float, on: float, back_w: float) -> Vecto
 
 
 ## Teammates see the scooter in front of a diver who rides one.
+## Called back at a recall pod: the body forms out of the pod's light.
+func _materialize() -> void:
+	scale = Vector3(0.3, 0.05, 0.3)
+	var tw := create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(self, "scale", Vector3.ONE, 0.7)
+	var l := OmniLight3D.new()
+	l.light_color = Color(0.5, 1.0, 1.0)
+	l.light_energy = 4.0
+	l.omni_range = 4.0
+	l.position = Vector3(0, 1.0, 0)
+	add_child(l)
+	var lt := l.create_tween()
+	lt.tween_property(l, "light_energy", 0.0, 1.2)
+	lt.tween_callback(l.queue_free)
+
+
 func _show_scooter(on: bool) -> void:
 	if on and _scooter == null:
 		_scooter = Pickup.build_visual("scooter")
@@ -179,6 +196,9 @@ func _show_scooter(on: bool) -> void:
 
 
 func _process(delta: float) -> void:
+	if _was_dead and not dead:
+		_materialize()
+	_was_dead = dead
 	var rate := 1.2 + move * 2.0
 	if walk > 0.5:
 		rate = 1.5 + move * 7.0

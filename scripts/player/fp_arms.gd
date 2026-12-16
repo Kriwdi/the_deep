@@ -35,6 +35,8 @@ var _ph := 0.0
 var _stroke := 0.0  # same cycle as DiverRig.stroke_pose
 var _stroke_on := 0.0
 var _poke := 0.0
+var _climb := -1.0  # climbing out onto a ledge: 0..1 over CLIMB_TIME, else < 0
+const CLIMB_TIME := 0.9
 var _upper: Array[MeshInstance3D] = []
 var _fore: Array[MeshInstance3D] = []
 var _hand: Array[Node3D] = []
@@ -251,6 +253,12 @@ func poke() -> void:
 	_poke = 0.35
 
 
+## Climbing out of the water: both palms slap down on the ledge ahead and
+## press the body up over it.
+func climb() -> void:
+	_climb = 0.0
+
+
 func play_use(kind: String, dur: float) -> void:
 	_use_kind = kind
 	_use_t = 0.0
@@ -383,6 +391,18 @@ func _target(i: int) -> Vector3:
 		var u := clampf(_use_t / _use_dur, 0.0, 1.0)
 		var w := smoothstep(0.0, 0.12, u) * (1.0 - smoothstep(0.9, 1.0, u))
 		t = t.lerp(_use_target(i, u), 1.0 if i == 1 else w)
+	if _climb >= 0.0:
+		var side2 := float(i * 2 - 1)
+		var reach2 := Vector3(side2 * 0.24, -0.08, -0.58)
+		var press := Vector3(side2 * 0.3, -0.62, -0.3)
+		var c: Vector3
+		if _climb < 0.3:
+			c = t.lerp(reach2, smoothstep(0.0, 1.0, _climb / 0.3))
+		elif _climb < 0.75:
+			c = reach2.lerp(press, smoothstep(0.0, 1.0, (_climb - 0.3) / 0.45))
+		else:
+			c = press.lerp(t, smoothstep(0.0, 1.0, (_climb - 0.75) / 0.25))
+		t = c
 	if i == 1 and _poke > 0.0:
 		var k2 := sin(_poke / 0.35 * PI)
 		t = t.lerp(Vector3(0.08, -0.16, -0.62), k2)
@@ -415,6 +435,10 @@ func _process(delta: float) -> void:
 	elif _stroke > 0.64:
 		_stroke = 0.64
 	_poke = maxf(0.0, _poke - delta)
+	if _climb >= 0.0:
+		_climb += delta / CLIMB_TIME
+		if _climb >= 1.0:
+			_climb = -1.0
 	if _use_kind != "":
 		_use_t += delta
 		if _use_t >= _use_dur:
@@ -454,7 +478,9 @@ func _process(delta: float) -> void:
 		var kk := 1.0 - exp(-10.0 * delta)
 		_roll[i] = lerpf(_roll[i], pose.x, kk)
 		_pitch[i] = lerpf(_pitch[i], pose.y, kk)
-		_curl[i] = lerpf(_curl[i], pose.z, kk)
+		_curl[i] = lerpf(_curl[i], 0.02 if _climb >= 0.0 else pose.z, kk)
+		if _climb >= 0.0:
+			_pitch[i] = lerpf(_pitch[i], -1.2 if _climb < 0.75 else pose.y, kk)
 		var hb := _segment_basis(e, h, Vector3.UP)
 		hb = hb.rotated(hb.y, side * 0.4 + _roll[i])
 		hb = hb.rotated(hb.x, _pitch[i])

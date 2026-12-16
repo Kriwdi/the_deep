@@ -32,7 +32,8 @@ func _ready() -> void:
 
 ## Puts the remains on the ground below `pos` (sea floor or land), lying in a
 ## direction picked from `yaw`, tilted to the slope.
-func settle(pos: Vector3, yaw: float) -> void:
+func settle(pos: Vector3, yaw: float, animate: bool = true) -> void:
+	var start := pos
 	var space := get_world_3d().direct_space_state
 	var q := PhysicsRayQueryParameters3D.create(pos + Vector3.UP * 0.5, pos + Vector3.DOWN * 90.0)
 	var skip: Array[RID] = []
@@ -47,7 +48,86 @@ func settle(pos: Vector3, yaw: float) -> void:
 	var fwd := Vector3(sin(yaw), 0, cos(yaw))
 	fwd = (fwd - up * fwd.dot(up)).normalized()
 	var right := up.cross(fwd).normalized()
-	global_transform = Transform3D(Basis(right, up, fwd), pos + up * 0.02)
+	var target := Transform3D(Basis(right, up, fwd), pos + up * 0.02)
+	if not animate:
+		global_transform = target
+		return
+	# The body slumps over from upright and sinks to where it comes to rest,
+	# a last breath bubbling up, then settles in a puff of silt.
+	var from := Transform3D(target.basis.rotated(right, -1.25), start + Vector3(0, 0.25, 0))
+	global_transform = from
+	var drop := maxf(0.0, start.y - pos.y)
+	var dur := clampf(0.7 + drop / 1.6, 0.7, 4.5)
+	_breath()
+	var tw := create_tween()
+	tw.tween_method(func(k: float) -> void:
+		var e := k * k * (3.0 - 2.0 * k)
+		var t := from.interpolate_with(target, e)
+		# A slow sway while it sinks.
+		t.basis = t.basis.rotated(t.basis.z.normalized(), sin(k * PI * 2.0) * 0.18 * (1.0 - k))
+		global_transform = t, 0.0, 1.0, dur)
+	tw.tween_callback(_silt)
+
+
+func _breath() -> void:
+	var p := GPUParticles3D.new()
+	p.amount = 30
+	p.lifetime = 3.0
+	p.one_shot = true
+	p.explosiveness = 0.6
+	p.position = Vector3(0, 0.3, -0.7)
+	var pm := ParticleProcessMaterial.new()
+	pm.direction = Vector3(0, 1, 0)
+	pm.spread = 25.0
+	pm.initial_velocity_min = 0.6
+	pm.initial_velocity_max = 1.4
+	pm.gravity = Vector3(0, 1.5, 0)
+	pm.scale_min = 0.6
+	pm.scale_max = 1.8
+	p.process_material = pm
+	p.draw_pass_1 = LootCrate._bubble_quad(0.07)
+	p.top_level = true
+	add_child(p)
+	p.global_position = global_position + Vector3(0, 0.4, 0)
+	p.emitting = true
+	p.create_tween().tween_callback(p.queue_free).set_delay(4.0)
+
+
+func _silt() -> void:
+	var silt := GPUParticles3D.new()
+	silt.amount = 9
+	silt.lifetime = 3.5
+	silt.one_shot = true
+	silt.explosiveness = 0.85
+	var sp := ParticleProcessMaterial.new()
+	sp.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	sp.emission_box_extents = Vector3(0.4, 0.05, 0.9)
+	sp.direction = Vector3(0, 0.4, 0)
+	sp.spread = 90.0
+	sp.initial_velocity_min = 0.2
+	sp.initial_velocity_max = 0.6
+	sp.damping_min = 0.4
+	sp.damping_max = 0.8
+	sp.scale_min = 0.6
+	sp.scale_max = 1.3
+	var ramp := Gradient.new()
+	ramp.set_color(0, Color(1, 1, 1, 0.0))
+	ramp.add_point(0.15, Color(1, 1, 1, 0.5))
+	ramp.set_color(ramp.get_point_count() - 1, Color(1, 1, 1, 0))
+	var gt := GradientTexture1D.new()
+	gt.gradient = ramp
+	sp.color_ramp = gt
+	silt.process_material = sp
+	var q := QuadMesh.new()
+	q.size = Vector2(0.9, 0.9)
+	var mm := ShaderMaterial.new()
+	mm.shader = preload("res://shaders/murk.gdshader")
+	mm.set_shader_parameter("tint", Color(0.32, 0.3, 0.24))
+	q.material = mm
+	silt.draw_pass_1 = q
+	add_child(silt)
+	silt.emitting = true
+	silt.create_tween().tween_callback(silt.queue_free).set_delay(4.5)
 
 
 static func _bone(i: int) -> Color:

@@ -20,6 +20,10 @@ var rng: RandomNumberGenerator
 var _cols: SurfaceTool
 var _glyphs: SurfaceTool
 var _body: StaticBody3D
+## Decoration only (growths, rubble): its own stream, so the layout and the
+## loot stay what the dive seed makes them.
+var _deco: RandomNumberGenerator
+var _reef: ShaderMaterial
 
 const GLYPH := Color(0.45, 1.0, 0.9)
 
@@ -27,6 +31,8 @@ const GLYPH := Color(0.45, 1.0, 0.9)
 func _init(zone: Zone) -> void:
 	z = zone
 	rng = zone._rng
+	_deco = RandomNumberGenerator.new()
+	_deco.seed = zone.seed_value * 977 + 5
 
 
 static func stone_mat() -> ShaderMaterial:
@@ -101,18 +107,68 @@ func _capsule_col(a: Vector3, b: Vector3, r: float) -> void:
 	_body.add_child(cs)
 
 
-## A stone block with its own collider (yaw about its centre).
+## A stone block with its own collider (yaw about its centre): rounded,
+## weathered edges, its shade varied, with growths on top and fallen chips
+## round its foot, so no block reads as a clean cube.
 func _block(c: Vector3, half: Vector3, col: Color, yaw: float = 0.0, solid: bool = true) -> void:
-	MeshLib.box_into(_cols, c, half, col, Basis(Vector3.UP, yaw))
+	var r := clampf(minf(half.x, minf(half.y, half.z)) * 0.38, 0.08, 0.9)
+	MeshLib.rounded_box_into(_cols, c, half, r, col * _deco.randf_range(0.86, 1.04), Basis(Vector3.UP, yaw))
 	if solid:
 		_box_col(c, half, yaw)
+	_crust(c, half, yaw)
+
+
+## Sponges and corals on a block's top, chips of stone at its foot.
+func _crust(c: Vector3, half: Vector3, yaw: float) -> void:
+	if _reef == null:
+		_reef = SeaLife.reef_mat(0.4)
+	var bs := Basis(Vector3.UP, yaw)
+	var area := half.x * half.z
+	var n := mini(int(area / 2.5) + (1 if _deco.randf() < 0.6 else 0), 7)
+	for i in n:
+		var lp := Vector3(_deco.randf_range(-0.8, 0.8) * half.x, half.y, _deco.randf_range(-0.8, 0.8) * half.z)
+		_growth(c + bs * lp, minf(1.0, 0.45 + area * 0.05))
+	var foot := c.y - half.y
+	var fl := z.floor_height(c.x, c.z)
+	if absf(foot - fl) > 2.0 and foot > fl:
+		return  # floating (a lintel or a span): nothing to lie under it
+	for i in _deco.randi_range(2, 4):
+		var a := _deco.randf() * TAU
+		var edge := Vector3(cos(a) * (half.x + 0.5), 0, sin(a) * (half.z + 0.5))
+		var q := c + bs * edge
+		var chip := Vector3(_deco.randf_range(0.18, 0.45), _deco.randf_range(0.12, 0.3), _deco.randf_range(0.2, 0.5))
+		MeshLib.rounded_box_into(_cols, Vector3(q.x, z.floor_height(q.x, q.z) + chip.y * 0.6, q.z), chip,
+				minf(chip.y, minf(chip.x, chip.z)) * 0.45, Color(0.503, 0.474, 0.414) * _deco.randf_range(0.8, 1.0),
+				Basis(Vector3.UP, _deco.randf() * TAU) * Basis(Vector3.RIGHT, _deco.randf_range(-0.3, 0.3)))
+
+
+## One deep-water growth: a glass sponge, a pale fan or a cup coral.
+func _growth(p: Vector3, size: float) -> void:
+	var mi := MeshInstance3D.new()
+	var tones := [Color(0.92, 0.88, 0.78), Color(0.95, 0.62, 0.38), Color(0.85, 0.42, 0.4), Color(0.7, 0.8, 0.85)]
+	var col: Color = tones[_deco.randi() % tones.size()]
+	match _deco.randi() % 4:
+		0, 1:
+			mi.mesh = SeaLife.tube_sponge_mesh(_deco.randi() % 4, col)
+			mi.scale = Vector3.ONE * size * _deco.randf_range(0.6, 1.0)
+		2:
+			mi.mesh = SeaLife.sea_fan_mesh(_deco.randi() % 4, col)
+			mi.scale = Vector3.ONE * size * _deco.randf_range(0.5, 0.9)
+		_:
+			mi.mesh = SeaLife.brain_coral_mesh(_deco.randi() % 3, col)
+			mi.scale = Vector3.ONE * size * _deco.randf_range(0.3, 0.5)
+	mi.material_override = _reef
+	mi.position = p - Vector3(0, 0.05, 0)
+	mi.rotation.y = _deco.randf() * TAU
+	mi.visibility_range_end = 70.0
+	z._decor.add_child(mi)
 
 
 ## A fluted column of stacked drums; broken ones are short and have a drum
 ## lying beside them.
 func _column(foot: Vector3, h: float, broken: bool) -> void:
-	var pale := Color(0.86, 0.87, 0.82)
-	var shade := Color(0.72, 0.74, 0.7)
+	var pale := Color(0.592, 0.562, 0.496)
+	var shade := Color(0.488, 0.466, 0.414)
 	MeshLib.box_into(_cols, foot + Vector3(0, 0.1, 0), Vector3(0.95, 0.35, 0.95), shade)
 	var top := h if not broken else rng.randf_range(1.8, h * 0.6)
 	var n := maxi(2, int(top / 1.3))
@@ -136,7 +192,7 @@ func _column(foot: Vector3, h: float, broken: bool) -> void:
 
 ## A glyph lamp: a stone post crowned by a glowing crystal, and its light.
 func _lamp_post(p: Vector3) -> void:
-	var shade := Color(0.7, 0.72, 0.68)
+	var shade := Color(0.474, 0.451, 0.407)
 	MeshLib.box_into(_cols, p + Vector3(0, 0.9, 0), Vector3(0.3, 1.0, 0.3), shade)
 	MeshLib.box_into(_cols, p + Vector3(0, 2.0, 0), Vector3(0.42, 0.1, 0.42), shade)
 	MeshLib.sphere_into(_glyphs, p + Vector3(0, 2.45, 0), Vector3(0.22, 0.36, 0.22), GLYPH, 6, 4)
@@ -190,7 +246,7 @@ func _pave_path(id: String, share: float) -> void:
 			var v: Array[Vector3] = []
 			for p2: Vector2 in q:
 				v.append(Vector3(p2.x, z.floor_height(p2.x, p2.y) + 0.35, p2.y))
-			var c := Color(0.82, 0.82, 0.78) * rng.randf_range(0.9, 1.05)
+			var c := Color(0.4, 0.38, 0.33) * rng.randf_range(0.9, 1.05)
 			MeshLib._tri(st, v[0], v[2], v[1], c, c, c)
 			MeshLib._tri(st, v[0], v[3], v[2], c, c, c)
 	var mi := _add_mesh_st(st, paving_mat(), 120.0)
@@ -217,7 +273,7 @@ func _pave_disc(c: Vector2, r: float) -> void:
 			var v: Array[Vector3] = []
 			for p2: Vector2 in q:
 				v.append(Vector3(p2.x, z.floor_height(p2.x, p2.y) + 0.35, p2.y))
-			var col := Color(0.84, 0.83, 0.78) if (i + k) % 7 != 0 else Color(0.7, 0.72, 0.68)
+			var col := Color(0.41, 0.39, 0.34) if (i + k) % 7 != 0 else Color(0.33, 0.31, 0.28)
 			MeshLib._tri(st, v[0], v[1], v[2], col, col, col)
 			MeshLib._tri(st, v[0], v[2], v[3], col, col, col)
 	var mi := _add_mesh(st, paving_mat(), 140.0, true)
@@ -255,12 +311,12 @@ func _gate() -> void:
 	for sx: float in [-1.0, 1.0]:
 		var q := g + perp * sx * 7.0
 		var base := Vector3(q.x, gfl - 1.0, q.y)
-		_block(base + Vector3(0, 8.0, 0), Vector3(1.3, 8.5, 1.3), Color(0.8, 0.8, 0.76), yaw)
-		_block(base + Vector3(0, 1.0, 0), Vector3(1.7, 1.3, 1.7), Color(0.7, 0.72, 0.68), yaw)
+		_block(base + Vector3(0, 8.0, 0), Vector3(1.3, 8.5, 1.3), Color(0.555, 0.518, 0.459), yaw)
+		_block(base + Vector3(0, 1.0, 0), Vector3(1.7, 1.3, 1.7), Color(0.474, 0.451, 0.407), yaw)
 		var face := Vector3(look.x, 0, look.y)
 		_glyph_band(base + Vector3(0, 9.0, 0) + face * 1.31, Vector3(0, 1, 0), face, 9.0)
 	var lc := Vector3(g.x, gfl + 16.5, g.y)
-	_block(lc, Vector3(9.4, 1.1, 1.6), Color(0.84, 0.84, 0.8), yaw)
+	_block(lc, Vector3(9.4, 1.1, 1.6), Color(0.577, 0.54, 0.474), yaw)
 	_glyph_band(lc + Vector3(look.x, 0, look.y) * 1.62, Vector3(perp.x, 0, perp.y), Vector3(look.x, 0, look.y), 15.0)
 	z.blocked.append(Vector3(g.x, g.y, 11.0))
 	z.add_supply_crate(z._floor(z.spawn_point + Vector3(look.x, 0, look.y) * 2.0 + Vector3(perp.x, 0, perp.y) * 2.5) + Vector3(0, 0.05, 0), z.spawn_yaw)
@@ -292,14 +348,14 @@ func _aqueduct() -> void:
 			var fh := z.floor_height(foot.x, foot.y)
 			var deck := fh + 11.0
 			var yaw := atan2(dir.x, dir.y)
-			_block(Vector3(foot.x, (fh - 1.0 + deck) * 0.5, foot.y), Vector3(0.9, (deck - fh + 1.0) * 0.5, 0.9), Color(0.8, 0.8, 0.76), yaw)
+			_block(Vector3(foot.x, (fh - 1.0 + deck) * 0.5, foot.y), Vector3(0.9, (deck - fh + 1.0) * 0.5, 0.9), Color(0.555, 0.518, 0.459), yaw)
 			var top := Vector3(foot.x, deck, foot.y)
 			if last_deck != Vector3.INF and last_deck.distance_to(top) < 16.0:
 				if rng.randf() < 0.75:
 					var mid := (last_deck + top) * 0.5 + Vector3(0, 0.6, 0)
 					var span := last_deck.distance_to(top)
 					var sy := atan2(top.x - last_deck.x, top.z - last_deck.z)
-					_block(mid, Vector3(1.1, 0.6, span * 0.5), Color(0.84, 0.84, 0.8), sy)
+					_block(mid, Vector3(1.1, 0.6, span * 0.5), Color(0.577, 0.54, 0.474), sy)
 					# The arch under the span (decoration only).
 					var arc: Array = []
 					var rr: Array = []
@@ -309,7 +365,7 @@ func _aqueduct() -> void:
 						p3.y = mid.y - 0.6 - 3.2 * (1.0 - sin(u * PI))
 						arc.append(p3)
 						rr.append(0.45)
-					MeshLib.tube_into(_cols, arc, rr, 6, Color(0.78, 0.78, 0.74))
+					MeshLib.tube_into(_cols, arc, rr, 6, Color(0.533, 0.503, 0.444))
 				else:
 					# A fallen span: its blocks lie on the floor below.
 					for j in 3:
@@ -317,7 +373,7 @@ func _aqueduct() -> void:
 						var lp := last_deck.lerp(top, u2)
 						var fl2 := z._floor(lp + Vector3(perp.x, 0, perp.y) * rng.randf_range(-1.5, 2.0))
 						MeshLib.box_into(_cols, fl2 + Vector3(0, 0.45, 0), Vector3(0.9, 0.5, rng.randf_range(1.2, 2.0)),
-								Color(0.78, 0.78, 0.74), Basis(Vector3.UP, rng.randf() * TAU) * Basis(Vector3.RIGHT, rng.randf_range(-0.2, 0.2)))
+								Color(0.533, 0.503, 0.444), Basis(Vector3.UP, rng.randf() * TAU) * Basis(Vector3.RIGHT, rng.randf_range(-0.2, 0.2)))
 			last_deck = top
 			z.blocked.append(Vector3(foot.x, foot.y, 2.0))
 	# Glyph lamps on the other side.
@@ -429,7 +485,7 @@ func _plaza() -> void:
 	for stp in steps:
 		var hw: float = stp[0]
 		var hh: float = stp[1]
-		MeshLib.box_into(_cols, Vector3(oc.x, lo + h + hh * 0.5, oc.y), Vector3(hw, hh * 0.5, hw), Color(0.86, 0.86, 0.82))
+		MeshLib.rounded_box_into(_cols, Vector3(oc.x, lo + h + hh * 0.5, oc.y), Vector3(hw, hh * 0.5, hw), 0.35, Color(0.592, 0.555, 0.488))
 		h += hh
 	MeshLib.tube_into(_cols, [Vector3(oc.x, lo + h, oc.y), Vector3(oc.x, lo + h + 2.4, oc.y)], [1.55, 0.02], 4, Color(0.9, 0.85, 0.6))
 	_box_col(Vector3(oc.x, lo + h * 0.5, oc.y), Vector3(1.9, h * 0.5, 1.9))
@@ -460,8 +516,8 @@ func _colossus_head(p: Vector3, yaw: float) -> void:
 	root.rotation = Vector3(0, yaw, 1.35)
 	z._decor.add_child(root)
 	var st := MeshLib.begin()
-	var pale := Color(0.86, 0.86, 0.82)
-	var shade := Color(0.66, 0.68, 0.64)
+	var pale := Color(0.592, 0.555, 0.488)
+	var shade := Color(0.488, 0.503, 0.474)
 	var dark := Color(0.2, 0.22, 0.22)
 	# Head and jaw.
 	MeshLib.sphere_into(st, Vector3(0, 0.6, 0), Vector3(3.0, 3.6, 3.2), pale, 18, 12)
@@ -519,13 +575,27 @@ func _temple() -> void:
 			hi = maxf(hi, fh)
 	var y := lo - 1.5
 	var tiers := [[9.0, hi - lo + 3.5], [7.0, 2.6], [5.0, 2.6], [3.4, 2.4]]
-	var shade := Color(0.78, 0.78, 0.74)
-	var pale := Color(0.86, 0.86, 0.82)
+	var shade := Color(0.533, 0.503, 0.444)
+	var pale := Color(0.592, 0.555, 0.488)
 	for i in tiers.size():
 		var hw: float = tiers[i][0]
 		var hh: float = tiers[i][1]
 		var cc := Vector3(c.x, y + hh * 0.5, c.y)
 		_block(cc, Vector3(hw, hh * 0.5, hw), pale if i % 2 == 0 else shade, yaw)
+		# A worn cornice along the tier's top edge.
+		MeshLib.rounded_box_into(_cols, cc + Vector3(0, hh * 0.5 - 0.2, 0), Vector3(hw + 0.18, 0.2, hw + 0.18), 0.14,
+				shade.darkened(0.25), bs)
+		# Growths along the ledge the next tier leaves free.
+		if i + 1 < tiers.size():
+			var inner: float = tiers[i + 1][0]
+			for g in 10:
+				var side := g % 4
+				var along := _deco.randf_range(-hw * 0.85, hw * 0.85)
+				var depth := _deco.randf_range(inner + 0.4, hw - 0.3)
+				var lp := Vector3(along, 0, depth) if side < 2 else Vector3(depth, 0, along)
+				if side % 2 == 1:
+					lp = -lp
+				_growth(cc + Vector3(0, hh * 0.5, 0) + bs * lp, 0.8)
 		var nrm := bs * Vector3(0, 0, 1)
 		_glyph_band(cc + Vector3(0, hh * 0.5 - 0.35, 0) + nrm * (hw + 0.01), bs * Vector3(1, 0, 0), nrm, hw * 1.6)
 		y += hh
@@ -611,7 +681,7 @@ func _glyph_garden() -> void:
 			var a := TAU * k / n + ring * 0.35
 			var q := Vector3(c.x + cos(a) * rad, 0, c.y + sin(a) * rad)
 			_trap(z._floor(q), ring * 3.0 + k * 0.15)
-	_block(ctr + Vector3(0, 0.2, 0), Vector3(1.3, 0.6, 1.0), Color(0.78, 0.78, 0.74))
+	_block(ctr + Vector3(0, 0.2, 0), Vector3(1.3, 0.6, 1.0), Color(0.533, 0.503, 0.444))
 	z.add_crate(ctr + Vector3(0, 0.74, 0), LootCrate.STRONG, ["relic", "pearl", "coin"])
 	z._cell_candidates.append(ctr + Vector3(0, 0.9, 1.8))
 	z.blocked.append(Vector3(c.x, c.y, float(b.r)))
@@ -629,7 +699,7 @@ func _core() -> void:
 		var q := c + Vector2(cos(a), sin(a)) * (DepthVeil.R + 3.4)
 		var fp := z._floor(Vector3(q.x, 0, q.y))
 		var yaw := -a + PI / 2
-		_block(fp + Vector3(0, 2.4, 0), Vector3(0.8, 3.4, 0.6), Color(0.84, 0.84, 0.8), yaw)
+		_block(fp + Vector3(0, 2.4, 0), Vector3(0.8, 3.4, 0.6), Color(0.577, 0.54, 0.474), yaw)
 		var nrm := Vector3(-cos(a), 0, -sin(a))
 		_glyph_band(fp + Vector3(0, 3.0, 0) + nrm * 0.62, Vector3(0, 1, 0), nrm, 4.5)
 	# Glyph lines run in from the basin's edge towards the pit.
@@ -657,7 +727,7 @@ func scatter_decor() -> void:
 		var r := rng.randf()
 		if r < 0.55:
 			var h := Vector3(rng.randf_range(0.3, 0.8), rng.randf_range(0.2, 0.5), rng.randf_range(0.3, 0.9))
-			MeshLib.box_into(st, p + Vector3(0, h.y * 0.7, 0), h, Color(0.8, 0.8, 0.76) * rng.randf_range(0.85, 1.0),
+			MeshLib.box_into(st, p + Vector3(0, h.y * 0.7, 0), h, Color(0.555, 0.518, 0.459) * rng.randf_range(0.85, 1.0),
 					Basis(Vector3.UP, rng.randf() * TAU) * Basis(Vector3.RIGHT, rng.randf_range(-0.25, 0.25)))
 		elif r < 0.8:
 			var hu := rng.randf_range(0.6, 1.0)
@@ -666,7 +736,7 @@ func scatter_decor() -> void:
 					[0.14, 0.3, 0.16, 0.12], 9, Color(0.72, 0.5, 0.36), Color(0.6, 0.42, 0.3))
 		else:
 			var gh := rng.randf_range(0.3, 0.6)
-			MeshLib.box_into(st, p + Vector3(0, gh, 0), Vector3(0.35, gh, 0.25), Color(0.76, 0.77, 0.72), Basis(Vector3.UP, rng.randf() * TAU))
+			MeshLib.box_into(st, p + Vector3(0, gh, 0), Vector3(0.35, gh, 0.25), Color(0.518, 0.496, 0.444), Basis(Vector3.UP, rng.randf() * TAU))
 			MeshLib.box_into(gl, p + Vector3(0, gh * 1.4, 0) + Basis(Vector3.UP, 0.0) * Vector3(0, 0, 0.26), Vector3(0.08, 0.12, 0.01), GLYPH)
 	var mi := MeshInstance3D.new()
 	mi.mesh = MeshLib.finish(st, true)
@@ -699,6 +769,17 @@ func scatter_decor() -> void:
 		d.add_child(school)
 
 
+## The round top of an opening, in the plane of `bs` (x, y), facing its z.
+static func _half_disc(st: SurfaceTool, c: Vector3, bs: Basis, rx: float, ry: float, col: Color) -> void:
+	for k in 10:
+		var a0 := PI * k / 10.0
+		var a1 := PI * (k + 1) / 10.0
+		var p0 := c + bs * Vector3(cos(a0) * rx, sin(a0) * ry, 0)
+		var p1 := c + bs * Vector3(cos(a1) * rx, sin(a1) * ry, 0)
+		MeshLib._tri(st, c, p1, p0, col, col, col)
+		MeshLib._tri(st, c, p0, p1, col, col, col)
+
+
 ## House fronts carved into the canyon walls: doorways, windows and the
 ## odd glyph over a door, so the walls read as streets.
 func _facades() -> void:
@@ -725,15 +806,43 @@ func _facades() -> void:
 		var h := rng.randf_range(3.5, 7.0)
 		var bs := Basis(out.cross(Vector3.UP).normalized(), Vector3.UP, out)
 		var face := base + Vector3(0, h - 0.8, 0) - out * 0.6
-		MeshLib.box_into(st, face, Vector3(w, h, 0.9), Color(0.8, 0.8, 0.76) * rng.randf_range(0.85, 1.0), bs)
-		MeshLib.box_into(st, face + Vector3(0, h + 0.15, 0) + out * 0.2, Vector3(w + 0.3, 0.25, 1.0), Color(0.7, 0.72, 0.68), bs)
+		var stone_col := Color(0.555, 0.518, 0.459) * rng.randf_range(0.85, 1.0)
+		var trim := Color(0.474, 0.451, 0.407)
+		MeshLib.rounded_box_into(st, face, Vector3(w, h, 0.9), 0.35, stone_col, bs)
+		# A ruined skyline: the top course broken into blocks of uneven height.
+		var nb := 3 + _deco.randi() % 3
+		for k in nb:
+			var bw := w / nb
+			var bh := _deco.randf_range(0.15, 0.9)
+			if _deco.randf() < 0.25:
+				continue  # fallen
+			MeshLib.rounded_box_into(st, face + bs * Vector3(-w + bw * (2 * k + 1), h + bh, 0.05), Vector3(bw * 0.96, bh, 0.85), 0.18,
+					stone_col * _deco.randf_range(0.85, 1.0), bs)
+		# Pilasters at the corners and a sill course.
+		for sx: float in [-1.0, 1.0]:
+			MeshLib.rounded_box_into(st, face + bs * Vector3(sx * (w - 0.25), -0.1, 0.22), Vector3(0.32, h - 0.05, 0.85), 0.12, trim, bs)
+		MeshLib.rounded_box_into(st, base + bs * Vector3(0, 2.75, 0.32), Vector3(w - 0.4, 0.12, 0.1), 0.05, trim, bs)
 		var dark := Color(0.04, 0.05, 0.05)
 		var door := base + Vector3(0, 1.1, 0) + out * 0.32
+		# An arched doorway in a moulded frame.
 		MeshLib.box_into(st, door, Vector3(0.75, 1.3, 0.02), dark, bs)
+		_half_disc(st, door + bs * Vector3(0, 1.3, 0.02), bs, 0.75, 0.55, dark)
+		for sx: float in [-1.0, 1.0]:
+			MeshLib.rounded_box_into(st, door + bs * Vector3(sx * 0.88, 0.0, 0.04), Vector3(0.13, 1.35, 0.1), 0.05, trim, bs)
+		var arch: Array = []
+		var rr: Array = []
+		for j in 9:
+			var ang := PI * j / 8.0
+			arch.append(door + bs * Vector3(cos(ang) * 0.88, 1.3 + sin(ang) * 0.68, 0.06))
+			rr.append(0.12)
+		MeshLib.tube_into(st, arch, rr, 6, trim)
 		for k in rng.randi_range(1, 3):
 			var wx := rng.randf_range(-w + 0.8, w - 0.8)
 			var wy := rng.randf_range(3.0, h * 1.6)
-			MeshLib.box_into(st, base + bs * Vector3(wx, wy, 0.33), Vector3(0.45, 0.55, 0.02), dark, bs)
+			var wc := base + bs * Vector3(wx, wy, 0.33)
+			MeshLib.box_into(st, wc, Vector3(0.45, 0.55, 0.02), dark, bs)
+			_half_disc(st, wc + bs * Vector3(0, 0.55, 0.02), bs, 0.45, 0.3, dark)
+			MeshLib.rounded_box_into(st, wc + bs * Vector3(0, -0.62, 0.08), Vector3(0.6, 0.08, 0.14), 0.04, trim, bs)
 		if rng.randf() < 0.4:
 			MeshLib.box_into(gl, door + Vector3(0, 1.7, 0) + out * 0.02, Vector3(0.3, 0.06, 0.01), GLYPH, bs)
 			MeshLib.box_into(gl, door + Vector3(0, 1.95, 0) + out * 0.02, Vector3(0.06, 0.18, 0.01), GLYPH, bs)

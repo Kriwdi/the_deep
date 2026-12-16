@@ -1100,7 +1100,7 @@ func _build_props() -> void:
 		m.position = s[1]
 		m.rotation.y = s[2]
 		if s[0] == "steel_frame_shelves_01":
-			m.scale = Vector3.ONE * 0.55
+			m.scale = Vector3.ONE * Station.SHELF_SCALE
 		_decor.add_child(m)
 	# Small things on the shelves.
 	for k in 6:

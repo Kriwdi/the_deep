@@ -14,6 +14,11 @@ const SPRING := 5.4   # the safe room's vault springs here (local y)
 
 
 ## size: inner chamber size; fy: dry floor height; floor_z1: pool edge (local z).
+## The shelf scan is modelled in decimetres (11 x 21 x 5 units): this
+## brings it to its real 1.1 x 2.1 x 0.5 m.
+const SHELF_SCALE := 0.1
+
+
 static func dress_safe_room(pk: Node3D, size: Vector3, fy: float, floor_z1: float) -> void:
 	# Scanned surfaces (CC0) on the structure: concrete shell, steel floor.
 	var concrete := Assets.surface("concrete_wall_008", 3.0, Color(0.85, 0.88, 0.9))

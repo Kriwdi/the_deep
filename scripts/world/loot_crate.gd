@@ -423,12 +423,9 @@ func _puff(big: bool) -> void:
 	silt.draw_pass_1 = q
 	add_child(silt)
 	silt.emitting = true
-	get_tree().create_timer(4.0).timeout.connect(func() -> void:
-		# (the crate may be gone by then: the zone was left)
-		if is_instance_valid(p):
-			p.queue_free()
-		if is_instance_valid(silt):
-			silt.queue_free())
+	# Tweens on the effects themselves: they die with them if the zone is left.
+	p.create_tween().tween_callback(p.queue_free).set_delay(4.0)
+	silt.create_tween().tween_callback(silt.queue_free).set_delay(4.0)
 
 
 # ---------------------------------------------------------------- meshes

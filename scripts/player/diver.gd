@@ -566,6 +566,8 @@ func _physics_process(delta: float) -> void:
 			if Input.is_action_just_pressed("swim_up") and _jump_lock <= 0.0:
 				velocity.y = 8.0  # climb out onto a ledge
 				_jump_lock = 0.5
+				if arms and _ledge_ahead(yaw_basis * Vector3.FORWARD, wl):
+					arms.climb()
 				Sfx.play("splash")
 			elif Input.is_action_pressed("swim_down"):
 				velocity.y = -3.0
@@ -614,6 +616,15 @@ const STUCK_DIRS := [Vector3.UP, Vector3.DOWN, Vector3.LEFT, Vector3.RIGHT, Vect
 ## in any direction at all: pushing against a wall is fine, being wedged is
 ## not. A wedged diver is first pushed towards the freest direction, then
 ## put back on the last safe spot.
+## Is there something to climb onto just ahead, at the water line?
+func _ledge_ahead(fwd: Vector3, wl: float) -> bool:
+	var from := global_position + fwd * 0.9 + Vector3(0, 1.4, 0)
+	var q := PhysicsRayQueryParameters3D.create(from, from - Vector3(0, 2.2, 0))
+	q.exclude = [get_rid()]
+	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	return not hit.is_empty() and (hit.position as Vector3).y > wl - 0.35
+
+
 func _check_stuck(delta: float, wants: bool) -> void:
 	_stuck_clock += delta
 	_safe_clock += delta

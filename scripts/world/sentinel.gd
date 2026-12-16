@@ -41,7 +41,7 @@ func _ready() -> void:
 	var dark := Color(0.62, 0.64, 0.6)
 	var pale := Color(0.82, 0.84, 0.78)
 	# Plinth.
-	MeshLib.box_into(st, Vector3(0, 0.6, 0), Vector3(1.3, 0.6, 1.3), dark)
+	MeshLib.rounded_box_into(st, Vector3(0, 0.6, 0), Vector3(1.3, 0.6, 1.3), 0.3, dark)
 	MeshLib.box_into(st, Vector3(0, 1.28, 0), Vector3(1.1, 0.08, 1.1), pale)
 	# A tall robed figure: a tapered loft from the hem to the shoulders.
 	var robe: Array = []

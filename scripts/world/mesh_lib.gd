@@ -136,7 +136,74 @@ static func fin_into(st: SurfaceTool, pts: Array, col: Color, edge: Color = Colo
 		_tri(st, pts[0], pts[i + 1], pts[i], col, edge, edge)
 
 
+## A box with chamfered edges and corners (never a raw cube): the bevel is a
+## fifth of the smallest half extent, at most 0.25 m. Finished smooth, the
+## chamfers shade as rounded edges.
 static func box_into(st: SurfaceTool, c: Vector3, h: Vector3, col: Color, b: Basis = Basis.IDENTITY) -> void:
+	var e := minf(minf(h.x, minf(h.y, h.z)) * 0.2, 0.25)
+	if e < 0.004:
+		_raw_box_into(st, c, h, col, b)
+		return
+	var hi := h - Vector3(e, e, e)
+	# vtx(axis, s): on the face of `axis`, at the corner of signs s.
+	var vtx := func(axis: int, s: Vector3) -> Vector3:
+		var q := Vector3(s.x * hi.x, s.y * hi.y, s.z * hi.z)
+		q[axis] = s[axis] * h[axis]
+		return q
+	var poly := func(pts: Array, out: Vector3) -> void:
+		var a: Vector3 = pts[0]
+		if ((pts[1] as Vector3) - a).cross((pts[2] as Vector3) - a).dot(out) > 0.0:
+			pts.reverse()
+		for i in range(1, pts.size() - 1):
+			_tri(st, c + b * pts[0], c + b * pts[i], c + b * pts[i + 1], col, col, col)
+	var signs := [-1.0, 1.0]
+	for axis in 3:
+		var u := (axis + 1) % 3
+		var v := (axis + 2) % 3
+		for sa in signs:
+			# Face.
+			# Face: an inner panel and a flat border ring, so the smoothed
+			# chamfer normals only tint the border, never the whole face.
+			var outer := []
+			var inner := []
+			for k in [[-1, -1], [1, -1], [1, 1], [-1, 1]]:
+				var s := Vector3.ZERO
+				s[axis] = sa
+				s[u] = k[0]
+				s[v] = k[1]
+				var q: Vector3 = vtx.call(axis, s)
+				outer.append(q)
+				q[u] = k[0] * maxf(hi[u] - e, 0.0)
+				q[v] = k[1] * maxf(hi[v] - e, 0.0)
+				inner.append(q)
+			var out := Vector3.ZERO
+			out[axis] = sa
+			poly.call(inner.duplicate(), out)
+			for k in 4:
+				var k2 := (k + 1) % 4
+				poly.call([outer[k], outer[k2], inner[k2], inner[k]], out)
+		# Edge strips running along `axis`, between the faces of u and v.
+		for su in signs:
+			for sv in signs:
+				var s0 := Vector3.ZERO
+				s0[axis] = -1.0
+				s0[u] = su
+				s0[v] = sv
+				var s1 := s0
+				s1[axis] = 1.0
+				var out := Vector3.ZERO
+				out[u] = su
+				out[v] = sv
+				poly.call([vtx.call(u, s0), vtx.call(u, s1), vtx.call(v, s1), vtx.call(v, s0)], out)
+	# Corner triangles.
+	for sx in signs:
+		for sy in signs:
+			for sz in signs:
+				var s := Vector3(sx, sy, sz)
+				poly.call([vtx.call(0, s), vtx.call(1, s), vtx.call(2, s)], s)
+
+
+static func _raw_box_into(st: SurfaceTool, c: Vector3, h: Vector3, col: Color, b: Basis = Basis.IDENTITY) -> void:
 	var v := []
 	for i in 8:
 		v.append(c + b * Vector3(h.x * (1 if i & 1 else -1), h.y * (1 if i & 2 else -1), h.z * (1 if i & 4 else -1)))

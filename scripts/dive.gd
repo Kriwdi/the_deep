@@ -69,9 +69,13 @@ func _ready() -> void:
 	Net.players_changed.connect(_sync_divers)
 	if cells_in >= Zone.CELLS_NEEDED and zone.veil:
 		zone.veil.lift(false)
-	if zone.zone_index > 1 and taken.is_empty():  # silt stirred up by the arrival
-		atmosphere.murk = 1.0
-		create_tween().tween_property(atmosphere, "murk", 0.0, 7.0).set_delay(1.0)
+	# The arrival stirs up silt that hides the zone until the team switches
+	# on the buoy by the drop cage.
+	if zone.arrival_beacon:
+		if data.get("beacon_on", false):
+			zone.arrival_beacon.switch_on(false)
+		else:
+			atmosphere.murk = 1.0
 	if local_diver and not GameState.carry.is_empty():
 		local_diver.apply_carry(GameState.carry)
 		GameState.carry = {}
@@ -91,7 +95,8 @@ func _ready() -> void:
 func snapshot() -> Dictionary:
 	return {"seed": GameState.dive_seed, "difficulty": GameState.difficulty(),
 			"time_of_day": atmosphere.time_of_day, "elapsed": elapsed, "taken": taken,
-			"cells_in": cells_in, "zone": zone.zone_index, "route": GameState.route}
+			"cells_in": cells_in, "zone": zone.zone_index, "route": GameState.route,
+			"beacon_on": zone.arrival_beacon != null and zone.arrival_beacon.on}
 
 
 # ---------------------------------------------------------------- divers
@@ -178,6 +183,10 @@ func _on_local_revived() -> void:
 	_spectate = null
 	local_diver.camera.current = true
 	hud.hide_death()
+	# Coming to in the pod: a flash of its light, the view lifting from the floor.
+	hud.flash(Color(0.75, 1.0, 1.0, 0.9), 1.4)
+	local_diver.cam_pitch.rotation.x = -0.9
+	local_diver.create_tween().tween_property(local_diver.cam_pitch, "rotation:x", 0.0, 1.3).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 
 
 ## The spirit's own orbit camera stays current; it just moves to the next
@@ -343,6 +352,30 @@ static func supply_for(n: int, zone_i: int) -> Array:
 
 ## A temple lever: the host stamps the jam with its clock so every peer
 ## stops the same traps for the same seconds.
+## Any diver can switch on the arrival buoy; the host broadcasts it once.
+func request_beacon() -> void:
+	_rpc_request_beacon.rpc_id(1)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _rpc_request_beacon() -> void:
+	if not multiplayer.is_server() or zone.arrival_beacon == null or zone.arrival_beacon.on:
+		return
+	var who := Net.name_of(_sender())
+	_rpc_beacon_on.rpc(who)
+
+
+@rpc("authority", "call_local", "reliable")
+func _rpc_beacon_on(who: String) -> void:
+	if zone.arrival_beacon == null or zone.arrival_beacon.on:
+		return
+	zone.arrival_beacon.switch_on(true)
+	data["beacon_on"] = true
+	create_tween().tween_property(atmosphere, "murk", 0.0, 6.5).set_delay(2.2).set_trans(Tween.TRANS_SINE)
+	if hud:
+		hud.show_message(Loc.t("msg_beacon_on", [who]))
+
+
 func request_jam(lever: Node) -> void:
 	_rpc_request_jam.rpc_id(1, str(zone.get_path_to(lever)))
 
@@ -528,6 +561,8 @@ func _rpc_zone_complete() -> void:
 	sample_log()
 	finished = true
 	Sfx.play("hatch")
+	if zone.exit_hatch:
+		zone.exit_hatch.open_wide()
 	_bank(true)
 	if zone.zone_index >= Zone.LAST_ZONE:
 		GameState.record_ending(ending_id())

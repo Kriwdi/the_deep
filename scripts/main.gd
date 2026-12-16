@@ -130,7 +130,30 @@ func host_next_zone() -> void:
 
 @rpc("authority", "call_local", "reliable")
 func _rpc_start_dive(d: Dictionary) -> void:
+	# Going one zone deeper plays the way down; the new zone is built while
+	# the screen is dark.
+	if dive and not dive.lobby and dive.zone and int(d.get("zone", 1)) == dive.zone.zone_index + 1:
+		_descend(d)
+		return
 	_begin(d)
+
+
+var _descent: DescentTransition
+
+
+func _descend(d: Dictionary) -> void:
+	if _descent and is_instance_valid(_descent):
+		_descent.queue_free()
+	var nb := Biome.of(int(d.zone), d.get("route", {}))
+	_descent = DescentTransition.new()
+	_descent.from_depth = -dive.local_diver.global_position.y if dive.local_diver else 0.0
+	_descent.to_depth = _descent.from_depth + 60.0
+	_descent.caption = "%s · %s" % [Biome.title(nb), Biome.depths(nb)]
+	_descent.covered.connect(func() -> void:
+		_begin(d)
+		if dive and dive.zone:
+			_descent.to_depth = -dive.zone.spawn_point.y)
+	add_child(_descent)
 
 
 func _begin(d: Dictionary) -> void:
