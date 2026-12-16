@@ -24,6 +24,12 @@ var _state := 0         # 0 hanging, 1 cracking, 2 falling, 3 gone
 var _t := 0.0
 var _v := 0.0
 var _hit: Array = []
+var _ring: MeshInstance3D
+var _ring_mat: StandardMaterial3D
+var _chain := 0         # how many falls set this one off (a shatter shakes
+                        # its neighbours loose, but only twice down the line)
+
+const CHAIN_R := 6.0
 
 
 func _ready() -> void:
@@ -61,6 +67,42 @@ func _ready() -> void:
 	_ice.visibility_range_end = 140.0
 	_ice.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_ice)
+	add_to_group("icicle_fall")
+	# A ring of frost (or embers) on the floor below, lit while it cracks and
+	# falls: where it will land.
+	var tm := TorusMesh.new()
+	tm.inner_radius = HIT_R - 0.2
+	tm.outer_radius = HIT_R
+	tm.rings = 20
+	tm.ring_segments = 4
+	_ring_mat = StandardMaterial3D.new()
+	_ring_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_ring_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_ring_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	_ring_mat.albedo_color = Color(1.0, 0.4, 0.1, 0.7) if rock else Color(0.6, 0.85, 1.0, 0.7)
+	_ring = MeshInstance3D.new()
+	_ring.mesh = tm
+	_ring.material_override = _ring_mat
+	_ring.top_level = true
+	_ring.visible = false
+	_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_ring)
+
+
+## Start the crack (a diver below, or a neighbour shattering).
+func crack(delay: float = 0.0, chain: int = 0) -> void:
+	if _state != 0:
+		return
+	_state = 1
+	_t = CRACK + delay
+	_chain = chain
+	_ring.global_position = Vector3(global_position.x, floor_y + 0.12, global_position.z)
+	_ring.visible = true
+	Sfx.play_at("snap", global_position, 2.0, 0.6, 12.0, 90.0)
+
+
+func is_hanging() -> bool:
+	return _state == 0
 
 
 func _process(delta: float) -> void:
@@ -72,12 +114,11 @@ func _process(delta: float) -> void:
 					continue
 				var rel := dv.global_position - global_position
 				if rel.y < 0.0 and rel.y > maxf(floor_y - global_position.y - 2.0, -26.0) and Vector2(rel.x, rel.z).length() < TRIGGER:
-					_state = 1
-					_t = CRACK
-					Sfx.play_at("snap", global_position, 2.0, 0.6, 12.0, 90.0)
+					crack()
 					break
 		1:
 			_t -= delta
+			_ring_mat.albedo_color.a = 0.4 + 0.4 * absf(sin(_t * 10.0))
 			_ice.position = Vector3(sin(_t * 70.0) * 0.04, 0, cos(_t * 63.0) * 0.04)
 			if _t <= 0.0:
 				_state = 2
@@ -97,7 +138,13 @@ func _process(delta: float) -> void:
 				_state = 3
 				_t = REGROW
 				_ice.visible = false
+				_ring.visible = false
 				Sfx.play_at("rocks", tip, 0.0, 1.8, 10.0, 90.0)
+				if _chain < 2:
+					for n in get_tree().get_nodes_in_group("icicle_fall"):
+						var o := n as IcicleFall
+						if o != self and o.is_hanging() and o.global_position.distance_to(global_position) < CHAIN_R:
+							o.crack(0.4 + 0.3 * o.global_position.distance_to(global_position) / CHAIN_R, _chain + 1)
 		3:
 			_t -= delta
 			if _t <= 0.0:

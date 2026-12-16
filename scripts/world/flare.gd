@@ -12,6 +12,7 @@ var _smoke: GPUParticles3D
 
 
 func _ready() -> void:
+	add_to_group("flare")
 	gravity_scale = 0.35
 	linear_damp = 2.2
 	angular_damp = 1.5

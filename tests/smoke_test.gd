@@ -642,6 +642,33 @@ func _worlds() -> void:
 				d.velocity = Vector3.ZERO
 				await wait(1.6)
 				check(d.health < 100.0, "a gas pod bursts next to a diver (%.0f)" % d.health)
+				check(SurgeSwell.from_key(Vector3(1, 0, 0)) == "w" and SurgeSwell.from_key(Vector3(0, 0, 1)) == "n", "the swell says where it comes from")
+				# A chain: a pod with a ready neighbour, set off with the diver far away.
+				var pair: Array = []
+				for a in pods:
+					for b in pods:
+						if a != b and (a as GasPod).is_ready() and (b as GasPod).is_ready() and (a as Node3D).global_position.distance_to((b as Node3D).global_position) < GasPod.BLAST * 0.8:
+							pair = [a, b]
+							break
+					if not pair.is_empty():
+						break
+				d.global_position = z.route_point(0.95) + Vector3(0, 3, 0)
+				if not pair.is_empty():
+					(pair[0] as GasPod).ignite()
+					await wait(2.5)
+					check(not (pair[1] as GasPod).is_ready(), "a bursting pod sets off its neighbour")
+				var lone: GasPod = null
+				for pp in pods:
+					if (pp as GasPod).is_ready() and (pp as Node3D).global_position.distance_to(d.global_position) > 20.0:
+						lone = pp
+						break
+				if lone:
+					var fl := Flare.new()
+					z.add_child(fl)
+					fl.global_position = lone.global_position + Vector3(0.6, 1.0, 0)
+					await wait(1.5)
+					check(not lone.is_ready(), "a flare sets off a gas pod from a distance")
+					fl.queue_free()
 			"ice":
 				check(z.water_temperature_at(z.route_point(0.4)) < 1.0, "the trench is below freezing")
 				var brs := z.find_children("*", "Brinicle", true, false)
@@ -653,6 +680,23 @@ func _worlds() -> void:
 					d.velocity = Vector3.ZERO
 					await wait(0.15)
 				check(d.warmth < 90.0 and d.health < 100.0, "a brinicle freezes a diver (warmth %.0f)" % d.warmth)
+				var ics := z.find_children("*", "IcicleFall", true, false)
+				var ipair: Array = []
+				for a in ics:
+					for b in ics:
+						if a != b and (a as IcicleFall).is_hanging() and (b as IcicleFall).is_hanging() and (a as Node3D).global_position.distance_to((b as Node3D).global_position) < IcicleFall.CHAIN_R * 0.8:
+							ipair = [a, b]
+							break
+					if not ipair.is_empty():
+						break
+				check(not ipair.is_empty(), "icicles hang in clusters")
+				if not ipair.is_empty():
+					d.global_position = z.route_point(0.95) + Vector3(0, 3, 0)
+					(ipair[0] as IcicleFall).crack()
+					await wait(0.3)
+					check((ipair[0] as IcicleFall)._ring.visible, "a cracking icicle marks where it will land")
+					await wait(5.0)
+					check(not (ipair[1] as IcicleFall).is_hanging(), "a shattering icicle shakes its neighbour loose")
 				var seep: Dictionary = {}
 				for cs in z.cold_spots:
 					if float(cs.temp) > 30.0:
@@ -676,6 +720,20 @@ func _worlds() -> void:
 					d.velocity = Vector3.ZERO
 					await wait(0.12)
 				check(d.health < 100.0, "a geyser blast burns a diver (%.0f)" % d.health)
+				var lc: LavaCrack = z.find_children("*", "LavaCrack", true, false)[0]
+				var seen := {}
+				for i in 11:
+					seen[int(lc.breath(i * 1.0)[0])] = true
+				check(seen.size() == 3, "a lava seam smoulders, swells and flares")
+				var ec: EmberCone = z.find_children("*", "EmberCone", true, false)[0]
+				var fire_at := ec.period - EmberCone.FLIGHT - 0.6
+				ec._cycle_done = -999
+				ec.phase = fire_at - 0.5 - fposmod(WorldBuilder.clock(get_tree()), ec.period)
+				await wait(0.3)
+				var lit := 0
+				for mk in ec._marks:
+					lit += 1 if mk.visible else 0
+				check(lit == EmberCone.BOMBS, "a volcano marks where its bombs will land (%d)" % lit)
 			"caldera":
 				var lay := z.layout
 				check(lay.basin("cenote").depth < lay.basin("wreck_basin").depth and lay.basin("wreck_basin").depth < lay.basin("lagoon").depth,
@@ -700,6 +758,16 @@ func _worlds() -> void:
 					d.velocity = Vector3.ZERO
 					await wait(0.1)
 				check(d.health < 100.0, "a wisp hurts a diver in the dark (%.0f)" % d.health)
+				d.health = 100.0
+				var wfl := Flare.new()
+				z.add_child(wfl)
+				for i in 6:
+					wfl.global_position = ws.global_position + Vector3(0, 1.0, 0)
+					d.global_position = ws.global_position + Vector3(0, -0.4, 0)
+					d.velocity = Vector3.ZERO
+					await wait(0.1)
+				check(d.health >= 100.0, "a flare keeps the wisps off (%.0f)" % d.health)
+				wfl.queue_free()
 			"temple":
 				check(z.find_children("*", "PendulumBlade", true, false).size() >= 4 and z.find_children("*", "CrusherBlock", true, false).size() >= 2
 						and z.find_children("*", "DartWall", true, false).size() >= 2 and z.find_children("*", "SpinBar", true, false).size() == 2,

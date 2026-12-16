@@ -449,6 +449,11 @@ func _update_tips(delta: float) -> void:
 			if (w as Node3D).global_position.distance_to(d.global_position) < 18.0:
 				_show_tip("tip_wisp")
 				break
+	if dive.zone and dive.zone.biome == "kelp":
+		for gp in get_tree().get_nodes_in_group("gas_pod"):
+			if (gp as Node3D).global_position.distance_to(d.global_position) < 10.0:
+				_show_tip("tip_gas_pod")
+				break
 	if dive.zone and dive.zone.biome == "temple":
 		for lv in get_tree().get_nodes_in_group("trap_lever"):
 			if (lv as Node3D).global_position.distance_to(d.global_position) < 12.0:

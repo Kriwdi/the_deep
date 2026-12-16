@@ -5,7 +5,9 @@ extends Node3D
 ## hisses for a moment, then bursts in a cloud of bubbles that hurts and
 ## throws everyone nearby. It grows back after a while. Every peer watches
 ## every diver, so the burst happens everywhere at about the same time;
-## each peer only hurts its own diver.
+## each peer only hurts its own diver. A burst sets off the pods next to it
+## (a chain through a cluster), and a lit flare thrown close sets one off
+## from a safe distance: a way to clear a path for the team.
 
 const TRIGGER := 2.6
 const FUSE := 0.9
@@ -25,6 +27,7 @@ var _burst_fx: GPUParticles3D
 
 func _ready() -> void:
 	Logbook.tag(self, "gas_pod")
+	add_to_group("gas_pod")
 	_t = float(seed_value % 100) * 0.1
 	# Rooted stalk and leathery base.
 	var st := MeshLib.begin()
@@ -108,9 +111,12 @@ func _process(delta: float) -> void:
 		var pulse := 1.0 + sin(_t * 1.7) * 0.06
 		_bulb.scale = Vector3(pulse, pulse * 1.05, pulse)
 		for d in BuildKit.divers_near(get_tree(), global_position + Vector3(0, 0.8, 0), TRIGGER):
-			_fuse = FUSE
-			Sfx.play_at("hiss", global_position, -2.0, 0.7, 6.0, 40.0)
-			break
+			ignite()
+			return
+		for f in get_tree().get_nodes_in_group("flare"):
+			if (f as Node3D).global_position.distance_to(global_position + Vector3(0, 0.8, 0)) < TRIGGER * 0.8:
+				ignite()
+				return
 		return
 	_fuse -= delta
 	var k := 1.0 - _fuse / FUSE
@@ -121,6 +127,18 @@ func _process(delta: float) -> void:
 		_burst()
 
 
+func is_ready() -> bool:
+	return _gone <= 0.0 and _fuse < 0.0
+
+
+## Light the fuse (a diver close by, a flare, or a neighbour bursting).
+func ignite(fuse: float = FUSE) -> void:
+	if not is_ready():
+		return
+	_fuse = fuse
+	Sfx.play_at("hiss", global_position, -2.0, 0.7, 6.0, 40.0)
+
+
 func _burst() -> void:
 	_fuse = -1.0
 	_gone = REGROW
@@ -129,6 +147,11 @@ func _burst() -> void:
 	_burst_fx.emitting = true
 	Sfx.play_at("rocks", global_position, 2.0, 1.6, 10.0, 90.0)
 	var c := global_position + Vector3(0, 0.8, 0)
+	for n in get_tree().get_nodes_in_group("gas_pod"):
+		var o := n as GasPod
+		var dd := o.global_position.distance_to(global_position)
+		if o != self and dd < BLAST * 0.9:
+			o.ignite(0.35 + dd * 0.08)
 	for d in BuildKit.divers_near(get_tree(), c, BLAST):
 		var to: Vector3 = d.global_position - c
 		var f := 1.0 - clampf(to.length() / BLAST, 0.0, 1.0)

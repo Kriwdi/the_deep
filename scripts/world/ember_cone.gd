@@ -23,6 +23,9 @@ var _cycle_done := -1
 var _rumbled := -1
 var _landed: Array[bool] = []
 var _throat: OmniLight3D
+var _marks: Array[MeshInstance3D] = []
+var _mark_mat: StandardMaterial3D
+const MARK_LEAD := 1.2  # seconds before the volley the landing spots glow
 
 
 func _ready() -> void:
@@ -75,6 +78,29 @@ func _ready() -> void:
 		_bombs.append(b)
 		_targets.append(Vector3.ZERO)
 		_landed.append(true)
+	# Landing marks: a glowing ring on the floor under each bomb's arc, lit
+	# just before the volley and growing until it lands, so a diver who
+	# watches the floor can get out of the way.
+	_mark_mat = StandardMaterial3D.new()
+	_mark_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_mark_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_mark_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	_mark_mat.no_depth_test = false
+	_mark_mat.albedo_color = Color(1.0, 0.35, 0.08, 0.7)
+	var tm := TorusMesh.new()
+	tm.inner_radius = HIT_R - 0.25
+	tm.outer_radius = HIT_R
+	tm.rings = 24
+	tm.ring_segments = 4
+	for i in BOMBS:
+		var mk := MeshInstance3D.new()
+		mk.mesh = tm
+		mk.material_override = _mark_mat
+		mk.visible = false
+		mk.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mk.top_level = true
+		add_child(mk)
+		_marks.append(mk)
 
 
 func _clock() -> Array:
@@ -107,13 +133,21 @@ func _process(_delta: float) -> void:
 			Sfx.play_at("rocks", global_position, 4.0, 0.45, 24.0, 220.0)
 	else:
 		_throat.light_energy = 1.5
+	if ph >= fire_at - MARK_LEAD and _cycle_done != cyc:
+		_cycle_done = cyc
+		_aim(cyc)
+	for i in BOMBS:
+		var lit := ph >= fire_at - MARK_LEAD and _cycle_done == cyc and not _landed[i]
+		_marks[i].visible = lit
+		if lit:
+			var k0 := clampf((ph - fire_at + MARK_LEAD) / (MARK_LEAD + FLIGHT), 0.0, 1.0)
+			_marks[i].global_position = _targets[i] + Vector3(0, 0.15, 0)
+			_marks[i].scale = Vector3.ONE * lerpf(0.4, 1.0, k0)
+	_mark_mat.albedo_color.a = 0.45 + 0.35 * absf(sin(ph * 9.0))
 	if ph < fire_at:
 		for b in _bombs:
 			b.visible = false
 		return
-	if _cycle_done != cyc:
-		_cycle_done = cyc
-		_aim(cyc)
 	var start := global_position + Vector3(0, 5.2, 0)
 	for i in BOMBS:
 		var k := clampf((ph - fire_at - i * 0.08) / FLIGHT, 0.0, 1.0)

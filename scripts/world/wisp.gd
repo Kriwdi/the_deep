@@ -74,7 +74,7 @@ func _process(delta: float) -> void:
 		return
 	var rel := global_position - d.global_position
 	var dist := rel.length()
-	var held := lit_by(d)
+	var held := lit_by(d) or near_flare()
 	_mat.albedo_color.a = 0.35 if held and dist < 14.0 else 0.85
 	if dist > TOUCH or _cool > 0.0 or held:
 		return
@@ -82,6 +82,14 @@ func _process(delta: float) -> void:
 	d.oxygen = maxf(0.0, d.oxygen - O2_DRAIN)
 	d.warmth = maxf(0.0, d.warmth - CHILL)
 	d.take_damage(DAMAGE, -rel.normalized() * 2.0, "msg_wisp")
+
+
+## A burning flare keeps the grave lights off everyone round it.
+func near_flare() -> bool:
+	for f in get_tree().get_nodes_in_group("flare"):
+		if (f as Node3D).global_position.distance_to(global_position) < 9.0:
+			return true
+	return false
 
 
 ## True while the diver's lit torch faces this wisp.

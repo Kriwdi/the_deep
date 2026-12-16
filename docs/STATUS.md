@@ -2,6 +2,15 @@
 
 What exists in the game today, mapped to the GDD. Update this file with every feature.
 
+## v0.20 – hazards in the other worlds
+
+- **Kelp Forest swell** names where it comes from ("A swell is coming from the west") and the water draws back towards it for two seconds before it hits, so the push can be felt and braced for.
+- **Gas pods** chain: a burst sets off the pods next to it a moment later. A lit flare thrown next to a pod sets it off from a safe distance (one-time tip).
+- **Icicles and loose basalt spikes** light a ring of frost (or embers) on the floor where they will land while they crack, and a shattering one shakes its neighbours loose (two links down the line at most).
+- **Volcano bombs** (Ember Rift, Caldera Heart): a glowing ring marks each landing spot from 1.2 s before the volley until the bomb lands.
+- **Lava seams** breathe on the shared clock: they smoulder (2.4 m of heat over them), brighten and hiss for 1.6 s, then flare for 2.4 s (5.5 m, harder hits). Cross while they smoulder.
+- **Grave lights** also keep away from a burning flare (9 m), not only from a torch aimed at them.
+
 ## v0.19 – temple trap refinement
 
 - **Warden's levers** (`TrapLever`): a bronze lever before each run of three pendulums, each pair of crushers, each dart wall and between the two turning bars. Pulling it jams its traps for 8 s (host-stamped via `Dive.request_jam`, so every peer stops the same traps at the same moment), then it winds back for 30 s. Traps read `lever.time(t)`, a clock that stands still while jammed, so they resume without a jump. One diver can hold the way for the others and come through last. Logbook entry, a one-time tip, prompts with the wind-back countdown.

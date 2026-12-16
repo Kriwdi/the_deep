@@ -3,17 +3,25 @@ extends Node3D
 ## A crack in the floor of the volcanic worlds (Ember Rift, Caldera Heart)
 ## with molten rock glowing far down in it. The water over it shimmers and
 ## scalds: swim low over one and it burns and lifts you off. The water
-## round it is warm (Zone.cold_spots).
+## round it is warm (Zone.cold_spots). It breathes on the shared clock:
+## it smoulders, brightens and hisses, then flares high for a moment.
 
 const TICK := 0.5
 const DAMAGE := 7.0
 const REACH := 1.4      # sideways from the seam
-const HEIGHT := 2.4     # above the floor
+const HEIGHT := 2.4     # above the floor while it smoulders
+const FLARE_H := 5.5    # above the floor while it flares
+const PERIOD := 10.0    # it breathes: smoulder, swell, flare
+const SWELL := 1.6      # seconds of warning (brightening, hiss)
+const FLARE := 2.4
 
 var zone: Zone
 var pts: Array = []     # floor points of the seam (local, y up from floor)
 var seed_value := 0
 var _tick := 0.0
+var _gm: StandardMaterial3D
+var _lights: Array[OmniLight3D] = []
+var _hissed := -1
 
 
 func _ready() -> void:
@@ -69,6 +77,7 @@ func _ready() -> void:
 	gm.cull_mode = BaseMaterial3D.CULL_DISABLED
 	gm.albedo_color = Color(1.6, 1.2, 1.0)
 	glow.material_override = gm
+	_gm = gm
 	glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	glow.visibility_range_end = 160.0
 	add_child(glow)
@@ -87,6 +96,7 @@ func _ready() -> void:
 		l.shadow_enabled = false
 		l.position = (pts[i] as Vector3) + Vector3(0, 0.8, 0)
 		add_child(l)
+		_lights.append(l)
 	var mid: Vector3 = pts[pts.size() / 2]
 	var sh := GPUParticles3D.new()
 	sh.amount = 30
@@ -113,22 +123,56 @@ func _ready() -> void:
 		zone.cold_spots.append({"c": global_position + mid + Vector3(0, 1.0, 0), "r": 6.0, "temp": 28.0})
 
 
+## Where in its breath the seam is: [0 smoulder / 1 swell / 2 flare, 0..1
+## through that phase, cycle]. Runs on the shared clock.
+func breath(t: float) -> Array:
+	var off := float(posmod(seed_value, 997)) * 0.37
+	var u := t + off
+	var ph := fposmod(u, PERIOD)
+	var cyc := int(floor(u / PERIOD))
+	var f0 := PERIOD - FLARE
+	var s0 := f0 - SWELL
+	if ph >= f0:
+		return [2, (ph - f0) / FLARE, cyc]
+	if ph >= s0:
+		return [1, (ph - s0) / SWELL, cyc]
+	return [0, ph / s0, cyc]
+
+
 func _process(delta: float) -> void:
+	var t := WorldBuilder.clock(get_tree())
+	var b := breath(t)
+	var st: int = b[0]
+	var k: float = b[1]
+	var heat := 1.0
+	if st == 1:
+		heat = 1.0 + k * 0.35 + 0.08 * sin(t * 30.0)
+	elif st == 2:
+		heat = 1.5 - k * 0.5
+	_gm.albedo_color = Color(1.6, 1.2, 1.0) * heat
+	for l in _lights:
+		l.light_energy = 1.4 * heat
+	var d := WorldBuilder.local_diver(get_tree())
+	if st == 1 and _hissed != int(b[2]):
+		_hissed = int(b[2])
+		if d and d.global_position.distance_to(global_position) < 30.0:
+			Sfx.play_at("hiss", global_position + (pts[pts.size() / 2] as Vector3), -4.0, 0.6, 8.0, 40.0)
 	_tick -= delta
 	if _tick > 0.0:
 		return
 	_tick = TICK
-	var d := WorldBuilder.local_diver(get_tree())
 	if d == null or d.dead:
 		return
+	var flaring := st == 2
+	var hgt := FLARE_H if flaring else HEIGHT
 	var lp := to_local(d.global_position)
 	for i in pts.size() - 1:
 		var a: Vector3 = pts[i]
-		var b: Vector3 = pts[i + 1]
-		var ab := b - a
-		var t := clampf((lp - a).dot(ab) / maxf(0.01, ab.length_squared()), 0.0, 1.0)
-		var c := a + ab * t
+		var bb: Vector3 = pts[i + 1]
+		var ab := bb - a
+		var tt := clampf((lp - a).dot(ab) / maxf(0.01, ab.length_squared()), 0.0, 1.0)
+		var c := a + ab * tt
 		var rel := lp - c
-		if rel.y > -0.5 and rel.y < HEIGHT and Vector2(rel.x, rel.z).length() < REACH:
-			d.take_damage(DAMAGE, Vector3(0, 3.5, 0), "msg_lava")
+		if rel.y > -0.5 and rel.y < hgt and Vector2(rel.x, rel.z).length() < REACH:
+			d.take_damage(DAMAGE * (1.6 if flaring else 1.0), Vector3(0, 6.0 if flaring else 3.5, 0), "msg_lava")
 			return
