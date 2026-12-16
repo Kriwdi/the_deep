@@ -138,12 +138,9 @@ func switch_on(animate: bool) -> void:
 
 func _ping(big: bool) -> void:
 	Sfx.play_at("sonar", global_position, 0.0 if big else -10.0, 1.0, 12.0 if big else 6.0, 160.0 if big else 50.0)
-	# An expanding shell of light sweeping out over the floor.
-	var sm := SphereMesh.new()
-	sm.radius = 1.0
-	sm.height = 2.0
-	sm.radial_segments = 32
-	sm.rings = 16
+	# A ring of light sweeping out over the floor.
+	var sm := PlaneMesh.new()
+	sm.size = Vector2(2.0, 2.0)
 	var m := ShaderMaterial.new()
 	m.shader = preload("res://shaders/sonar_pulse.gdshader")
 	m.set_shader_parameter("strength", 0.9 if big else 0.35)
@@ -151,13 +148,13 @@ func _ping(big: bool) -> void:
 	shell.mesh = sm
 	shell.material_override = m
 	shell.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	shell.position = Vector3(0, 0.52, 0)
+	shell.position = Vector3(0, 0.15, 0)
 	shell.scale = Vector3.ONE * 0.3
 	add_child(shell)
 	var reach := 70.0 if big else 14.0
 	var dur := 3.2 if big else 1.6
 	var tw := shell.create_tween()
-	tw.tween_property(shell, "scale", Vector3(reach, reach * 0.35, reach), dur).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(shell, "scale", Vector3(reach, 1.0, reach), dur).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	tw.parallel().tween_method(func(v: float) -> void: m.set_shader_parameter("strength", v), 0.9 if big else 0.35, 0.0, dur)
 	tw.tween_callback(shell.queue_free)
 	var ring_tw := create_tween()

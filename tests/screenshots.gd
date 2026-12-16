@@ -874,8 +874,11 @@ func _run_descent() -> void:
 	place(d, at, atan2(-tp.x, -tp.z), atan2(tp.y, Vector2(tp.x, tp.z).length()))
 	await hold(d, at, Vector3.ZERO, 120)
 	await shot("T3_murk_buoy_waiting", 1)
+	var high := bc.global_position + Vector3(5.0, 7.0, 5.0)
+	var tph := bc.global_position + Vector3(-6.0, 0.0, -6.0) - high
+	place(d, high, atan2(-tph.x, -tph.z), atan2(tph.y, Vector2(tph.x, tph.z).length()))
 	bc.interact(d)
-	await hold(d, at, Vector3.ZERO, 150)
+	await hold(d, high, Vector3.ZERO, 150)
 	await shot("T4_buoy_ping", 1)
 	while dv.atmosphere.murk > 0.05:
 		await frames(1)
