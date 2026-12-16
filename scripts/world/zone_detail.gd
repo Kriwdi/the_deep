@@ -32,8 +32,28 @@ func build() -> void:
 			_scenes(14, _mine_scene)
 		4:
 			_scenes(10, _abyss_scene)
+			_lurefish(int(7 * Zone.DENSITY))
 		5:
 			_scenes(12, _city_scene)
+			_lurefish(int(4 * Zone.DENSITY))
+
+
+## Deep fish with glowing lures drifting low over the route: small lights
+## moving in the dark, something to see before you see the fish.
+func _lurefish(n: int) -> void:
+	for i in n:
+		var spot := _route_spot(0.05, 0.95)
+		if spot.is_empty():
+			continue
+		var wd := Wanderer.new()
+		wd.kind = "lure"
+		wd.span = Vector3(rng.randf_range(3.0, 6.0), 0.6, rng.randf_range(3.0, 6.0))
+		wd.period = rng.randf_range(60.0, 110.0)
+		wd.phase = rng.randf() * TAU
+		wd.scale = Vector3.ONE * rng.randf_range(0.9, 1.6)
+		wd.position = (spot.pos as Vector3) + Vector3(0, rng.randf_range(1.6, 3.5), 0)
+		z._decor.add_child(wd)
+		z.detail_spots.append(wd.position)
 
 
 # ---------------------------------------------------------------- helpers

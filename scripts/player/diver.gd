@@ -77,6 +77,8 @@ var flashlight: SpotLight3D
 var rig: DiverRig
 var arms: FPArms
 var bubbles: GPUParticles3D
+var _plankton: GPUParticles3D  # glowing plankton stirred up in the dark zones
+var _plank_prev := Vector3.ZERO
 var _fp_bubbles: Array[GPUParticles3D] = []  # first person: out of the regulator on both sides of the mask
 var name_tag: Label3D
 var ghost: GhostMermaid
@@ -172,6 +174,7 @@ func _ready() -> void:
 		add_child(name_tag)
 
 	bubbles = _make_bubbles()
+	_plankton = _make_plankton()
 	add_child(bubbles)
 	if is_local:
 		for sx in [-1.0, 1.0]:
@@ -242,6 +245,66 @@ func _make_bubbles(size: float = 0.055, amount: int = 44) -> GPUParticles3D:
 
 ## Bubbles leave the regulator while the diver breathes out, in step with
 ## the breathing sound for the local player.
+## Tiny blue-green sparks that flare where a diver moves through the dark
+## water of Zones 3–5 and fade a moment later.
+func _make_plankton() -> GPUParticles3D:
+	var p := GPUParticles3D.new()
+	p.amount = 70
+	p.lifetime = 1.8
+	p.randomness = 0.6
+	p.emitting = false
+	p.local_coords = false
+	p.visibility_aabb = AABB(Vector3(-4, -4, -4), Vector3(8, 8, 8))
+	var pm := ParticleProcessMaterial.new()
+	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	pm.emission_box_extents = Vector3(0.6, 0.5, 0.9)
+	pm.direction = Vector3(0, 1, 0)
+	pm.spread = 180.0
+	pm.initial_velocity_min = 0.02
+	pm.initial_velocity_max = 0.15
+	pm.gravity = Vector3.ZERO
+	pm.damping_min = 0.5
+	pm.damping_max = 1.0
+	pm.scale_min = 0.4
+	pm.scale_max = 1.0
+	var curve := Curve.new()
+	curve.add_point(Vector2(0.0, 0.0))
+	curve.add_point(Vector2(0.08, 1.0))
+	curve.add_point(Vector2(1.0, 0.0))
+	var ct := CurveTexture.new()
+	ct.curve = curve
+	pm.scale_curve = ct
+	p.process_material = pm
+	var q := QuadMesh.new()
+	q.size = Vector2(0.03, 0.03)
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.disable_fog = true
+	m.albedo_color = Color(0.35, 0.95, 1.0)
+	m.albedo_texture = _dot_texture()
+	q.material = m
+	p.draw_pass_1 = q
+	add_child(p)
+	return p
+
+
+static func _dot_texture() -> Texture2D:
+	var g := Gradient.new()
+	g.set_color(0, Color(1, 1, 1, 1))
+	g.set_color(1, Color(1, 1, 1, 0))
+	var t := GradientTexture2D.new()
+	t.gradient = g
+	t.fill = GradientTexture2D.FILL_RADIAL
+	t.fill_from = Vector2(0.5, 0.5)
+	t.fill_to = Vector2(0.5, 0.0)
+	t.width = 32
+	t.height = 32
+	return t
+
+
 func _update_bubbles() -> void:
 	var bt := -1.0
 	if is_local:
@@ -253,6 +316,11 @@ func _update_bubbles() -> void:
 	# In first person the bubbles come past the mask; the body's own stream
 	# would start inside the camera.
 	bubbles.emitting = breathing_out and not (is_local and fps_view)
+	if _plankton:
+		var dt := maxf(get_process_delta_time(), 0.001)
+		var spd := maxf(velocity.length(), global_position.distance_to(_plank_prev) / dt)
+		_plank_prev = global_position
+		_plankton.emitting = underwater and not dead and zone != null and zone.zone_index >= 3 and spd > 0.9
 	if rig.head:
 		bubbles.global_position = rig.head.global_transform * Vector3(0, -0.1, -0.24)
 	var wl := zone.water_level_at(bubbles.global_position) if zone else 1000.0

@@ -10,7 +10,8 @@ What exists in the game today, mapped to the GDD. Update this file with every fe
 - **Options** (`Options`, in the main menu as a second column and in the pause menu): volume, mouse sensitivity (5 steps), field of view (65–100°), invert mouse Y, head motion (the stroke surge, off for comfort), fullscreen or window, V-Sync, graphics. Menus in the game now sit above the zone title and the help panel, over a dimmed view.
 - **Hits read better**: the screen edge on the side a blow came from flushes red (`screen_fx` `hit_dir`, from `Diver.last_hit_dir`), and the view jolts (`Diver.shake`).
 - **Tips for new divers**: one-time hints (kept in the profile, `tips`) when the moment comes: first time under water, a crate in reach, the first item, the sonar map, getting dark, cold, pressure strain, half the tank gone, a teammate short of air.
-- Screenshot mode `stroke`: ten frames through the stroke, torch, point, holding, three third-person frames; `menu`: main menu with options (English and Hungarian), pause and options in the game.
+- **Life in the dark**: lurefish (`Wanderer` kind `lure`) drift low over the routes of Zones 4 and 5, near-black fish with needle teeth and a softly pulsing light on a stalk over the head, the first thing you see of them. In Zones 3–5 every moving diver stirs up glowing plankton that flares blue-green and fades behind them.
+- Screenshot mode `lure` (lurefish in the dark and in torchlight, plankton),  ten frames through the stroke, torch, point, holding, three third-person frames; `menu`: main menu with options (English and Hungarian), pause and options in the game.
 
 ## v0.14 – the Dive Station, more detail
 

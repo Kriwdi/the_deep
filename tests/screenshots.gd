@@ -27,6 +27,8 @@ func _ready() -> void:
 		_run_zone5()
 	elif args.size() > 1 and args[1] == "camps":
 		_run_camps()
+	elif args.size() > 1 and args[1] == "lure":
+		_run_lure()
 	elif args.size() > 1 and args[1] == "menu":
 		_run_menu()
 	elif args.size() > 1 and args[1] == "stroke":
@@ -1144,4 +1146,40 @@ func _run_menu() -> void:
 	GameState.profile["tips"] = ""
 	dv.hud._show_tip("tip_crate")
 	await shot("M6_tip", 30)
+	get_tree().quit()
+
+
+## Zone 4's lurefish up close, in the dark and in torchlight.
+func _run_lure() -> void:
+	await frames(10)
+	GameState.settings["start_zone"] = 4
+	main._start_solo(false)
+	GameState.settings["start_zone"] = 1
+	await frames(5)
+	var dv: Dive = main.dive
+	var d: Diver = dv.local_diver
+	dv.hud._help.visible = false
+	d.mode = Diver.Mode.SWIM
+	var fish: Array = dv.zone.find_children("*", "Wanderer", true, false).filter(func(w): return w.kind == "lure")
+	print("lurefish: ", fish.size())
+	for k in mini(2, fish.size()):
+		var w: Wanderer = fish[k]
+		for torch in [false, true]:
+			d.set_flashlight(torch)
+			var f := w.global_position
+			var eye := f + Vector3(2.2, 0.5, 2.2)
+			place(d, eye, atan2(-(f.x - eye.x), -(f.z - eye.z)), -0.2)
+			await hold(d, eye, Vector3.ZERO, 3)
+			await shot("F%d_%s" % [k, "torch" if torch else "dark"], 1)
+	# Glowing plankton stirred up by a diver swimming through the dark.
+	d.set_flashlight(false)
+	var w0: Wanderer = fish[0]
+	var bp := w0.global_position + Vector3(0, 1.0, 0)
+	place(d, bp, 0.0, -0.1)
+	var fwd := -d.cam_yaw.global_transform.basis.z
+	await hold(d, bp, fwd * 3.0, 20)
+	await shot("F9_plankton_fp", 1)
+	d.set_fps_view(false)
+	await hold(d, bp, fwd * 3.0, 20)
+	await shot("F9_plankton_third", 1)
 	get_tree().quit()

@@ -12,6 +12,7 @@ const FISH := {
 	"angel": {"len": 0.24, "w": 0.028, "h": 0.15, "body": Color(0.82, 0.74, 0.3), "fin": Color(0.22, 0.36, 0.7), "pattern": "angel"},
 	"parrot": {"len": 0.55, "w": 0.09, "h": 0.14, "body": Color(0.2, 0.58, 0.5), "fin": Color(0.78, 0.48, 0.56), "pattern": "scales"},
 	"cave": {"len": 0.14, "w": 0.02, "h": 0.034, "body": Color(0.86, 0.8, 0.78), "fin": Color(0.9, 0.84, 0.82), "pattern": "plain"},
+	"lure": {"len": 0.7, "w": 0.17, "h": 0.2, "body": Color(0.09, 0.08, 0.1), "fin": Color(0.05, 0.045, 0.05), "pattern": "lure"},
 	"grouper": {"len": 0.85, "w": 0.16, "h": 0.2, "body": Color(0.45, 0.33, 0.25), "fin": Color(0.35, 0.25, 0.2), "pattern": "spots"},
 }
 
@@ -117,8 +118,14 @@ static func fish_mesh(kind: String) -> ArrayMesh:
 				"spots":
 					if sin(t * 37.0 + a * 3.0) * sin(a * 11.0) > 0.55:
 						c = Color(0.85, 0.75, 0.55)
+				"lure":
+					# Near-black skin with a row of pale needle teeth at the jaw.
+					if t < 0.09 and absf(up) < 0.25 and fposmod(a * 9.0, 1.0) < 0.35:
+						c = Color(0.85, 0.82, 0.75)
+					elif sin(t * 23.0) * sin(a * 7.0) > 0.7:
+						c = Color(0.16, 0.14, 0.17)
 			# Countershading: a darker back and a pale belly, blended softly.
-			if pattern != "sardine":
+			if pattern != "sardine" and pattern != "lure":
 				c = c.lerp(c.darkened(0.35), smoothstep(0.45, 0.95, up) * 0.8)
 				c = c.lerp(Color(0.95, 0.93, 0.88), smoothstep(-0.25, -0.75, up) * 0.5)
 			# Gill cover edge and a dark mouth at the snout.
