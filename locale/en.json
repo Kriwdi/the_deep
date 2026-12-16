@@ -284,5 +284,8 @@
 	"tip_strain": "Pressure strain builds up the deeper and longer you dive. Rest in air (an air pocket or a safe room) to let it ease.",
 	"tip_o2": "Half the tank is gone. Air pockets and safe rooms refill it; oxygen canisters help on the way.",
 	"tip_share": "A teammate is short of air: look at them and press E to share your oxygen.",
-	"tip_ping": "Found something? Look at it and press Q: your team sees the mark and how far it is."
+	"tip_ping": "Found something? Look at it and press Q: your team sees the mark and how far it is.",
+	"item_scooter": "Dive scooter",
+	"msg_scooter_dead": "The battery is flat – the scooter stops",
+	"tip_scooter": "Hold E under water to ride the scooter where you look. It runs on your flashlight battery."
 }

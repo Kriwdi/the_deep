@@ -19,6 +19,7 @@ var oxygen := 100.0
 var back := 0.0  # swimming backwards: palms push water forward
 ## The item in the right hand ("" = empty hand), and the one being used.
 var held_kind := ""
+var scooting := false  # the scooter's motor is running
 var _shown_kind := ""
 var _held: Node3D
 var _draw := 0.0  # 0 = hand down out of view, 1 = item held up
@@ -26,7 +27,8 @@ var _use_kind := ""
 var _use_t := 0.0
 var _use_dur := 1.0
 ## How big each item looks in the hand.
-const HELD_SCALE := {"oxygen": 0.55, "battery": 0.7, "warmth": 0.8, "medkit": 0.5, "flare": 0.75,
+const SCOOTER_AT := Vector3(0.0, -0.4, -0.78)
+const HELD_SCALE := {"scooter": 1.0, "oxygen": 0.55, "battery": 0.7, "warmth": 0.8, "medkit": 0.5, "flare": 0.75,
 		"cell": 0.6, "coin": 0.9, "pearl": 0.8, "relic": 0.45}
 
 var _ph := 0.0
@@ -218,6 +220,8 @@ func _hand_pose(i: int) -> Vector3:
 		pose = pose.lerp(Vector3(0.0, 0.1, 0.55), 0.85)
 	if i == 1 and (_shown_kind != "" or held_kind != ""):
 		pose = pose.lerp(Vector3(0.0, 0.25, 1.15), 0.9)  # a grip round the item
+	if _shown_kind == "scooter":
+		pose = Vector3(0.0, 0.15, 1.05)  # both fists round the handle bar
 	if _use_kind != "" and i == 1:
 		pose.z = 1.15
 	return pose
@@ -310,17 +314,33 @@ func _update_held(delta: float) -> void:
 				_held.scale = Vector3.ONE * float(HELD_SCALE.get(want, 0.6))
 				_held.position = Vector3(0.01, -0.06, -0.03)
 				_held.rotation = Vector3(-0.3, 0.6, 0.15)
-				_hand[1].add_child(_held)
+				if want == "scooter":
+					# Held out in front with both hands, nose forward.
+					_held.position = SCOOTER_AT
+					_held.rotation = Vector3(0.08, 0, 0)
+					add_child(_held)
+				else:
+					_hand[1].add_child(_held)
 	elif want != "":
 		_draw = move_toward(_draw, 1.0, delta * 3.5)
 	if _held:
 		# The item leaves the hand when it is used up (thrown, opened, ...).
 		var gone := _use_kind != "" and _use_t / _use_dur > (0.6 if _use_kind == "flare" else 0.85)
 		_held.visible = not gone
+		if _shown_kind == "scooter":
+			_held.position = SCOOTER_AT + Vector3(0, -(1.0 - _draw) * 0.35, 0)
+			for pn in ["Prop", "Prop2"]:
+				var pr := _held.find_child(pn, true, false) as Node3D
+				if pr:
+					pr.rotation.z += delta * (45.0 if scooting else 0.0)
 
 ## Hand target in camera space for arm i (0 left, 1 right).
 func _target(i: int) -> Vector3:
 	var side := float(i * 2 - 1)
+	if _shown_kind == "scooter" and _held:
+		# Both hands on the handle bar; a slight shake while the motor runs.
+		var buzz := Vector3(sin(_ph * 31.0 + i), cos(_ph * 27.0), 0.0) * (0.004 if scooting else 0.0)
+		return SCOOTER_AT + Vector3(side * 0.12, 0.19 - (1.0 - _draw) * 0.2, 0.13) + buzz
 	var opp := PI * i
 	# Breaststroke seen from the eyes: slow pull out to the sides, the hands
 	# meet under the chin, shoot forward, then a long glide.

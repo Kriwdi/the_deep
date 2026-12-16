@@ -249,6 +249,13 @@ def main():
     plink = np.sin(2 * np.pi * np.cumsum(fd) / SR) * env(td, 0.001, 0.12)
     save("drip", plink, 0.4)
 
+    # Scooter motor: a steady electric whine over a churning propeller (loop).
+    tmo = t_axis(2.0)
+    nmo = len(tmo)
+    whine = sum(a * np.sin(2 * np.pi * f * tmo) for f, a in ((190, 1.0), (380, 0.45), (570, 0.2), (1140, 0.08)))
+    churn = shaped_noise(nmo, band(120, 900)) * (0.8 + 0.2 * np.sin(2 * np.pi * 24 * tmo))
+    save("motor", whine * 0.35 + churn, 0.5)
+
 
 if __name__ == "__main__":
     main()

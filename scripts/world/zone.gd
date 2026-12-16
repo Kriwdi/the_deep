@@ -1809,6 +1809,8 @@ func _scatter_loot() -> void:
 		wood_table = [["oxygen", 32], ["battery", 24], ["warmth", 24], ["flare", 12], ["medkit", 8]]
 		rust_table = [["oxygen", 24], ["battery", 16], ["warmth", 16], ["flare", 6], ["medkit", 16], ["coin", 16], ["relic", 6]]
 		rust_share = 0.55
+	# Now and then a locker holds a dive scooter.
+	rust_table.append(["scooter", 3])
 	var spots: Array = []  # [ids, count]
 	for e in [[["wreck_basin"], 3], [["ruins"], 3], [["coral_garden"], 2], [["kelp_hollow"], 2],
 			[["lagoon"], 1], [["sink_rim"], 2], [["cenote"], 2], [["kelp"], 3], [["terraces"], 3],

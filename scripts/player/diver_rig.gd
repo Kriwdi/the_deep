@@ -14,6 +14,8 @@ var flashlight_on := false
 var back := 0.0   # 0..1 blend: swimming backwards (sculling, frog back-kick)
 var fp := false   # first person: own head and arms hidden, body and fins shown
 var sounds := true  # stroke swooshes and footsteps
+var scooting := false  # towed by a dive scooter: arms out front, legs trailing
+var _scooter: Node3D
 
 var _ph := 0.0      # walking / treading cycle (radians)
 var _kick := 0.0    # flutter kick (radians)
@@ -162,6 +164,20 @@ static func wrist_pose(p: float, side: float, on: float, back_w: float) -> Vecto
 	return swim_w.lerp(Vector3(-0.6, side * 0.4, 0.0), back_w * on)
 
 
+## Teammates see the scooter in front of a diver who rides one.
+func _show_scooter(on: bool) -> void:
+	if on and _scooter == null:
+		_scooter = Pickup.build_visual("scooter")
+		_scooter.position = Vector3(0, 1.3, 0.05)
+		_scooter.rotation = Vector3(PI / 2, 0, 0)
+		_body.add_child(_scooter)
+	if _scooter:
+		_scooter.visible = on and not fp
+		var pr := _scooter.find_child("Prop", true, false) as Node3D
+		if pr and on:
+			pr.rotation.z += get_process_delta_time() * 45.0
+
+
 func _process(delta: float) -> void:
 	var rate := 1.2 + move * 2.0
 	if walk > 0.5:
@@ -196,12 +212,15 @@ func _process(delta: float) -> void:
 		return
 
 	var pose := stroke_pose(_stroke)
+	if scooting:
+		pose = Vector3(2.75, 0.18, 0.35)  # arms forward on the handle bar
+	_show_scooter(scooting)
 	for i in 2:
 		var side := float(i * 2 - 1)  # -1 left, +1 right
 		var opp := PI * i
 		# --- Swimming: slow flutter kick from the hip, breaststroke arms.
 		var kick := sin(_kick + opp)
-		var amp := 0.14 + move * 0.24
+		var amp := (0.14 + move * 0.24) * (0.25 if scooting else 1.0)
 		var s_hip := Vector3(kick * amp, 0, side * 0.04)
 		var s_knee := Vector3(-maxf(0.0, sin(_kick + opp + 0.9)) * (0.22 + move * 0.35), 0, 0)
 		var s_ankle := Vector3(-1.35 + sin(_kick + opp + 1.6) * 0.18, 0, 0)

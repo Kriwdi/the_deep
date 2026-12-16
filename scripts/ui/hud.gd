@@ -375,6 +375,8 @@ func _update_tips(delta: float) -> void:
 		if str(sl.kind) != "":
 			_show_tip("tip_items")
 			break
+	if d.held and d.inventory[d.selected_slot].kind == "scooter":
+		_show_tip("tip_scooter")
 	if _under_t > 70.0:
 		_show_tip("tip_map")
 	if d.underwater and d.depth() > 35.0 and not d.flashlight_on:

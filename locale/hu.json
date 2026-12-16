@@ -284,5 +284,8 @@
 	"tip_strain": "A nyomásterhelés annál nagyobb, minél mélyebbre és tovább merülsz. Pihenj levegőn (légzsákban vagy biztonságos teremben), hogy enyhüljön.",
 	"tip_o2": "Elfogyott a palack fele. A légzsákok és a biztonságos termek feltöltik; útközben az oxigénpalackok segítenek.",
 	"tip_share": "Egy társadnak fogy a levegője: nézz rá, és E-vel adj neki a te oxigénedből.",
-	"tip_ping": "Találtál valamit? Nézz rá, és nyomd meg a Q-t: a csapatod látja a jelet és a távolságát."
+	"tip_ping": "Találtál valamit? Nézz rá, és nyomd meg a Q-t: a csapatod látja a jelet és a távolságát.",
+	"item_scooter": "Víz alatti robogó",
+	"msg_scooter_dead": "Lemerült az akkumulátor – a robogó leáll",
+	"tip_scooter": "Víz alatt tartsd lenyomva az E-t, és a robogó arra húz, amerre nézel. A lámpád akkumulátoráról megy."
 }

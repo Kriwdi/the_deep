@@ -24,6 +24,8 @@ const HEAD_OFFSET := 0.7
 const SURFACE_HOLD := 0.4  # body centre this far below the water line when floating
 const TANK_SECONDS := 200.0  # a full tank at rest, Normal difficulty
 const BATTERY_SECONDS := 300.0
+const SCOOTER_SPEED := 9.0
+const SCOOTER_SECONDS := 150.0  # a full battery drives the scooter this long
 const SHARE_AMOUNT := 20.0
 const NET_RATE := 20.0
 
@@ -80,6 +82,8 @@ var bubbles: GPUParticles3D
 var _plankton: GPUParticles3D  # glowing plankton stirred up in the dark zones
 var _plank_prev := Vector3.ZERO
 var _last_ping := -10000
+var scooting := false        # riding the dive scooter (held, E down, battery left)
+var scoot_override := false  # tests: ride as if E were held
 var _fp_bubbles: Array[GPUParticles3D] = []  # first person: out of the regulator on both sides of the mask
 var name_tag: Label3D
 var ghost: GhostMermaid
@@ -460,7 +464,23 @@ func _physics_process(delta: float) -> void:
 	var yaw_basis := Basis(Vector3.UP, cam_yaw.global_rotation.y)
 	var mult := _speed_mult()
 
+	var riding: bool = mode == Mode.SWIM and not dead and held and inventory[selected_slot].kind == "scooter" \
+			and (scoot_override or (Input.is_action_pressed("interact") and focus == null)) and battery > 0.0
+	if riding != scooting:
+		scooting = riding
+		if riding and battery <= 0.5:
+			scooting = false
 	match mode:
+		Mode.SWIM when scooting:
+			# The scooter pulls the diver where they look; it runs on the
+			# flashlight battery.
+			motion_mode = CharacterBody3D.MOTION_MODE_FLOATING
+			var sdir := -camera.global_transform.basis.z
+			velocity = velocity.lerp(sdir * SCOOTER_SPEED * (0.4 + 0.6 * minf(1.0, battery / 10.0)), 1.0 - exp(-2.0 * delta))
+			velocity += zone.current_at(global_position) * delta * 0.5
+			battery = maxf(0.0, battery - 100.0 / SCOOTER_SECONDS * delta)
+			if battery <= 0.0:
+				message.emit(Loc.t("msg_scooter_dead"))
 		Mode.SWIM:
 			motion_mode = CharacterBody3D.MOTION_MODE_FLOATING
 			var dir: Vector3 = cam_pitch.global_transform.basis * Vector3(in2.x, 0.0, in2.y)
@@ -626,7 +646,7 @@ func _send_state(delta: float) -> void:
 	if _net_timer > 0.0:
 		return
 	_net_timer = 1.0 / NET_RATE
-	var flags := (1 if flashlight_on else 0) | (2 if dead else 0) | (4 if underwater else 0) | (8 if sprinting else 0)
+	var flags := (1 if flashlight_on else 0) | (2 if dead else 0) | (4 if underwater else 0) | (8 if sprinting else 0) | (16 if scooting else 0)
 	_net_state.rpc(global_position, velocity, cam_yaw.rotation.y, cam_pitch.rotation.x,
 			rig.rotation.y, mode, flags, int(oxygen), int(health))
 
@@ -648,6 +668,7 @@ func _net_state(pos: Vector3, vel: Vector3, yaw: float, pitch: float, body_yaw: 
 	dead = flags & 2 != 0
 	underwater = flags & 4 != 0
 	sprinting = flags & 8 != 0
+	scooting = flags & 16 != 0
 	oxygen = o2
 	health = hp
 	if dead != was_dead:
@@ -993,6 +1014,8 @@ func _usable(kind: String) -> bool:
 	if kind == "cell":
 		message.emit(Loc.t("msg_cell_hint"))
 		return false
+	if kind == "scooter":
+		return false  # ridden while E is held, not used up
 	var full := {"oxygen": oxygen >= 99.0, "battery": battery >= 99.0, "medkit": health >= 99.0}
 	if full.get(kind, false):
 		message.emit(Loc.t("msg_full"))
@@ -1194,6 +1217,7 @@ func _process(delta: float) -> void:
 		rig.global_position += camera.global_position - rig.eye_position()
 	var max_spd := SPRINT_SPEED if sprinting else (WALK_SPEED if mode == Mode.LAND else SWIM_SPEED)
 	rig.move = lerpf(rig.move, clampf(spd / max_spd, 0.0, 1.0) * (1.0 if spd > 0.4 else 0.0), k)
+	rig.scooting = scooting
 	rig.flashlight_on = flashlight_on
 	rig.dead = dead
 	if name_tag:
@@ -1208,6 +1232,7 @@ func _process(delta: float) -> void:
 		arms.flashlight_on = flashlight_on
 		arms.back = rig.back
 		arms.held_kind = inventory[selected_slot].kind if held and not dead else ""
+		arms.scooting = scooting
 		arms.depth = depth()
 		arms.oxygen = oxygen
 		# The head surges with the stroke: a slight widening of the view on

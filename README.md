@@ -14,7 +14,7 @@ Every push to `main` is tested and built by GitHub Actions:
 ## Gyors útmutató (magyar)
 
 - **Játék kipróbálása:** a GitHubon az *Actions* fülön nyisd meg a legutóbbi zöld „Test and build Windows” futást, töltsd le alul a **DEEP-setup** csomagot, és futtasd a `DEEP_Setup_<verzió>.exe` telepítőt (nem kell rendszergazda, Start menü és asztali ikon is lesz). Ha már telepítve van, elég a kicsi **DEEP-update** (kb. 2 MB): ez csak a játékfájlt cseréli, a textúrák maradnak. Ha a Windows figyelmeztet („ismeretlen kiadó”), válaszd: *További információ → Futtatás mindenképp*.
-- **Irányítás:** a játékban a **H** gomb mutatja; **F1** váltja a nyelvet (magyar/angol); **Esc** a menü. A táska 5 helyes: **1–5** előveszi (kézbe) az adott helyen lévő tárgyat, **E** használja, görgővel választasz, **G**-vel eldobod. Ha valamire nézel, csak a neve jelenik meg, közelről pedig körvonalat kap.
+- **Irányítás:** a játékban a **H** gomb mutatja; **F1** váltja a nyelvet (magyar/angol); **Esc** a menü. A táska 5 helyes: **1–5** előveszi (kézbe) az adott helyen lévő tárgyat, **E** használja, görgővel választasz, **G**-vel eldobod. **Q**-val megjelölöd, amire nézel (a csapat látja); a víz alatti robogót kézben tartva lenyomott **E**-vel vezeted. A **Beállítások** menüben állítható a látószög, az egérérzékenység, a fordított egér, a fejmozgás, a teljes képernyő és a V-Sync. Ha valamire nézel, csak a neve jelenik meg, közelről pedig körvonalat kap.
 - **Cél:** a mély cenote biztonsági kamrájában lévő zsiliphez 3 energiacella kell. Ezeket minden merülésnél máshol rejti el a pálya (mellékbarlangok, roncs, romok, légbuborék…). A kincs csak akkor számít, ha beviszed egy biztonsági kamrába.
 - **Zónák:** ha a csapat bekapcsolta a zsilipet, a host a *Lemerülés* gombbal továbbviszi mindenkit a következő zónába (a táska tartalma megmarad). A főmenüben a kezdő zóna is választható.
 - **Ládák:** faláda, rozsdás láda, sárga búvártáska (jobb felszerelés) és kincsesláda (csak értékek). E-vel nyitod, a tartalom a fedél felnyílása után emelkedik ki.
@@ -36,6 +36,8 @@ Every push to `main` is tested and built by GitHub Actions:
 | E | interact / pick up the thing you look at (it shows its name and, up close, an outline); otherwise use the item in your hand; on a teammate: share oxygen; at a recall pod: call fallen teammates back |
 | 1–5 | take the item in that bag slot in hand (press again to put it away); E then uses it with an animation (oxygen canister, battery, warming pack, medkit, flare) |
 | Mouse wheel / G | select a bag slot / drop the selected item |
+| E held, scooter in hand | ride the dive scooter where you look (runs on the flashlight battery) |
+| Q | mark the spot you look at for the whole team |
 | M | sonar map (shows only where the team has been) |
 | F1 | language |
 | Left click | when down: switch the teammate you watch |

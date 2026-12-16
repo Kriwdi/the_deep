@@ -27,6 +27,8 @@ func _ready() -> void:
 		_run_zone5()
 	elif args.size() > 1 and args[1] == "camps":
 		_run_camps()
+	elif args.size() > 1 and args[1] == "scooter":
+		_run_scooter()
 	elif args.size() > 1 and args[1] == "lure":
 		_run_lure()
 	elif args.size() > 1 and args[1] == "menu":
@@ -1189,4 +1191,54 @@ func _run_lure() -> void:
 	d.set_fps_view(false)
 	await hold(d, bp, fwd * 3.0, 20)
 	await shot("F9_plankton_third", 1)
+	get_tree().quit()
+
+
+## The dive scooter: on the lobby deck, held, ridden in first and third person.
+func _run_scooter() -> void:
+	await frames(10)
+	main._start_solo(true)
+	await frames(10)
+	var dv: Dive = main.dive
+	var d: Diver = dv.local_diver
+	var lb := dv.zone as Lobby
+	dv.hud._help.visible = false
+	var sc: Pickup = null
+	for c in lb.get_children():
+		if c is Pickup and (c as Pickup).kind == "scooter":
+			sc = c
+	var eye := sc.global_position + Vector3(-2.0, 1.2, -1.6)
+	place(d, eye, atan2(-(sc.global_position.x - eye.x), -(sc.global_position.z - eye.z)), -0.35)
+	await shot("K0_deck", 10)
+	dv.request_pickup(str(sc.name))
+	await frames(10)
+	for si in Diver.SLOTS:
+		if d.inventory[si].kind == "scooter":
+			d.select_slot(si, true)
+	var bp := (lb.rings[2] as Node3D).global_position
+	place(d, bp, 0.0, -0.1)
+	await hold(d, bp, Vector3.ZERO, 30)
+	await shot("K1_held", 1)
+	d.scoot_override = true
+	for k in 30:
+		d.global_position = bp
+		await get_tree().physics_frame
+	await shot("K2_riding_fp", 1)
+	d.set_fps_view(false)
+	for k in 20:
+		d.global_position = bp
+		await get_tree().physics_frame
+	await shot("K3_riding_third", 1)
+	var side_cam := Camera3D.new()
+	dv.add_child(side_cam)
+	var fw := -d.rig.global_transform.basis.z
+	fw.y = 0.0
+	fw = fw.normalized()
+	side_cam.global_position = d.global_position + fw.cross(Vector3.UP) * 3.2 + fw * 0.6 + Vector3(0, 0.5, 0)
+	side_cam.look_at(d.global_position, Vector3.UP)
+	side_cam.current = true
+	for k in 10:
+		d.global_position = bp
+		await get_tree().physics_frame
+	await shot("K4_riding_side", 1)
 	get_tree().quit()

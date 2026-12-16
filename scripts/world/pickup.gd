@@ -12,6 +12,7 @@ const DEFS := {
 	"pearl": {"color": Color(0.92, 0.92, 1.0), "key": "item_pearl", "money": 15},
 	"coin": {"color": Color(1.0, 0.8, 0.35), "key": "item_coin", "money": 25},
 	"relic": {"color": Color(1.0, 0.78, 0.25), "key": "item_relic", "money": 60, "stack": 1},
+	"scooter": {"color": Color(1.0, 0.62, 0.12), "key": "item_scooter", "stack": 1},
 }
 
 var kind := "oxygen"
@@ -85,6 +86,36 @@ static func build_visual(k: String) -> Node3D:
 		v.add_child(node)
 		return v
 	match k:
+		"scooter":
+			# Dive scooter: a stubby torpedo with a caged propeller at the
+			# back and a handle on top; the diver hangs on behind it.
+			var body := MeshLib.cached("scooter_body", func() -> Mesh:
+				var st := MeshLib.begin()
+				var y := Color(1.0, 0.6, 0.1)
+				var dk := Color(0.12, 0.12, 0.13)
+				MeshLib.loft_into(st, [[-0.36, 0.0, 0.03, 0.03], [-0.33, 0.0, 0.1, 0.1], [-0.25, 0.0, 0.14, 0.14],
+						[0.1, 0.0, 0.145, 0.145], [0.22, 0.0, 0.12, 0.12], [0.3, 0.0, 0.07, 0.07]], 18,
+						func(t: float, a: float, _p: Vector3) -> Color:
+							if t < 0.12:
+								return Color(0.85, 0.9, 0.95)  # the lamp glass at the nose
+							if absf(t - 0.55) < 0.04 or t > 0.85:
+								return dk
+							return y.darkened(0.15) if sin(a) < -0.6 else y)
+				# Prop guard ring and the handle bar.
+				MeshLib.tube_into(st, [Vector3(0, 0.0, 0.3), Vector3(0, 0.0, 0.38)], [0.17, 0.17], 18, dk, dk, true)
+				MeshLib.tube_into(st, [Vector3(-0.12, 0.13, 0.05), Vector3(-0.12, 0.22, 0.12), Vector3(0.12, 0.22, 0.12), Vector3(0.12, 0.13, 0.05)],
+						[0.018, 0.018, 0.018, 0.018], 8, dk, dk, true)
+				return MeshLib.finish(st))
+			var paint := pbr(Color(1, 1, 1), 0.35, 0.2)
+			paint.vertex_color_use_as_albedo = true
+			BuildKit.mesh(v, body, Vector3.ZERO, paint)
+			var prop := BoxMesh.new()
+			prop.size = Vector3(0.26, 0.03, 0.01)
+			var pp := BuildKit.mesh(v, prop, Vector3(0, 0, 0.34), pbr(Color(0.2, 0.2, 0.22), 0.4, 0.6))
+			pp.name = "Prop"
+			pp.rotation.z = 0.6
+			var p2 := BuildKit.mesh(v, prop, Vector3(0, 0, 0.341), pbr(Color(0.2, 0.2, 0.22), 0.4, 0.6), Vector3(0, 0, -0.9))
+			p2.name = "Prop2"
 		"warmth":
 			# Foil heat pouch with crimped seams and a printed band.
 			var foil := pbr(Color(0.95, 0.45, 0.16), 0.3, 0.75)

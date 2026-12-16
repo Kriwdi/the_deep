@@ -62,6 +62,27 @@ func _lobby() -> void:
 	# Shells, the bell and nobody drowns.
 	lb.collect_shell(lb.shells[0])
 	check(lb.shells_found == 1 and not lb.shells[0].visible, "picking up a shell counts it")
+	# A dive scooter from the deck: ride it through the pool.
+	var sc: Pickup = null
+	for c in lb.get_children():
+		if c is Pickup and (c as Pickup).kind == "scooter":
+			sc = c
+	check(sc != null, "the lobby has dive scooters to try")
+	lv.request_pickup(str(sc.name))
+	await wait_for(func() -> bool: return me.item_count("scooter") == 1, 3.0)
+	check(me.item_count("scooter") == 1, "a scooter can be picked up")
+	for si in Diver.SLOTS:
+		if me.inventory[si].kind == "scooter":
+			me.select_slot(si, true)
+	me.global_position = (lb.rings[0] as Node3D).global_position
+	me.scoot_override = true
+	await wait(0.8)
+	var sv := me.velocity.length()
+	check(me.scooting and sv > 5.0, "holding the scooter pulls the diver along (%.1f m/s)" % sv)
+	me.scoot_override = false
+	await wait(0.1)
+	check(not me.scooting, "letting go stops the scooter")
+	me.drop_slot(me.selected_slot)
 	me.oxygen = 5.0
 	await wait(0.1)
 	check(me.oxygen >= 99.0, "no drowning in the lobby")

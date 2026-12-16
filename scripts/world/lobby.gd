@@ -938,6 +938,9 @@ func _refresh_chart() -> void:
 ## Crates, barrels, shelves and a generator in the corners; pipes along
 ## the south wall.
 func _build_props() -> void:
+	# Two dive scooters on the deck by the pool to try out.
+	for sz in [-17.5, -15.8]:
+		_add_pickup(Vector3(PIER_X + 5.0, DECK_Y + 0.45, sz), "scooter")
 	var spots := [["steel_frame_shelves_01", Vector3(20.6, DECK_Y, 30.0), -PI * 0.5], ["steel_frame_shelves_01", Vector3(20.6, DECK_Y, 26.0), -PI * 0.5],
 			["portable_generator", Vector3(17.0, DECK_Y, 38.6), 0.3], ["metal_tool_chest", Vector3(13.5, DECK_Y, 39.2), PI],
 			["wooden_crate_01", Vector3(20.5, DECK_Y, 37.8), 0.2], ["old_military_crate", Vector3(19.0, DECK_Y, 38.8), -0.1],
