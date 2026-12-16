@@ -1407,7 +1407,10 @@ func _run_world(w: String) -> void:
 	await frames(10)
 	var stage := Biome.stage_of(w)
 	GameState.settings["start_zone"] = stage
-	GameState.settings["route_picks"] = {str(stage): w, "4": "rift" if w == "caldera" else GameState.route_pick(4)}
+	var picks := {str(stage): w}
+	if w == "caldera":
+		picks["4"] = "rift"
+	GameState.settings["route_picks"] = picks
 	main._start_solo(false)
 	GameState.settings["start_zone"] = 1
 	GameState.settings["route_picks"] = {}
@@ -1472,3 +1475,4 @@ func _run_world(w: String) -> void:
 			ec.phase = ec.period - fposmod(WorldBuilder.clock(get_tree()), ec.period) - EmberCone.FLIGHT * 0.5 - 0.6
 		await frames(40)
 		await shot("W3_%s_%s" % [w, e[0]], 1)
+	get_tree().quit()

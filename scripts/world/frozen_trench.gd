@@ -199,7 +199,7 @@ func _warm_seep(p: Vector3) -> void:
 				Color(1.0, 0.55, 0.15).lerp(Color(1.0, 0.85, 0.5), rng.randf()), 6, 3)
 	var mi := MeshInstance3D.new()
 	mi.mesh = MeshLib.finish(st, true)
-	mi.material_override = BuildKit.mat(Color(1, 1, 1), 1.2)
+	mi.material_override = BuildKit.mat(Color(0.95, 0.45, 0.12), 0.7)
 	mi.visibility_range_end = 100.0
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	root.add_child(mi)

@@ -44,7 +44,7 @@ var last_lap := -1.0
 var last_splash := 0.0
 var bell_rings := 0
 var records: Label3D
-var log_cols: Array[Label3D] = []  # the logbook board's two columns
+var log_cols: Array[Label3D] = []  # the logbook board's three columns
 var log_title: Label3D
 var notes_label: Label3D
 var chart_view: SubViewport
@@ -824,8 +824,8 @@ func _build_north_wall() -> void:
 	_block(Vector3(lx - 0.14, DECK_Y + 2.35, 0.8), Vector3(lx - 0.12, DECK_Y + 6.7, 9.4), board, false, _decor)
 	log_title = _label(Vector3(lx - 0.16, DECK_Y + 6.25, 5.1), -PI * 0.5, "", [], 80, 0.008, Color(1.0, 0.8, 0.35))
 	notes_label = _label(Vector3(lx - 0.16, DECK_Y + 2.62, 5.1), -PI * 0.5, "", [], 40, 0.008, Color(1.0, 0.8, 0.35))
-	for k in 2:
-		var lc := _label(Vector3(lx - 0.16, DECK_Y + 5.8, 1.3 + k * 4.2), -PI * 0.5, "", [], 36, 0.008,
+	for k in 3:
+		var lc := _label(Vector3(lx - 0.16, DECK_Y + 5.8, 1.1 + k * 2.85), -PI * 0.5, "", [], 30, 0.008,
 				Color(0.85, 0.95, 1.0), 0.0, HORIZONTAL_ALIGNMENT_LEFT)
 		lc.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 		lc.line_spacing = 2.0
@@ -917,8 +917,8 @@ func _refresh_records() -> void:
 		var keys := Logbook.ENTRIES.keys()
 		log_title.text = Loc.t("lobby_logbook", [f.size(), keys.size()])
 		notes_label.text = Loc.t("lobby_notes", [Logbook.notes_found().size(), StoryNote.IDS.size()])
-		var half := ceili(keys.size() / 2.0)
-		for k in 2:
+		var half := ceili(keys.size() / 3.0)
+		for k in 3:
 			var col_lines: Array[String] = []
 			for i in range(k * half, mini(keys.size(), (k + 1) * half)):
 				var e: String = keys[i]

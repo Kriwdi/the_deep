@@ -30,25 +30,25 @@ func _ready() -> void:
 		var t := float(i) / (n - 1)
 		pts.append(Vector3(sin(t * 5.0 + seed_value) * 0.25, h - h * t, cos(t * 4.0 + seed_value) * 0.25))
 		radii.append(lerpf(1.6, 0.35, sqrt(t)) * rng.randf_range(0.85, 1.15))
-	MeshLib.tube_into(st, pts, radii, 9, Color(0.85, 0.93, 1.0), Color(0.6, 0.8, 0.95), false)
+	MeshLib.tube_into(st, pts, radii, 9, Color(0.5, 0.66, 0.82), Color(0.36, 0.55, 0.75), false)
 	# The pool of frozen brine round its foot: a pale, glassy disc of ice
 	# with a crust of frozen starfish.
 	for k in 14:
 		var a := rng.randf() * TAU
 		var r := rng.randf_range(0.5, 3.5)
 		MeshLib.sphere_into(st, Vector3(cos(a) * r, 0.05, sin(a) * r), Vector3(rng.randf_range(0.4, 0.9), 0.08, rng.randf_range(0.4, 0.9)),
-				Color(0.85, 0.92, 1.0), 6, 3)
+				Color(0.55, 0.68, 0.8), 6, 3)
 	var mi := MeshInstance3D.new()
 	mi.mesh = MeshLib.finish(st, true)
 	var m := StandardMaterial3D.new()
 	m.vertex_color_use_as_albedo = true
-	m.roughness = 0.08
-	m.metallic_specular = 0.9
+	m.roughness = 0.3
+	m.metallic_specular = 0.5
 	m.rim_enabled = true
-	m.rim = 0.8
+	m.rim = 0.35
 	m.emission_enabled = true
 	m.emission = Color(0.25, 0.45, 0.7)
-	m.emission_energy_multiplier = 0.35
+	m.emission_energy_multiplier = 0.25
 	mi.material_override = m
 	mi.visibility_range_end = 160.0
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

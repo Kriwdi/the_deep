@@ -244,17 +244,31 @@ func _label(parent: Node, font_size: int) -> Label:
 
 
 func show_message(text: String) -> void:
+	# A repeat of a line still on screen (a hazard ticking) restarts its fade.
+	for c in _feed.get_children():
+		if c is Label and (c as Label).text == text and not c.is_queued_for_deletion():
+			var old_tw: Tween = c.get_meta("tw", null)
+			if old_tw:
+				old_tw.kill()
+			c.modulate.a = 1.0
+			c.set_meta("tw", _fade(c))
+			return
 	var l := _label(_feed, 20)
 	l.text = text
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var tw := create_tween()
-	tw.tween_interval(2.8)
-	tw.tween_property(l, "modulate:a", 0.0, 0.8)
-	tw.tween_callback(l.queue_free)
+	l.set_meta("tw", _fade(l))
 	while _feed.get_child_count() > 5:
 		var old := _feed.get_child(0)
 		_feed.remove_child(old)
 		old.queue_free()
+
+
+func _fade(l: Label) -> Tween:
+	var tw := create_tween()
+	tw.tween_interval(2.8)
+	tw.tween_property(l, "modulate:a", 0.0, 0.8)
+	tw.tween_callback(l.queue_free)
+	return tw
 
 
 # ---------------------------------------------------------------- per frame

@@ -38,6 +38,7 @@ var tint_depth := 62.0  # terrain colour reaches its deepest tone here
 var strain_free_depth := 0.0  # pressure strain counts from this depth on
 var light_offset := 0.0  # the underwater light fades as if this much shallower
 var ambient_light := -1.0  # fixed light level without a day cycle (-1 = use the day)
+var ambient_tint := Color(0, 0, 0, 0)  # colour of the deep ambient light (alpha 0 = the usual blue)
 var water_shallow := Color(0.12, 0.62, 0.72)
 var water_deep := Color(0.01, 0.04, 0.12)
 var silt: SiltCloud  # Zone 3: silt kicked up near the floor

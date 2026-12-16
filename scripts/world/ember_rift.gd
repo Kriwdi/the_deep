@@ -17,10 +17,11 @@ func look() -> void:
 	z.use_day_cycle = false
 	z.tint_depth = 260.0
 	z.strain_free_depth = 160.0
-	z.light_offset = 165.0
-	z.ambient_light = 0.42
-	z.water_shallow = Color(0.2, 0.12, 0.1)
-	z.water_deep = Color(0.06, 0.025, 0.02)
+	z.light_offset = 200.0
+	z.ambient_light = 0.75
+	z.ambient_tint = Color(0.75, 0.38, 0.22, 1.0)
+	z.water_shallow = Color(0.3, 0.13, 0.08)
+	z.water_deep = Color(0.12, 0.04, 0.025)
 	z.fog_scale = 0.6
 	z.jelly_mult = 0.25
 	z.urchin_mult = 0.3
