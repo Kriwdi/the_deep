@@ -25,6 +25,12 @@ var _reviving := false
 var _remains_count := 0
 
 
+## Built a step per frame behind the loading screen (Main._launch).
+var staged := false
+var ready_done := false
+signal play_ready
+
+
 func _ready() -> void:
 	add_to_group("dive")
 	GameState.dive_seed = int(data.get("seed", 1))
@@ -41,7 +47,11 @@ func _ready() -> void:
 	zone.zone_index = zi
 	GameState.route = data.get("route", {})
 	zone.biome = Biome.of(zi, GameState.route) if zi > 0 else "lobby"
+	if not lobby:
+		zone.staged = staged
 	add_child(zone)
+	if not lobby and not zone.is_built:
+		await zone.built
 	if elapsed <= 0.0 and not lobby:  # the lobby keeps the last dive's log for its chart
 		GameState.run_log = {"t": 0.0, "zones": [], "divers": {}}
 	if not lobby:
@@ -90,6 +100,8 @@ func _ready() -> void:
 		GameState.profile.dives += 1
 		GameState.save_profile()
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	ready_done = true
+	play_ready.emit()
 
 
 func snapshot() -> Dictionary:
@@ -133,6 +145,8 @@ func _sync_divers() -> void:
 
 
 func divers() -> Array:
+	if divers_root == null:
+		return []
 	return divers_root.get_children().filter(func(d: Node) -> bool: return not d.is_queued_for_deletion())
 
 
@@ -143,6 +157,8 @@ func view_diver() -> Diver:
 # ---------------------------------------------------------------- per frame
 
 func _process(delta: float) -> void:
+	if not ready_done:
+		return  # still being built behind the loading screen
 	if not finished:
 		elapsed += delta
 		if elapsed >= _log_next and not wiped and not lobby:
@@ -201,6 +217,8 @@ func _next_spectate() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if not ready_done:
+		return
 	if local_diver and local_diver.dead and not wiped and event is InputEventMouseButton \
 			and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		_next_spectate()
@@ -404,6 +422,17 @@ static func supply_for(n: int, zone_i: int) -> Array:
 			items.append("warmth")
 	if n >= 3:
 		items.append("medkit")
+	if zone_i >= 3:
+		items.append("chemlight")  # the dark zones: something to mark the way
+	# Difficulty: an easier dive packs spare air and a medkit, extreme one
+	# oxygen fewer (never none).
+	var extra := int(GameState.diff().get("supply", 0))
+	if extra > 0:
+		for i in extra:
+			items.append("oxygen")
+		items.append("medkit")
+	elif extra < 0 and items.count("oxygen") > 1:
+		items.erase("oxygen")
 	return items
 
 
@@ -540,6 +569,21 @@ func _rpc_flare(pos: Vector3, vel: Vector3) -> void:
 	f.global_position = pos
 	f.linear_velocity = vel
 	SeaLife.disturb(get_tree(), pos + vel * 0.5, 14.0)
+
+
+## A light stick dropped by a diver: it sinks to the floor and glows there
+## in the diver's colour for the rest of the zone (every peer keeps its own).
+func request_chemlight(pos: Vector3, peer: int) -> void:
+	_rpc_chemlight.rpc(pos, peer)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _rpc_chemlight(pos: Vector3, peer: int) -> void:
+	var c := ChemLight.new()
+	c.tint = Net.color_of(peer).lerp(Color(0.55, 1.0, 0.3), 0.5)
+	zone.add_child(c)
+	c.global_position = pos
+	c.settle()
 
 
 @rpc("authority", "call_local", "reliable")

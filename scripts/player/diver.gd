@@ -52,6 +52,9 @@ var exhausted := false
 var help_t := 0.0     # seconds left on a call for help (callout), on every peer
 var buddy := false    # a living teammate is within BUDDY_RANGE (local diver)
 var gifts_received := 0  # items handed over by teammates (tests)
+var stim_t := 0.0     # seconds left on a stim shot
+var seek_t := 0.0     # seconds left on the hand sonar's contacts
+var seek_hits: Array = []  # [{node, kind}] found by the last sonar ping
 ## Towing: `towing` is the teammate this diver pulls along on a short line
 ## (known on every peer from the synced state); on the towed diver's own
 ## peer `towed_by_peer` names who pulls it.
@@ -78,7 +81,10 @@ var _use_done := false
 var _outlined: Node = null
 ## Seconds each item takes to use, and when in that time it takes effect.
 const USE_TIME := {"oxygen": [1.3, 0.7], "battery": [1.2, 0.75], "warmth": [1.1, 0.6],
-		"medkit": [1.5, 0.9], "flare": [0.9, 0.55]}
+		"medkit": [1.5, 0.9], "flare": [0.9, 0.55], "chemlight": [1.3, 0.8], "stim": [1.0, 0.55], "seeker": [1.4, 0.55]}
+const SEEK_TIME := 25.0    # how long the hand sonar's contacts stay on screen
+const SEEK_RANGE := 80.0
+const STIM_TIME := 20.0    # sprinting costs no stamina for this long after a stim
 const OUTLINE_RANGE := 1.7  # the outline (and its glow) only right next to the item
 var flashlight_on := false
 var fps_view := false
@@ -1044,8 +1050,18 @@ func _update_stats(delta: float) -> void:
 	var pk := current_pocket
 	var breathing_air := not underwater
 
-	# Oxygen (5.1)
+	# Oxygen (5.1). An air station within reach refills the tank instead.
+	var station: AirStation = null
 	if underwater:
+		for n in get_tree().get_nodes_in_group("air_station"):
+			if (n as Node3D).global_position.distance_to(global_position) < AirStation.REACH + 0.6:
+				station = n
+				break
+	_warn_once("station", station != null, station == null, "msg_station")
+	if station:
+		station.users += 1
+		oxygen = minf(100.0, oxygen + float(diff.station) * delta)
+	elif underwater:
 		var drain := 100.0 / TANK_SECONDS * float(diff.oxygen)
 		if sprinting:
 			drain *= 1.8
@@ -1062,7 +1078,7 @@ func _update_stats(delta: float) -> void:
 
 	# Stamina (5.2)
 	if sprinting:
-		stamina -= 24.0 * delta
+		stamina -= 24.0 * delta * (0.0 if stim_t > 0.0 else 1.0)
 		if stamina <= 0.0:
 			exhausted = true
 	else:
@@ -1310,7 +1326,8 @@ func _usable(kind: String) -> bool:
 		return false
 	if kind == "scooter":
 		return false  # ridden while E is held, not used up
-	var full := {"oxygen": oxygen >= 99.0, "battery": battery >= 99.0, "medkit": health >= 99.0}
+	var full := {"oxygen": oxygen >= 99.0, "battery": battery >= 99.0, "medkit": health >= 99.0,
+			"stim": stamina >= 99.0 and strain < 5.0 and health >= 99.0 and not exhausted}
 	if full.get(kind, false):
 		message.emit(Loc.t("msg_full"))
 		return false
@@ -1384,8 +1401,45 @@ func use_item(kind: String) -> void:
 				var fwd := -camera.global_transform.basis.z
 				dive.request_flare(camera.global_position + fwd * 0.6, fwd * 7.0 + velocity * 0.5)
 			Sfx.play("hiss", 1.6)
+		"chemlight":
+			var dive2 := get_tree().get_first_node_in_group("dive")
+			if dive2:
+				var fwd2 := -camera.global_transform.basis.z
+				dive2.request_chemlight(camera.global_position + fwd2 * 0.6 - Vector3.UP * 0.2, peer_id)
+			Sfx.play("click", 1.4)
+		"stim":
+			stamina = 100.0
+			exhausted = false
+			strain = maxf(0.0, strain - 40.0)
+			health = minf(100.0, health + 10.0)
+			stim_t = STIM_TIME
+			Sfx.play("hiss", 2.2, -4.0)
+			shake = maxf(shake, 0.4)
+		"seeker":
+			seek()
 	remove_item(kind)
 	message.emit(Loc.t("msg_used", [name_text]))
+
+
+## The hand sonar: a ping that finds unopened crates (mimics show as such),
+## power cells, treasure, spare air and air stations within SEEK_RANGE and
+## keeps them on screen for SEEK_TIME (TeamLayer draws them).
+func seek() -> void:
+	seek_hits.clear()
+	var here := global_position
+	for n in zone.find_children("*", "", true, false):
+		if not n is Node3D or (n as Node3D).global_position.distance_to(here) > SEEK_RANGE:
+			continue
+		if n is LootCrate and not (n as LootCrate).opened:
+			seek_hits.append({"node": n, "kind": "mimic" if (n as LootCrate).mimic else "crate"})
+		elif n is Pickup and (n as Pickup).kind in ["cell", "relic", "oxygen"]:
+			seek_hits.append({"node": n, "kind": (n as Pickup).kind})
+		elif n is AirStation:
+			seek_hits.append({"node": n, "kind": "station"})
+	seek_t = SEEK_TIME
+	Sfx.play("sonar", 1.3, -4.0)
+	SeaLife.disturb(get_tree(), here, 25.0)
+	message.emit(Loc.t("msg_seek", [seek_hits.size()]))
 
 
 func drop_slot(i: int) -> void:
@@ -1462,6 +1516,8 @@ func _stir_silt(delta: float) -> void:
 func _process(delta: float) -> void:
 	_t += delta
 	help_t = maxf(0.0, help_t - delta)
+	stim_t = maxf(0.0, stim_t - delta)
+	seek_t = maxf(0.0, seek_t - delta)
 	_stir_silt(delta)
 	_update_rope()
 	if is_local:

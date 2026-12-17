@@ -33,6 +33,8 @@ func _ready() -> void:
 		_run_graph()
 	elif args.size() > 1 and args[1] == "tow":
 		_run_tow()
+	elif args.size() > 1 and args[1] == "v28":
+		_run_v28()
 	elif args.size() > 1 and args[1] == "team":
 		_run_team()
 	elif args.size() > 1 and args[1] == "notes":
@@ -1435,6 +1437,70 @@ func _run_tow() -> void:
 	d.cam_yaw.rotation.y = PI * 0.5
 	await hold(d, p, Vector3(0, 0, -2.0), 20)
 	await shot("T1_towing_third", 1)
+	get_tree().quit()
+
+
+## v0.28: the controls card, the planner console and its panel, the loading
+## screen, an air station, the new kit and the hand sonar's contacts.
+func _run_v28() -> void:
+	await frames(10)
+	main._start_solo()
+	await frames(60)
+	var dv: Dive = main.dive
+	var d: Diver = dv.local_diver
+	var lb := dv.zone as Lobby
+	dv.hud._help.visible = true
+	dv.hud._help_timer = 0.0
+	await shot("V0_help_card", 30)
+	dv.hud._help.visible = false
+	var cam := Camera3D.new()
+	lb.add_child(cam)
+	cam.current = true
+	var pc: Node3D = lb.planner
+	cam.global_position = pc.to_global(Vector3(2.0, 2.0, 1.2))
+	cam.look_at(pc.to_global(Vector3(0, 1.0, 0)))
+	await frames(40)
+	await shot("V1_planner_console", 1)
+	cam.global_position = pc.to_global(Vector3(1.1, 1.7, 0.0))
+	cam.look_at(pc.to_global(Vector3(0, 1.0, 0)))
+	await frames(20)
+	await shot("V2_planner_screen", 1)
+	cam.current = false
+	d.camera.current = true
+	dv.hud.open_planner()
+	await shot("V3_planner_panel", 20)
+	dv.hud._close_pause()
+	main.host_start_dive()
+	while main.dive == null or main.dive.lobby or main.dive.zone == null or main.dive.zone.build_progress < 0.4:
+		await frames(1)
+	await shot("V4_loading", 1)
+	while main.dive == null or not main.dive.ready_done:
+		await frames(5)
+	await frames(10)
+	await shot("V5_loading_ready", 1)
+	await frames(90)
+	dv = main.dive
+	d = dv.local_diver
+	var z := dv.zone
+	dv.hud._help.visible = false
+	_clear_murk(dv)
+	if z.air_stations.size() > 0:
+		var st: Node3D = z.air_stations[0]
+		d.mode = Diver.Mode.SWIM
+		var at := st.global_position + Vector3(3.0, 1.6, 3.0)
+		place(d, at, 0.0, 0.0)
+		d.cam_yaw.look_at(st.global_position + Vector3(0, 1.0, 0))
+		d.cam_yaw.rotation.x = 0.0
+		d.cam_yaw.rotation.z = 0.0
+		d.set_flashlight(true)
+		await hold(d, at, Vector3.ZERO, 60)
+		await shot("V6_air_station", 1)
+	for k in ["chemlight", "stim", "seeker"]:
+		d.add_item(k)
+	d.select_slot(2, true)
+	d.seek()
+	await hold(d, d.global_position, Vector3.ZERO, 40)
+	await shot("V7_new_kit_and_sonar", 1)
 	get_tree().quit()
 
 

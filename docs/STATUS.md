@@ -2,6 +2,20 @@
 
 What exists in the game today, mapped to the GDD. Update this file with every feature.
 
+## v0.28 – new kit, a fairer air budget, a proper way into the dive
+
+- **Loading screen**: launching from the Dive Planner (and restarts, and joining a dive under way) no longer freezes and drops you into the level. A `LoadingScreen` fades in over deep water (swaying light shafts, caustics, rising bubbles), shows the zone's name, depths and the chosen difficulty, and follows the zone being built a step per frame (`Zone.staged`, `build_progress`, `build_stage`: "Shaping the seafloor", "Sinking wrecks and ruins", "Releasing the fish"…) with a glowing progress line and a tip, then fades out once the team can play.
+- **Dive Planner**: only the difficulty is picked there now: four cards (Easy, Normal, Hard, Extreme) with what each changes (air use, cold, damage, air-station rate, supplies) and a launch button. Every dive from the lobby starts at the top on the route the seed rolls. The console itself is a new chart table: a rounded pedestal, a slanted glass with a live sonar chart (contours, grid, sweep, the blinking dive site), a brass rim, keys pulsing along the lip, a red launch lever and a gooseneck lamp.
+- **Team lost**: a wiped team can only start a new lobby (or leave); no retry or new dive from the wipe screen or the pause menu.
+- **Controls card**: the help panel is a small two-column card (key, action) in 12 px type, gone after 14 s; H brings it back.
+- **New kit** (with models, icons, first-person use animations, loot in crates):
+  - *Light stick*: bend, shake, drop: it sinks to the floor and glows in your colour for the rest of the zone (shared with the team). One in the start pack from Zone 3 down.
+  - *Stim shot*: an auto-injector into the thigh: full stamina, no exhaustion, −40 strain, +10 health, and 20 s of sprinting without stamina cost.
+  - *Hand sonar*: a ping that marks unopened crates, power cells, treasure, spare oxygen and air stations within 80 m for 25 s, and gives mimics away (red).
+- **Air budget** (`AirBudget`, `tests/balance_test.tscn`): the route is measured for the longest stretch between two breaths (air pockets, open sky with the climb, air stations, with detours of up to 30 m). The newer worlds needed 80–94 % of a tank on Normal for their longest stretch. **Air stations** (`AirStation`: three cylinders on a skid, a regulator on a hose, a green double-blink strobe) now stand beside the route in the middle of every stretch over 300 m; staying beside one refills the tank. Every world's longest stretch is now 32–49 % of a tank on Normal, so even Extreme fits in one (a tunnel bored through rock does not count as open sky).
+- **Difficulty** now also sets the air-station refill rate (9 / 6 / 4 / 3 % per second), the start pack (Easy: +2 oxygen and a medkit; Extreme: one oxygen fewer) and the chance of an extra item per crate (40 / 20 / 12 / 6 %); Extreme's air use is ×1.4 (was ×1.45).
+- **Icon**: DEEP has its own icon (a brass porthole with a diver going down into the deep), drawn by `tools/gen_icon.py`: the game window, the exe, the desktop and Start menu shortcuts, the installer and the uninstall entry use it.
+
 ## v0.27 – teammates who can help each other
 
 - **Handing over and treating**: E on a teammate with an item in hand. A supply they need (oxygen tank below 90 % air, medkit below 90 health, heat pack when cold) is used straight on them; any other item (cells, flares, treasure, the scooter) is handed over and lands in their bag (or at their feet when it is full). Empty-handed, E still shares air from your own tank. Warmth is now synced, so every peer knows who is freezing.

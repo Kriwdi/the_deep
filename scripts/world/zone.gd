@@ -76,7 +76,31 @@ var _decor: Node3D
 var _far_noise := FastNoiseLite.new()
 
 
+## Staged build (launching from the lobby): the zone is built a step per
+## frame so the loading screen stays alive; `built` fires at the end and
+## `build_progress` / `build_stage` tell the screen how far it is. Without
+## `staged` it is built at once inside _ready, as before.
+signal built
+var staged := false
+var is_built := false
+var build_progress := 0.0
+var build_stage := ""
+
+
 func _ready() -> void:
+	if staged:
+		process_mode = Node.PROCESS_MODE_DISABLED
+	_build_all()
+
+
+func _step(key: String, p: float) -> void:
+	build_progress = p
+	build_stage = key
+	if staged:
+		await get_tree().process_frame
+
+
+func _build_all() -> void:
 	_rng.seed = seed_value
 	_noise.seed = seed_value
 	_noise.frequency = 0.05
@@ -130,12 +154,15 @@ func _ready() -> void:
 	_far_noise.seed = seed_value + 7
 	_far_noise.frequency = 0.004
 	_far_noise.fractal_octaves = 4
+	await _step("terrain", 0.05)
 	_build_terrain()
+	await _step("caves", 0.3)
 	if not closed_cave():
 		_build_roofs()  # a closed cave's roof is lifted over its air pockets: built after them
 	_build_backdrop()
 	_build_caves()
 	_build_sea_surface()
+	await _step("set_pieces", 0.42)
 	if world:
 		world.build_set_pieces()
 	elif zone_index == 2:
@@ -155,6 +182,7 @@ func _ready() -> void:
 		_build_ruins()
 		_build_coral_garden()
 		_build_kelp_hollow()
+	await _step("tunnels", 0.55)
 	_build_sinkhole()
 	_build_tunnels()
 	_build_air_bell()
@@ -166,6 +194,7 @@ func _ready() -> void:
 		silt.name = "Silt"
 		add_child(silt)
 	_build_currents()
+	await _step("decor", 0.65)
 	if world:
 		world.scatter_decor()
 	elif zone_index == 2:
@@ -178,9 +207,12 @@ func _ready() -> void:
 		LostCity.new(self).scatter_decor()
 	else:
 		_scatter_decor()
+	await _step("detail", 0.75)
 	ZoneDetail.new(self).build()
+	await _step("life", 0.84)
 	_add_wildlife()
 	_build_side_camps()
+	await _step("loot", 0.9)
 	_scatter_hazards()
 	_place_power_cells()
 	_scatter_loot()
@@ -188,10 +220,17 @@ func _ready() -> void:
 	_build_signs()
 	_refresh_signs()
 	_build_arrival_beacon()
+	_build_air_stations()
 	if zone_index == 1:
+		await _step("shore", 0.95)
 		shore = Shore.new(self)
 		shore.build()
 	Loc.language_changed.connect(_refresh_signs)
+	build_progress = 1.0
+	is_built = true
+	if staged:
+		process_mode = Node.PROCESS_MODE_INHERIT
+	built.emit()
 
 
 func _make_world() -> RefCounted:
@@ -1967,6 +2006,14 @@ func _scatter_loot() -> void:
 		rust_share = t[2]
 	# Now and then a locker holds a dive scooter.
 	rust_table.append(["scooter", 3])
+	# The newer kit: light sticks everywhere, stims and hand sonars in the
+	# lockers and divers' cases (more of the sticks where it is dark).
+	wood_table.append(["chemlight", 10 if zone_index >= 3 else 6])
+	rust_table.append(["stim", 6])
+	rust_table.append(["seeker", 4])
+	case_table.append(["stim", 12])
+	case_table.append(["seeker", 10])
+	case_table.append(["chemlight", 8])
 	var spots: Array = []  # [ids, count]
 	for e in [[["wreck_basin"], 3], [["ruins"], 3], [["coral_garden"], 2], [["kelp_hollow"], 2],
 			[["lagoon"], 1], [["sink_rim"], 2], [["cenote"], 2], [["kelp"], 3], [["terraces"], 3],
@@ -2006,7 +2053,7 @@ func _scatter_loot() -> void:
 				style = LootCrate.RUST
 				table = rust_table
 				n = 3
-			n += 1 if _rng.randf() < 0.2 else 0
+			n += 1 if _rng.randf() < float(GameState.diff().get("loot", 0.2)) else 0
 			var items: Array = []
 			for i in n:
 				items.append(_roll(table))
@@ -2025,6 +2072,62 @@ func _scatter_loot() -> void:
 		for i in (3 if strong else 4):
 			items.append(_roll(strong_table if strong else case_table))
 		add_crate(p + Vector3(0, -0.06, 0), LootCrate.STRONG if strong else LootCrate.CASE, items)
+
+
+## Air stations where the way between two breaths is long (AirBudget): one
+## in the middle of each stretch over MAX_STRETCH, two for the very long
+## ones. Built from the route alone (no RNG), so nothing else moves.
+var air_stations: Array[Node3D] = []
+
+
+func _build_air_stations() -> void:
+	var total := AirBudget.route_length(self)
+	var tried: Array[float] = []
+	for pass_i in 3:
+		var longest: Dictionary = {}
+		for sk: Dictionary in AirBudget.stretches(self):
+			if float(sk.t0) in tried:
+				continue
+			if float(sk.length) > AirBudget.MAX_STRETCH and (longest.is_empty() or float(sk.length) > float(longest.length)):
+				longest = sk
+		if longest.is_empty():
+			return
+		tried.append(float(longest.t0))
+		var spot := _station_spot(float(longest.t0), float(longest.t1), total)
+		if spot.is_empty():
+			continue
+		var st := AirStation.new()
+		st.name = "AirStation%d" % air_stations.size()
+		st.position = spot.pos
+		st.rotation.y = spot.yaw
+		add_child(st)
+		air_stations.append(st)
+
+
+## Where a station goes for the stretch t0..t1: on the floor beside the way,
+## in open water (not in a tunnel or on top of the rock it runs through),
+## as near the middle of the stretch as the ground allows. {} if nowhere.
+func _station_spot(t0: float, t1: float, total: float) -> Dictionary:
+	var steps := 40
+	var order: Array[float] = []
+	for i in steps + 1:
+		order.append(lerpf(t0, t1, 0.15 + 0.7 * float(i) / steps))
+	var mid := (t0 + t1) * 0.5
+	order.sort_custom(func(a: float, b: float) -> bool: return absf(a - mid) < absf(b - mid))
+	for tm in order:
+		var p := route_point(tm)
+		if floor_height(p.x, p.z) > p.y - 1.0:
+			continue
+		var ahead := route_point(minf(1.0, tm + 4.0 / maxf(total, 1.0))) - p
+		ahead.y = 0.0
+		var side := Vector3(-ahead.z, 0, ahead.x).normalized() if ahead.length() > 0.01 else Vector3.RIGHT
+		for s: Vector3 in [side, -side]:
+			var at := p + s * 3.5
+			var fh := floor_height(at.x, at.z)
+			if fh > p.y - 1.5 or fh < p.y - 14.0 or roof_height(at.x, at.z) < p.y + 1.0:
+				continue
+			return {"pos": Vector3(at.x, fh - 0.05, at.z), "yaw": atan2(s.x, s.z)}
+	return {}
 
 
 ## The arrival buoy stands on the drop cage beside the supply case.

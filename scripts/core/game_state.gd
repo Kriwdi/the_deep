@@ -6,10 +6,13 @@ const SETTINGS_PATH := "user://settings.cfg"
 const DIFFICULTIES := ["easy", "normal", "hard", "extreme"]
 ## Multipliers applied by the survival systems (GDD section 10).
 const DIFFICULTY := {
-	"easy": {"oxygen": 0.75, "cold": 0.6, "strain": 0.6, "damage": 0.6},
-	"normal": {"oxygen": 1.0, "cold": 1.0, "strain": 1.0, "damage": 1.0},
-	"hard": {"oxygen": 1.2, "cold": 1.25, "strain": 1.2, "damage": 1.25},
-	"extreme": {"oxygen": 1.45, "cold": 1.5, "strain": 1.4, "damage": 1.5},
+	# oxygen/cold/strain/damage: multipliers on the survival systems;
+	# station: % of tank per second at an air station; supply: extra (+) or
+	# fewer (-) items in the start pack; loot: chance of an extra item per crate.
+	"easy": {"oxygen": 0.75, "cold": 0.6, "strain": 0.6, "damage": 0.6, "station": 9.0, "supply": 2, "loot": 0.4},
+	"normal": {"oxygen": 1.0, "cold": 1.0, "strain": 1.0, "damage": 1.0, "station": 6.0, "supply": 0, "loot": 0.2},
+	"hard": {"oxygen": 1.2, "cold": 1.25, "strain": 1.2, "damage": 1.25, "station": 4.0, "supply": 0, "loot": 0.12},
+	"extreme": {"oxygen": 1.4, "cold": 1.5, "strain": 1.4, "damage": 1.5, "station": 3.0, "supply": -1, "loot": 0.06},
 }
 
 var dive_seed: int = 0
@@ -104,6 +107,24 @@ func cycle_route(stage: int) -> void:
 	picks[str(stage)] = opts[(opts.find(route_pick(stage)) + 1) % opts.size()]
 	settings["route_picks"] = picks
 	save_settings()
+
+
+func set_difficulty(id: String) -> void:
+	if DIFFICULTY.has(id):
+		settings["difficulty"] = id
+		save_settings()
+
+
+## Short lines for the planner's difficulty card: what changes against Normal.
+func diff_lines(id: String) -> Array[String]:
+	var d: Dictionary = DIFFICULTY[id]
+	var out: Array[String] = []
+	out.append(Loc.t("diff_line_air", [roundi(float(d.oxygen) * 100.0)]))
+	out.append(Loc.t("diff_line_cold", [roundi(float(d.cold) * 100.0)]))
+	out.append(Loc.t("diff_line_damage", [roundi(float(d.damage) * 100.0)]))
+	out.append(Loc.t("diff_line_station", [roundi(float(d.station) * 10.0)]))
+	out.append(Loc.t("diff_line_supply_" + ("more" if int(d.supply) > 0 else "less" if int(d.supply) < 0 else "std")))
+	return out
 
 
 func cycle_difficulty() -> void:

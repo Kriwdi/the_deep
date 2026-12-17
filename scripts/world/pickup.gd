@@ -13,6 +13,9 @@ const DEFS := {
 	"coin": {"color": Color(1.0, 0.8, 0.35), "key": "item_coin", "money": 25},
 	"relic": {"color": Color(1.0, 0.78, 0.25), "key": "item_relic", "money": 60, "stack": 1},
 	"scooter": {"color": Color(1.0, 0.62, 0.12), "key": "item_scooter", "stack": 1},
+	"chemlight": {"color": Color(0.55, 1.0, 0.3), "key": "item_chemlight"},
+	"stim": {"color": Color(1.0, 0.35, 0.55), "key": "item_stim"},
+	"seeker": {"color": Color(0.35, 0.8, 1.0), "key": "item_seeker"},
 }
 
 var kind := "oxygen"
@@ -255,6 +258,54 @@ static func build_visual(k: String) -> Node3D:
 			var fm := pbr(Color.WHITE, 0.45)
 			fm.vertex_color_use_as_albedo = true
 			BuildKit.mesh(v, flare, Vector3.ZERO, fm, Vector3(0, 0, 1.1))
+		"chemlight":
+			# A light stick: a translucent tube with a glowing green core, a
+			# black end cap and a hanging ring.
+			var tube := pbr(Color(0.6, 1.0, 0.4), 0.15, 0.0, 1.6)
+			tube.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			tube.albedo_color.a = 0.6
+			BuildKit.mesh(v, BuildKit.cylinder(0.022, 0.022, 0.24, 12), Vector3.ZERO, tube, Vector3(0, 0, 1.0))
+			BuildKit.mesh(v, BuildKit.cylinder(0.012, 0.012, 0.22, 8), Vector3.ZERO, pbr(Color(0.6, 1.0, 0.35), 0.4, 0.0, 5.0), Vector3(0, 0, 1.0))
+			var tip := Vector3(0.12, 0, 0).rotated(Vector3.BACK, 1.0 - PI * 0.5)
+			BuildKit.mesh(v, BuildKit.cylinder(0.025, 0.025, 0.035, 12), -tip, pbr(Color(0.08, 0.08, 0.09), 0.5), Vector3(0, 0, 1.0))
+			var ring := TorusMesh.new()
+			ring.inner_radius = 0.012
+			ring.outer_radius = 0.02
+			ring.rings = 10
+			ring.ring_segments = 6
+			BuildKit.mesh(v, ring, -tip * 1.25, pbr(Color(0.1, 0.1, 0.1), 0.5), Vector3(PI * 0.5, 0, 1.0))
+		"stim":
+			# An auto-injector: a white barrel with a window of pink fluid, an
+			# orange safety cap at one end and a grey needle end at the other.
+			var pen := MeshLib.cached("stim_pen", func() -> Mesh:
+				var st := MeshLib.begin()
+				var white := Color(0.92, 0.92, 0.9)
+				var pink := Color(1.0, 0.35, 0.55)
+				var orange := Color(1.0, 0.5, 0.1)
+				var grey := Color(0.45, 0.47, 0.5)
+				MeshLib.tube_into(st, [Vector3(0, -0.13, 0), Vector3(0, -0.12, 0), Vector3(0, -0.09, 0)], [0.0, 0.026, 0.026], 14, grey, grey, false)
+				MeshLib.tube_into(st, [Vector3(0, -0.09, 0), Vector3(0, 0.0, 0)], [0.028, 0.028], 14, white, white, false)
+				MeshLib.tube_into(st, [Vector3(0, 0.0, 0), Vector3(0, 0.05, 0)], [0.029, 0.029], 14, pink, pink, false)
+				MeshLib.tube_into(st, [Vector3(0, 0.05, 0), Vector3(0, 0.09, 0)], [0.028, 0.028], 14, white, white, false)
+				MeshLib.tube_into(st, [Vector3(0, 0.09, 0), Vector3(0, 0.13, 0), Vector3(0, 0.14, 0)], [0.031, 0.031, 0.0], 14, orange, orange, false)
+				return MeshLib.finish(st))
+			var pm := pbr(Color.WHITE, 0.35)
+			pm.vertex_color_use_as_albedo = true
+			BuildKit.mesh(v, pen, Vector3.ZERO, pm, Vector3(0, 0, 1.15))
+		"seeker":
+			# A hand sonar: a dark puck with a glowing ring on its face and a
+			# grip with a trigger underneath.
+			var shell := pbr(Color(0.16, 0.18, 0.2), 0.45, 0.3)
+			BuildKit.mesh(v, BuildKit.cylinder(0.1, 0.11, 0.05, 28), Vector3.ZERO, shell, Vector3(PI * 0.5, 0, 0))
+			var ring := TorusMesh.new()
+			ring.inner_radius = 0.06
+			ring.outer_radius = 0.075
+			ring.rings = 28
+			ring.ring_segments = 6
+			BuildKit.mesh(v, ring, Vector3(0, 0, 0.026), pbr(Color(0.35, 0.8, 1.0), 0.3, 0.0, 4.0), Vector3(PI * 0.5, 0, 0))
+			BuildKit.mesh(v, BuildKit.cylinder(0.035, 0.035, 0.012, 16), Vector3(0, 0, 0.028), pbr(Color(0.2, 0.5, 0.7), 0.1, 0.0, 1.5), Vector3(PI * 0.5, 0, 0))
+			BuildKit.mesh(v, BuildKit.cylinder(0.025, 0.028, 0.12, 10), Vector3(0, -0.1, -0.01), shell, Vector3(0.25, 0, 0))
+			BuildKit.mesh(v, BuildKit.cylinder(0.008, 0.008, 0.04, 6), Vector3(0, -0.07, 0.03), pbr(Color(0.9, 0.5, 0.1), 0.4), Vector3(0.9, 0, 0))
 		"coin":
 			var gold := pbr(Color(1.0, 0.76, 0.33), 0.28, 1.0)
 			var coin := BuildKit.cylinder(0.07, 0.07, 0.014, 24)

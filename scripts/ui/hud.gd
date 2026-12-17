@@ -27,6 +27,8 @@ var _banner: Label
 var _feed: VBoxContainer
 var _help: PanelContainer
 var _help_label: Label
+var _help_grid: GridContainer
+var _help_lang := ""
 var _overlay: PanelContainer
 var _dim: ColorRect
 var _keybind: KeybindPanel
@@ -41,7 +43,7 @@ var _overlay_kind := ""
 var _death_cause := ""
 var _dead_banner := false
 var _damage_flash := 0.0
-var _help_timer := 25.0
+var _help_timer := 14.0
 var _wheel: CalloutWheel
 const TREATS_TIP := ["oxygen", "medkit", "warmth"]
 var _team_layer: TeamLayer
@@ -133,11 +135,28 @@ func _ready() -> void:
 	_feed.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(_feed)
 
+	# Controls: a compact two-column card (key, action), top right.
 	_help = PanelContainer.new()
+	var hs := StyleBoxFlat.new()
+	hs.bg_color = Color(0.02, 0.06, 0.08, 0.62)
+	hs.set_corner_radius_all(8)
+	hs.set_content_margin_all(8)
+	hs.border_color = Color(0.4, 0.8, 0.9, 0.25)
+	hs.set_border_width_all(1)
+	_help.add_theme_stylebox_override("panel", hs)
 	root.add_child(_help)
 	_help.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	_help_label = _label(_help, 16)
-	_help.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, 18)
+	var hb := VBoxContainer.new()
+	hb.add_theme_constant_override("separation", 4)
+	_help.add_child(hb)
+	_help_label = _label(hb, 11)
+	_help_label.modulate = Color(0.6, 0.9, 1.0)
+	_help_grid = GridContainer.new()
+	_help_grid.columns = 2
+	_help_grid.add_theme_constant_override("h_separation", 8)
+	_help_grid.add_theme_constant_override("v_separation", -3)
+	hb.add_child(_help_grid)
+	_help.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, 14)
 
 	_build_tip(root)
 	_team_layer = TeamLayer.new()
@@ -343,7 +362,8 @@ func _process(delta: float) -> void:
 		_help_timer -= delta
 		if _help_timer <= 0.0:
 			_help.visible = false
-	_help_label.text = Loc.t("help_title") + "\n\n" + help_text()
+	if _help.visible and _help_lang != Loc.t("help_title") + help_text():
+		_fill_help()
 
 	_update_tips(delta)
 	GameInput.menu_open = _overlay_kind != "" or (_wheel != null and _wheel.open)
@@ -378,6 +398,27 @@ func _process(delta: float) -> void:
 	_fx_mat.set_shader_parameter("vignette", 0.35 + (0.4 if vd and vd.underwater else 0.0))
 
 
+## Fills the controls card from the help text: one row per "key – action"
+## line (the hints in between are left to the tips).
+func _fill_help() -> void:
+	var txt := help_text()
+	_help_lang = Loc.t("help_title") + txt
+	_help_label.text = Loc.t("help_title")
+	for c in _help_grid.get_children():
+		c.queue_free()
+	for line in txt.split("\n"):
+		var parts := line.split(" – ", true, 1)
+		if parts.size() < 2:
+			continue
+		var k := _label(_help_grid, 11)
+		k.text = parts[0]
+		k.modulate = Color(1.0, 0.86, 0.5)
+		k.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		var a := _label(_help_grid, 11)
+		a.text = parts[1]
+		a.modulate = Color(0.85, 0.92, 0.95)
+
+
 ## The help text with the player's own keys put in where they rebound one.
 static func help_text() -> String:
 	var lines := Loc.t("help_body").split("\n")
@@ -398,7 +439,7 @@ static func help_text() -> String:
 			if custom.has(a) and (l.begins_with(dflt + " ") or l.begins_with(dflt + ",")):
 				l = GameInput.key_name(GameInput.key_of(a)) + l.substr(dflt.length())
 		if custom.has("drop_item"):
-			l = l.replace(",  G –", ",  %s –" % GameInput.key_name(GameInput.key_of("drop_item")))
+			l = l.replace(" / G –", " / %s –" % GameInput.key_name(GameInput.key_of("drop_item")))
 		lines[i] = l
 	return "\n".join(lines)
 
@@ -466,6 +507,12 @@ func _update_tips(delta: float) -> void:
 		_show_tip("tip_ping")
 	if dive.divers().size() > 1 and _under_t > 90.0:
 		_show_tip("tip_callout")
+	if d.held and d.inventory[d.selected_slot].kind in ["seeker", "chemlight"]:
+		_show_tip("tip_" + str(d.inventory[d.selected_slot].kind))
+	for st in get_tree().get_nodes_in_group("air_station"):
+		if (st as Node3D).global_position.distance_to(d.global_position) < 25.0:
+			_show_tip("tip_station")
+			break
 	if dive.divers().size() > 1 and d.held and TREATS_TIP.has(d.inventory[d.selected_slot].kind):
 		for o in dive.divers():
 			if o != d and not o.dead and o.needs(d.inventory[d.selected_slot].kind):
@@ -662,6 +709,11 @@ func open_note(id: String) -> void:
 ## The lobby's Dive Planner (opened from its console).
 func open_planner() -> void:
 	if _overlay_kind == "":
+		if multiplayer.is_server():
+			# The planner only sets the difficulty: every dive from the lobby
+			# starts at the top, on the route the seed rolls.
+			GameState.settings["start_zone"] = 1
+			GameState.settings["route_picks"] = {}
 		_open_overlay("planner")
 
 
@@ -675,7 +727,7 @@ func _close_pause() -> void:
 
 func _open_overlay(kind: String) -> void:
 	# The run's chart needs a wider card.
-	var w := 900.0 if kind in ["lost", "complete", "ending"] else 540.0
+	var w := 900.0 if kind in ["lost", "complete", "ending"] else 820.0 if kind == "planner" else 540.0
 	_overlay.custom_minimum_size = Vector2(w, 0)
 	_overlay.offset_left = -w * 0.5
 	_overlay.offset_right = w * 0.5
@@ -730,10 +782,12 @@ func _rebuild_overlay() -> void:
 					GameState.session_difficulty = GameState.settings.difficulty
 					_rebuild_overlay())
 			_button(Loc.t("btn_options"), func() -> void: _open_overlay("options"))
-			if host and not dive.lobby:
+			if host and not dive.lobby and not dive.wiped:
 				_button(Loc.t("btn_retry"), func() -> void: _app().host_restart(false))
 				_button(Loc.t("btn_new_dive"), func() -> void: _app().host_restart(true))
 				_button(Loc.t("btn_to_lobby"), func() -> void: _app().host_to_lobby())
+			elif host and dive.wiped:
+				_button(Loc.t("btn_new_lobby"), func() -> void: _app().host_to_lobby())
 			_button(Loc.t("btn_leave"), func() -> void: _app().leave_to_menu())
 			_button(Loc.t("btn_quit"), func() -> void: get_tree().quit())
 		"options":
@@ -748,48 +802,7 @@ func _rebuild_overlay() -> void:
 			_button(Loc.t("btn_controls"), _open_controls)
 			_button(Loc.t("btn_back"), func() -> void: _open_overlay("pause"))
 		"planner":
-			_title(Loc.t("planner_title"))
-			var names: Array[String] = []
-			for d in dive.divers():
-				names.append(d.display_name)
-			_text(Loc.t("planner_team", [", ".join(names), names.size()]))
-			if host:
-				_button(Loc.t("planner_diff_btn", [Loc.t("diff_" + GameState.settings.get("difficulty", "normal"))]), func() -> void:
-					GameState.cycle_difficulty()
-					_rebuild_overlay())
-				_text(Loc.t("planner_diff_" + str(GameState.settings.get("difficulty", "normal"))))
-				_button(Loc.t("planner_zone", [GameState.start_zone(), Biome.stage_label(GameState.start_zone())]), func() -> void:
-					GameState.cycle_start_zone()
-					_rebuild_overlay())
-				var sz := GameState.start_zone()
-				var sp := GameState.route_pick(4 if sz == 5 else sz)
-				_text(Biome.depths(Biome.of(sz, {4: sp}) if sz == 5 else sp) if sp != "auto" and sz > 1 else Loc.t("zone_depths_%d" % sz))
-				var rr := HBoxContainer.new()
-				rr.add_theme_constant_override("separation", 8)
-				_overlay_box.add_child(rr)
-				for stg in [2, 3, 4]:
-					var pick := GameState.route_pick(stg)
-					var rb := Button.new()
-					rb.text = Loc.t("planner_route", [stg, Loc.t("route_auto") if pick == "auto" else Biome.title(pick)])
-					if stg == 4 and pick != "auto":
-						rb.text += " → " + Biome.title(Biome.of(5, {4: pick}))
-					rb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-					rb.clip_text = true
-					rb.add_theme_font_size_override("font_size", 15)
-					rb.pressed.connect(func() -> void:
-						GameState.cycle_route(stg)
-						_rebuild_overlay())
-					rr.add_child(rb)
-				_text(Loc.t("planner_route_hint"))
-				var b := Button.new()
-				b.text = Loc.t("btn_start_dive")
-				b.custom_minimum_size = Vector2(0, 58)
-				b.add_theme_font_size_override("font_size", 26)
-				b.pressed.connect(func() -> void: _app().host_start_dive())
-				_overlay_box.add_child(b)
-			else:
-				_text(Loc.t("planner_wait"))
-			_button(Loc.t("btn_close"), _close_pause)
+			_planner(host)
 		"note":
 			_title(Loc.t("note_%s_t" % _note_id))
 			var body := _label(_overlay_box, 19)
@@ -802,7 +815,17 @@ func _rebuild_overlay() -> void:
 			_title(Loc.t("lost_title"))
 			_text(Loc.t(_death_cause) if _death_cause != "" else "")
 			_run_stats()
-			_host_or_wait(host, true)
+			# A lost team starts over from the lobby: a new dive, a new map.
+			if host:
+				var lb := Button.new()
+				lb.text = Loc.t("btn_new_lobby")
+				lb.custom_minimum_size = Vector2(0, 54)
+				lb.add_theme_font_size_override("font_size", 24)
+				lb.pressed.connect(func() -> void: _app().host_to_lobby())
+				_overlay_box.add_child(lb)
+			else:
+				_text(Loc.t("wait_host_lobby"))
+			_button(Loc.t("btn_leave"), func() -> void: _app().leave_to_menu())
 		"complete":
 			var zi: int = dive.zone.zone_index
 			if zi >= Zone.LAST_ZONE:
@@ -871,6 +894,74 @@ func _host_or_wait(host: bool, allow_retry: bool) -> void:
 	else:
 		_text(Loc.t("wait_host"))
 	_button(Loc.t("btn_leave"), func() -> void: _app().leave_to_menu())
+
+
+## The Dive Planner: the team, the four difficulties as cards (only the
+## host picks), what the picked one means, and the launch.
+const DIFF_COLORS := {"easy": Color(0.45, 0.9, 0.55), "normal": Color(0.45, 0.85, 1.0),
+		"hard": Color(1.0, 0.65, 0.3), "extreme": Color(1.0, 0.35, 0.3)}
+
+
+func _planner(host: bool) -> void:
+	_title(Loc.t("planner_title"))
+	var names: Array[String] = []
+	for d in dive.divers():
+		names.append(d.display_name)
+	var team := _label(_overlay_box, 17)
+	team.text = Loc.t("planner_team", [", ".join(names), names.size()])
+	team.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	team.modulate = Color(0.75, 0.85, 0.9)
+	if not host:
+		_text(Loc.t("planner_wait"))
+		_button(Loc.t("btn_close"), _close_pause)
+		return
+	var cur: String = GameState.settings.get("difficulty", "normal")
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	_overlay_box.add_child(row)
+	for id: String in GameState.DIFFICULTIES:
+		var col: Color = DIFF_COLORS[id]
+		var on := id == cur
+		var card := Button.new()
+		card.custom_minimum_size = Vector2(0, 150)
+		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		card.text = Loc.t("diff_" + id).to_upper() + "\n\n" + "\n".join(GameState.diff_lines(id))
+		card.add_theme_font_size_override("font_size", 15)
+		card.add_theme_color_override("font_color", col.lightened(0.3) if on else Color(0.75, 0.8, 0.85))
+		card.add_theme_color_override("font_hover_color", col.lightened(0.45))
+		for state in ["normal", "hover", "pressed", "focus"]:
+			var sb := StyleBoxFlat.new()
+			sb.bg_color = Color(col.darkened(0.75), 0.92) if on else Color(0.04, 0.07, 0.09, 0.85)
+			if state == "hover":
+				sb.bg_color = sb.bg_color.lightened(0.08)
+			sb.border_color = col if on or state in ["hover", "focus"] else Color(col, 0.35)
+			sb.set_border_width_all(3 if on else 1)
+			sb.set_corner_radius_all(10)
+			sb.content_margin_left = 10
+			sb.content_margin_right = 10
+			sb.content_margin_top = 12
+			sb.content_margin_bottom = 12
+			if state == "focus":
+				sb.draw_center = false
+			card.add_theme_stylebox_override(state, sb)
+		var pick := id
+		card.pressed.connect(func() -> void:
+			GameState.set_difficulty(pick)
+			Sfx.play("click", 1.1)
+			_rebuild_overlay())
+		row.add_child(card)
+	var desc := _label(_overlay_box, 18)
+	desc.text = Loc.t("planner_diff_" + cur)
+	desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	desc.modulate = (DIFF_COLORS[cur] as Color).lightened(0.4)
+	var b := Button.new()
+	b.text = Loc.t("btn_start_dive")
+	b.custom_minimum_size = Vector2(0, 58)
+	b.add_theme_font_size_override("font_size", 26)
+	b.pressed.connect(func() -> void: _app().host_start_dive())
+	_overlay_box.add_child(b)
+	_button(Loc.t("btn_close"), _close_pause)
 
 
 func _title(text: String) -> void:

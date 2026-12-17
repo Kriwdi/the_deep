@@ -8,7 +8,7 @@ extends RefCounted
 ## Entry -> how close (m) it must be to count as seen.
 const ENTRIES := {
 	"reef_fish": 10.0, "sardine": 10.0, "parrot": 10.0, "grouper": 10.0, "turtle": 14.0, "manta": 18.0,
-	"crab": 5.0, "urchin": 4.0, "jelly": 8.0, "moray": 6.0, "cave_fish": 8.0, "vent": 14.0,
+	"crab": 5.0, "urchin": 4.0, "air_station": 6.0, "jelly": 8.0, "moray": 6.0, "cave_fish": 8.0, "vent": 14.0,
 	"lure": 9.0, "leviathan": 90.0, "sentinel": 25.0,
 	"stinger": 6.0, "gas_pod": 7.0, "habitat": 25.0, "brinicle": 14.0, "icicle": 12.0, "drill_camp": 25.0, "warm_seep": 10.0,
 	"lava_crack": 8.0, "geyser": 12.0, "ember_cone": 30.0, "lander": 20.0, "fixed_line": 10.0, "rockfall": 10.0,

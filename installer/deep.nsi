@@ -37,6 +37,8 @@ VIAddVersionKey "ProductVersion" "${VERSION}"
 VIAddVersionKey "LegalCopyright" " "
 
 !define MUI_ABORTWARNING
+!define MUI_ICON "..\assets\icon\deep.ico"
+!define MUI_UNICON "..\assets\icon\deep.ico"
 !define MUI_FINISHPAGE_RUN "$INSTDIR\DEEP.exe"
 
 !ifdef UPDATE
@@ -88,15 +90,16 @@ Section "DEEP" SecMain
 !ifndef UPDATE
   File "${SRC}\DEEP.exe"
   File "${SRC}\DEEP_assets.pck"
+  File "..\assets\icon\deep.ico"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   CreateDirectory "$SMPROGRAMS\${APP}"
-  CreateShortcut "$SMPROGRAMS\${APP}\${APP}.lnk" "$INSTDIR\DEEP.exe"
+  CreateShortcut "$SMPROGRAMS\${APP}\${APP}.lnk" "$INSTDIR\DEEP.exe" "" "$INSTDIR\deep.ico" 0
   CreateShortcut "$SMPROGRAMS\${APP}\Uninstall ${APP}.lnk" "$INSTDIR\Uninstall.exe"
-  CreateShortcut "$DESKTOP\${APP}.lnk" "$INSTDIR\DEEP.exe"
+  CreateShortcut "$DESKTOP\${APP}.lnk" "$INSTDIR\DEEP.exe" "" "$INSTDIR\deep.ico" 0
   WriteRegStr HKCU "${REGKEY}" "DisplayName" "${APP}"
   WriteRegStr HKCU "${REGKEY}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
   WriteRegStr HKCU "${REGKEY}" "InstallLocation" "$INSTDIR"
-  WriteRegStr HKCU "${REGKEY}" "DisplayIcon" "$INSTDIR\DEEP.exe"
+  WriteRegStr HKCU "${REGKEY}" "DisplayIcon" "$INSTDIR\deep.ico"
   WriteRegDWORD HKCU "${REGKEY}" "NoModify" 1
   WriteRegDWORD HKCU "${REGKEY}" "NoRepair" 1
 !endif
@@ -108,6 +111,7 @@ Section "Uninstall"
   Delete "$INSTDIR\DEEP.exe"
   Delete "$INSTDIR\DEEP.pck"
   Delete "$INSTDIR\DEEP_assets.pck"
+  Delete "$INSTDIR\deep.ico"
   Delete "$INSTDIR\Uninstall.exe"
   RMDir "$INSTDIR"
   Delete "$SMPROGRAMS\${APP}\${APP}.lnk"

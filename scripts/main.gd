@@ -135,7 +135,30 @@ func _rpc_start_dive(d: Dictionary) -> void:
 	if dive and not dive.lobby and dive.zone and int(d.get("zone", 1)) == dive.zone.zone_index + 1:
 		_descend(d)
 		return
+	if int(d.get("zone", 1)) >= 1:
+		_launch(d)
+		return
 	_begin(d)
+
+
+var _loading: LoadingScreen
+
+
+## Into a dive from the lobby (or a restart, or joining one under way): the
+## loading screen covers the view, then the zone is built a step per frame
+## behind it, and the screen fades once the team can play.
+func _launch(d: Dictionary) -> void:
+	if _loading and is_instance_valid(_loading):
+		_loading.queue_free()
+	var ld := LoadingScreen.new()
+	ld.data = d
+	_loading = ld
+	add_child(ld)
+	await ld.covered
+	if not is_instance_valid(ld):
+		return
+	_begin(d, true)
+	ld.track(dive)
 
 
 var _descent: DescentTransition
@@ -156,7 +179,7 @@ func _descend(d: Dictionary) -> void:
 	add_child(_descent)
 
 
-func _begin(d: Dictionary) -> void:
+func _begin(d: Dictionary, staged: bool = false) -> void:
 	# Going deeper keeps the bag; anything else starts with a fresh one.
 	GameState.carry = {}
 	if dive and dive.local_diver and not dive.local_diver.dead and not dive.lobby and int(d.get("zone", 1)) == dive.zone.zone_index + 1:
@@ -168,9 +191,12 @@ func _begin(d: Dictionary) -> void:
 	dive = Dive.new()
 	dive.name = "Dive"
 	dive.data = d
+	dive.staged = staged
 	add_child(dive)
 
 
 func leave_to_menu() -> void:
+	if _loading and is_instance_valid(_loading):
+		_loading.queue_free()
 	Net.leave()
 	show_menu()

@@ -29,7 +29,7 @@ var _use_dur := 1.0
 ## How big each item looks in the hand.
 const SCOOTER_AT := Vector3(0.0, -0.4, -0.78)
 const HELD_SCALE := {"scooter": 1.0, "oxygen": 0.7, "battery": 0.7, "warmth": 0.8, "medkit": 0.5, "flare": 0.75,
-		"cell": 0.6, "coin": 0.9, "pearl": 0.8, "relic": 0.45}
+		"cell": 0.6, "coin": 0.9, "pearl": 0.8, "relic": 0.45, "chemlight": 0.9, "stim": 0.9, "seeker": 0.85}
 
 var _ph := 0.0
 var _stroke := 0.0  # same cycle as DiverRig.stroke_pose
@@ -296,6 +296,21 @@ func _use_target(i: int, u: float) -> Vector3:
 			keys = [[0.0, rest], [0.25, Vector3(0.12, -0.2, -0.38)], [0.5, Vector3(0.32, -0.08, -0.12)], [0.62, Vector3(0.08, -0.06, -0.75)], [1.0, rest]]
 			if i == 0:
 				keys = [[0.0, rest], [0.2, Vector3(0.0, -0.22, -0.4)], [0.35, Vector3(-0.2, -0.3, -0.42)], [1.0, rest]]
+		"chemlight":
+			# Bend it (both hands), shake it lit, let it drop ahead.
+			var shake2 := Vector3(sin(u * 55.0) * 0.025, cos(u * 47.0) * 0.02, 0)
+			keys = [[0.0, rest], [0.25, Vector3(0.04, -0.24, -0.38)], [0.4, Vector3(0.04, -0.25, -0.37)],
+					[0.7, Vector3(0.08, -0.2, -0.42) + shake2], [0.82, Vector3(0.12, -0.28, -0.6)], [1.0, rest]]
+			if i == 0:
+				keys = [[0.0, rest], [0.25, Vector3(-0.04, -0.24, -0.38)], [0.4, Vector3(-0.03, -0.25, -0.37)], [0.55, rest], [1.0, rest]]
+		"stim":
+			# Pull the cap, jab it into the thigh, hold, away.
+			keys = [[0.0, rest], [0.3, Vector3(0.12, -0.36, -0.36)], [0.5, Vector3(0.1, -0.58, -0.22)], [0.8, Vector3(0.1, -0.6, -0.22)], [1.0, rest]]
+			if i == 0:
+				keys = [[0.0, rest], [0.2, Vector3(0.0, -0.3, -0.38)], [0.35, Vector3(-0.18, -0.32, -0.4)], [1.0, rest]]
+		"seeker":
+			# Hold the sonar out in front, ping, read it, lower it.
+			keys = [[0.0, rest], [0.35, Vector3(0.02, -0.12, -0.5)], [0.85, Vector3(0.02, -0.13, -0.5)], [1.0, rest]]
 	if keys.is_empty():
 		return rest
 	for k in range(1, keys.size()):
@@ -333,7 +348,7 @@ func _update_held(delta: float) -> void:
 		_draw = move_toward(_draw, 1.0, delta * 3.5)
 	if _held:
 		# The item leaves the hand when it is used up (thrown, opened, ...).
-		var gone := _use_kind != "" and _use_t / _use_dur > (0.6 if _use_kind == "flare" else 0.85)
+		var gone := _use_kind != "" and _use_t / _use_dur > (0.6 if _use_kind == "flare" else 0.78 if _use_kind == "chemlight" else 0.85)
 		_held.visible = not gone
 		if _shown_kind == "scooter":
 			_held.position = SCOOTER_AT + Vector3(0, -(1.0 - _draw) * 0.35, 0)

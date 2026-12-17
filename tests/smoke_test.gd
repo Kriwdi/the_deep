@@ -144,8 +144,9 @@ func _lobby() -> void:
 	lv.hud.open_planner()
 	await wait(0.1)
 	check(lv.hud._overlay_kind == "planner" and lv.hud._overlay_box.get_child_count() >= 6, "the Dive Planner opens")
+	check(GameState.start_zone() == 1 and GameState.settings.route_picks.is_empty(), "the planner only sets the difficulty (start at the top, rolled route)")
 	main.host_start_dive()
-	var ok: bool = await wait_for(func() -> bool: return main.dive != null and main.dive != lv and not main.dive.lobby, 6.0)
+	var ok: bool = await wait_for(func() -> bool: return main.dive != null and main.dive != lv and not main.dive.lobby and main.dive.ready_done, 90.0)
 	check(ok and main.dive.zone.zone_index == GameState.start_zone(), "the planner launches the dive in the start zone")
 	await wait(1.0)
 	check(Sfx._music_name == "music_z%d" % main.dive.zone.zone_index and Sfx._music[Sfx._music_on].stream != null,
@@ -438,6 +439,9 @@ func _run() -> void:
 			"the run log has the diver's depth track and death (%d pts)" % (tr.pts.size() if tr else 0))
 	var graphs := dv.hud._overlay_box.get_children().filter(func(c) -> bool: return c is DepthGraph)
 	check(graphs.size() == 1, "the team-lost screen shows the depth graph")
+	var texts: Array = dv.hud._overlay_box.get_children().filter(func(c) -> bool: return c is Button).map(func(c) -> String: return (c as Button).text)
+	check(Loc.t("btn_new_lobby") in texts and not Loc.t("btn_retry") in texts and not Loc.t("btn_new_dive") in texts,
+			"a lost team can only start over from the lobby")
 	main.leave_to_menu()
 	await wait(0.5)
 	check(main.dive == null and main.menu.visible, "leaving returns to the main menu")
@@ -519,6 +523,32 @@ func _run() -> void:
 	check(d.needs("medkit") and not d.needs("battery"), "a hurt diver needs a medkit")
 	d.net_treat("medkit", "Tester")
 	check(d.health >= 89.0, "a teammate's medkit heals (%.0f)" % d.health)
+	# New kit: stim shot, hand sonar, light stick.
+	d.add_item("stim")
+	d.stamina = 10.0
+	d.exhausted = true
+	d.use_item("stim")
+	check(d.stamina >= 99.0 and not d.exhausted and d.stim_t > 0.0, "a stim shot restores stamina")
+	d.add_item("seeker")
+	d.use_item("seeker")
+	check(d.seek_t > 0.0 and d.item_count("seeker") == 0, "the hand sonar pings (%d contacts)" % d.seek_hits.size())
+	d.add_item("chemlight")
+	d.use_item("chemlight")
+	await wait(0.3)
+	check(z.find_children("*", "ChemLight", true, false).size() > 0, "a light stick drops and glows")
+	# Air stations stand where the air is far apart; one refills the tank.
+	if z.air_stations.size() > 0:
+		var keep2 := d.global_position
+		var st: Node3D = z.air_stations[0]
+		d.global_position = st.global_position + Vector3(1.6, 1.0, 0)
+		d.oxygen = 50.0
+		await wait(1.0)
+		check(d.oxygen > 52.0, "an air station refills the tank (%.0f)" % d.oxygen)
+		d.global_position = keep2
+	var stretch := 0.0
+	for sk: Dictionary in AirBudget.stretches(z):
+		stretch = maxf(stretch, float(sk.length))
+	check(stretch <= 420.0, "no stretch of the way without air is too long (%.0f m, %d stations)" % [stretch, z.air_stations.size()])
 	check(z.arrival_beacon != null and not z.arrival_beacon.on and dv.atmosphere.murk >= 0.99, "silt hides Zone 2 until the arrival buoy is on")
 	check(z.arrival_beacon != null and z.arrival_beacon.global_position.distance_to(z.supply_crate.global_position) < 2.5, "the buoy stands by the supply case")
 	check(z.arrival_beacon != null and z.arrival_beacon.get_prompt() != "", "the buoy can be switched on")

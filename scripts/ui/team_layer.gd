@@ -11,6 +11,8 @@ const EDGE := 56.0
 const FAR := 15.0
 const REMAINS_RANGE := 70.0
 const ALERT_GAP := 25.0
+const SEEK_COLORS := {"crate": Color(1.0, 0.85, 0.4), "mimic": Color(1.0, 0.3, 0.25), "cell": Color(0.3, 0.95, 1.0),
+		"relic": Color(1.0, 0.75, 0.3), "oxygen": Color(0.55, 0.9, 1.0), "station": Color(0.45, 1.0, 0.55)}
 
 var dive: Dive
 var hud: Node
@@ -82,6 +84,28 @@ func _draw() -> void:
 			_text(font, sp + Vector2(0, 40.0), sos, 19, Color(1.0, 0.55, 0.45), vs)
 		if txt != "":
 			_text(font, sp + Vector2(0, -18.0 if not inside else 18.0), txt, 16, col, vs)
+	# Hand sonar contacts (the local diver's last ping).
+	var me: Diver = dive.local_diver
+	if me and me.seek_t > 0.0:
+		var fade := clampf(me.seek_t / 3.0, 0.0, 1.0)
+		for h: Dictionary in me.seek_hits:
+			var n: Node3D = h.node
+			if not is_instance_valid(n):
+				continue
+			if n is LootCrate and (n as LootCrate).opened:
+				continue
+			var hp := n.global_position + Vector3.UP * 0.5
+			if cam.is_position_behind(hp):
+				continue
+			var p := cam.unproject_position(hp)
+			var kind: String = h.kind
+			var hc: Color = SEEK_COLORS.get(kind, Color.WHITE)
+			hc.a = fade * (0.75 + 0.25 * pulse)
+			var r := 9.0
+			draw_polyline(PackedVector2Array([p + Vector2(0, -r), p + Vector2(r, 0), p + Vector2(0, r), p + Vector2(-r, 0), p + Vector2(0, -r)]), hc, 2.0, true)
+			draw_circle(p, 2.5, hc)
+			var hd := cam.global_position.distance_to(hp)
+			_text(font, p + Vector2(0, 26.0), "%s · %d m" % [Loc.t("seek_" + kind), int(round(hd))], 14, hc, vs)
 	# Fallen teammates' remains, close by.
 	for r in (dive.zone.get_children() if dive.zone else []):
 		if not r is Remains:
