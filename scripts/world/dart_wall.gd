@@ -27,13 +27,27 @@ var _clicked := -1
 func _ready() -> void:
 	Logbook.tag(self, "dart_wall")
 	var st := MeshLib.begin()
-	var stone := Color(0.6, 0.58, 0.52)
+	var stone := Color(0.43, 0.42, 0.37)
 	var hw := width * 0.5
 	for s: float in [-1.0, 1.0]:
-		MeshLib.box_into(st, Vector3(s * (hw + 0.2), 2.6, 0), Vector3(0.35, 2.6, 1.4), stone)
-		MeshLib.box_into(st, Vector3(s * (hw + 0.2), 5.3, 0), Vector3(0.45, 0.2, 1.6), stone.darkened(0.2))
+		var x := s * (hw + 0.2)
+		MeshLib.rounded_box_into(st, Vector3(x, 2.6, 0), Vector3(0.35, 2.6, 1.4), 0.12, stone)
+		MeshLib.rounded_box_into(st, Vector3(x, 5.3, 0), Vector3(0.45, 0.2, 1.6), 0.1, stone.darkened(0.2))
+		MeshLib.rounded_box_into(st, Vector3(x, 0.15, 0), Vector3(0.45, 0.15, 1.55), 0.1, stone.darkened(0.15))
+		# Each dart mouth sits in a carved, lipped ring on the inner face.
+		var fx := s * (hw - 0.15)
+		for r in ROWS.size():
+			for zz in [-0.6, 0.0, 0.6]:
+				var ring := []
+				for k in 13:
+					var a := TAU * k / 12.0
+					ring.append(Vector3(fx, ROWS[r] + sin(a) * 0.17, zz + cos(a) * 0.17))
+				MeshLib.tube_into(st, ring, ring.map(func(_q: Vector3) -> float: return 0.04), 5, stone.lightened(0.08), stone.lightened(0.08), false)
+		# A worn band of glyph-like grooves between the rows.
+		for gy in [0.4, 1.45, 2.55, 3.65, 4.75]:
+			MeshLib.tube_into(st, [Vector3(fx, gy, -1.2), Vector3(fx, gy, 1.2)], [0.025, 0.025], 4, stone.darkened(0.3))
 	var mi := MeshInstance3D.new()
-	mi.mesh = MeshLib.finish(st, false)
+	mi.mesh = MeshLib.finish(st, true)
 	mi.material_override = LostCity.stone_mat()
 	mi.visibility_range_end = 120.0
 	add_child(mi)

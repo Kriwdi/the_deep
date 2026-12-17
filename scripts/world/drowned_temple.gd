@@ -44,7 +44,7 @@ func roof(rf: RockRoof) -> void:
 
 
 func tint(p: Vector3) -> Color:
-	var stone := Color(0.6, 0.57, 0.5).lerp(Color(0.72, 0.68, 0.58), smoothstep(-0.5, 0.5, z._noise.get_noise_2d(p.x * 0.05, p.z * 0.05)))
+	var stone := Color(0.43, 0.41, 0.36).lerp(Color(0.52, 0.49, 0.42), smoothstep(-0.5, 0.5, z._noise.get_noise_2d(p.x * 0.05, p.z * 0.05)))
 	# Courses of masonry on the walls: a darker band every 1.2 m.
 	var course := absf(fposmod(p.y, 1.2) - 0.6) / 0.6
 	stone = stone.darkened(smoothstep(0.85, 1.0, course) * 0.18)
@@ -141,7 +141,7 @@ func _gate(id: String, t: float) -> void:
 		if top - q.y < 3.0:
 			continue
 		column(root, q - p, top - q.y, 1.0)
-	BuildKit.box(root, Vector3(0, top + 0.6 - p.y, 0), Vector3(1.6, 1.2, w * 2.0 + 3.4), Color(0.6, 0.56, 0.48),
+	BuildKit.box(root, Vector3(0, top + 0.6 - p.y, 0), Vector3(1.6, 1.2, w * 2.0 + 3.4), Color(0.43, 0.40, 0.35),
 			Vector3(0, atan2(side.x, side.z), 0), false)
 	Logbook.tag(root, "temple_gate")
 	_brazier(z._floor(p + side * (w - 1.2) + dir * 2.0))
@@ -155,7 +155,7 @@ func _reliquary() -> void:
 	var b: Dictionary = z.layout.basin("ruins")
 	var c: Vector2 = b.c
 	var ctr := z._floor(Vector3(c.x, 0, c.y))
-	var altar := BuildKit.box(z, ctr + Vector3(0, 0.6, 0), Vector3(3.0, 1.2, 1.8), Color(0.66, 0.62, 0.52))
+	var altar := BuildKit.box(z, ctr + Vector3(0, 0.6, 0), Vector3(3.0, 1.2, 1.8), Color(0.48, 0.45, 0.37))
 	altar.rotation.y = rng.randf() * TAU
 	BuildKit.box(altar, Vector3(0, 0.7, 0), Vector3(3.3, 0.2, 2.1), Color(0.5, 0.46, 0.38), Vector3.ZERO, false)
 	z.add_crate(ctr + Vector3(0, 1.2, 0), LootCrate.STRONG, ["relic", "relic", "medkit"])
@@ -232,7 +232,7 @@ func column(parent: Node, p: Vector3, h: float, r: float) -> void:
 	if h < 1.5:
 		return
 	var st := MeshLib.begin()
-	var stone := Color(0.66, 0.62, 0.54)
+	var stone := Color(0.48, 0.45, 0.39)
 	# A turned column: a moulded round base, a tapering shaft with
 	# flutes, a flared capital under a soft-edged abacus.
 	var dk := stone.darkened(0.15)
@@ -270,7 +270,7 @@ func statue(p: Vector3, yaw: float) -> void:
 	root.rotation.y = yaw
 	z.add_child(root)
 	var st := MeshLib.begin()
-	var stone := Color(0.62, 0.6, 0.52).lerp(Color(0.45, 0.55, 0.45), rng.randf() * 0.4)
+	var stone := Color(0.45, 0.43, 0.37).lerp(Color(0.45, 0.55, 0.45), rng.randf() * 0.4)
 	MeshLib.box_into(st, Vector3(0, 0.6, 0), Vector3(0.9, 0.6, 0.9), stone.darkened(0.2))
 	MeshLib.tube_into(st, [Vector3(0, 1.2, 0), Vector3(0, 2.6, 0), Vector3(0, 3.6, 0)], [0.55, 0.6, 0.45], 9, stone)
 	MeshLib.sphere_into(st, Vector3(0, 4.05, 0), Vector3(0.34, 0.4, 0.36), stone, 9, 6)
@@ -326,7 +326,7 @@ func rubble(st: SurfaceTool, p: Vector3, n: int) -> void:
 		var q := Vector3(rng.randf_range(-2.0, 2.0), 0, rng.randf_range(-2.0, 2.0))
 		q.y = z.floor_height(p.x + q.x, p.z + q.z) - p.y + 0.15
 		var s := Vector3(rng.randf_range(0.3, 0.7), rng.randf_range(0.2, 0.4), rng.randf_range(0.3, 0.6))
-		MeshLib.box_into(st, p + q, s, Color(0.62, 0.58, 0.5).darkened(rng.randf() * 0.2),
+		MeshLib.box_into(st, p + q, s, Color(0.45, 0.42, 0.36).darkened(rng.randf() * 0.2),
 				Basis.from_euler(Vector3(rng.randf_range(-0.3, 0.3), rng.randf() * TAU, rng.randf_range(-0.3, 0.3))))
 
 
@@ -513,7 +513,7 @@ func detail_scene(p: Vector3, along_dir: Vector3, side: float) -> void:
 			var q := Vector3(rng.randf_range(-2.5, 2.5), 0, rng.randf_range(-2.5, 2.5))
 			q.y = z.floor_height(p.x + q.x, p.z + q.z) - p.y + 0.2
 			MeshLib.box_into(local, q, Vector3(rng.randf_range(0.3, 0.8), rng.randf_range(0.2, 0.5), rng.randf_range(0.3, 0.7)),
-					Color(0.62, 0.58, 0.5).darkened(rng.randf() * 0.2), Basis.from_euler(Vector3(rng.randf_range(-0.3, 0.3), rng.randf() * TAU, rng.randf_range(-0.3, 0.3))))
+					Color(0.45, 0.42, 0.36).darkened(rng.randf() * 0.2), Basis.from_euler(Vector3(rng.randf_range(-0.3, 0.3), rng.randf() * TAU, rng.randf_range(-0.3, 0.3))))
 		var mi := MeshInstance3D.new()
 		mi.mesh = MeshLib.finish(local, false)
 		mi.material_override = LostCity.stone_mat()

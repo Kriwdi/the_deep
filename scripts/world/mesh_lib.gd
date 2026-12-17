@@ -136,6 +136,28 @@ static func fin_into(st: SurfaceTool, pts: Array, col: Color, edge: Color = Colo
 		_tri(st, pts[0], pts[i + 1], pts[i], col, edge, edge)
 
 
+## A low, irregular blob lying on the floor (a pool, a mat, a puddle of
+## ice): a wavy outline instead of a polygon, domed to `h` in the middle.
+## `seed` shapes the outline; `edge` tints the rim.
+static func puddle_into(st: SurfaceTool, c: Vector3, rx: float, rz: float, h: float, col: Color, seed: float,
+		edge: Color = Color(-1, 0, 0), segs: int = 24) -> void:
+	if edge.r < 0.0:
+		edge = col
+	var outer: Array[Vector3] = []
+	var inner: Array[Vector3] = []
+	for k in segs:
+		var a := TAU * k / segs
+		var w := 1.0 + 0.18 * sin(a * 3.0 + seed) + 0.1 * sin(a * 5.0 + seed * 2.3) + 0.06 * sin(a * 9.0 + seed * 0.7)
+		outer.append(c + Vector3(cos(a) * rx * w, 0.0, sin(a) * rz * w))
+		inner.append(c + Vector3(cos(a) * rx * w * 0.6, h * 0.8, sin(a) * rz * w * 0.6))
+	var top := c + Vector3(0, h, 0)
+	for k in segs:
+		var n := (k + 1) % segs
+		_tri(st, top, inner[k], inner[n], col, col, col)
+		_tri(st, inner[k], outer[k], outer[n], col, edge, edge)
+		_tri(st, inner[k], outer[n], inner[n], col, edge, col)
+
+
 ## A box with chamfered edges and corners (never a raw cube): the bevel is a
 ## fifth of the smallest half extent, at most 0.25 m. Finished smooth, the
 ## chamfers shade as rounded edges.

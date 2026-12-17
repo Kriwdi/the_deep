@@ -109,6 +109,26 @@ func _habitat() -> void:
 		for zz: float in [-4.0, 0.0, 4.0]:
 			MeshLib.tube_into(st, [Vector3(sx * 1.2, 1.6, zz), Vector3(sx * 2.3, -0.4, zz)], [0.12, 0.1], 6, Color(0.45, 0.42, 0.35))
 			MeshLib.box_into(st, Vector3(sx * 2.3, -0.35, zz), Vector3(0.45, 0.08, 0.45), Color(0.4, 0.38, 0.32))
+	# Hull frames every two metres, a pipe run along each flank and a
+	# viewing dome at the bow (decoration: its own random stream).
+	var deco := RandomNumberGenerator.new()
+	deco.seed = z.seed_value * 31 + 7
+	for i in 7:
+		var zz := -5.0 + i * (10.0 / 6.0)
+		var ring := []
+		for k in 21:
+			var a := TAU * k / 20.0
+			ring.append(Vector3(cos(a) * 1.96, 3.0 + sin(a) * 1.96, zz))
+		MeshLib.tube_into(st, ring, ring.map(func(_q: Vector3) -> float: return 0.07), 5, hull.darkened(0.3), hull.darkened(0.3), false)
+	for sx: float in [-1.0, 1.0]:
+		MeshLib.tube_into(st, [Vector3(sx * 1.75, 4.2, -5.0), Vector3(sx * 1.92, 3.9, 0.0), Vector3(sx * 1.75, 4.2, 5.0)], [0.08, 0.08, 0.08], 6, Color(0.5, 0.48, 0.42))
+	MeshLib.sphere_into(st, Vector3(0, 3.0, -6.0), Vector3(1.05, 1.05, 0.55), Color(0.55, 0.75, 0.8), 14, 8)
+	# Fouling: barnacle crusts and weed tufts on the upper hull.
+	for k in 40:
+		var a := deco.randf_range(0.15, PI - 0.15)
+		var zz := deco.randf_range(-5.2, 5.2)
+		var q := Vector3(cos(a) * 1.9, 3.0 + sin(a) * 1.9, zz)
+		MeshLib.sphere_into(st, q, Vector3.ONE * deco.randf_range(0.05, 0.12), Color(0.55, 0.52, 0.45).darkened(deco.randf() * 0.3), 5, 3)
 	# Conning tower with the entry hatch, and the moon pool trunk below.
 	MeshLib.tube_into(st, [Vector3(0, 4.6, 2.5), Vector3(0, 5.8, 2.5)], [0.75, 0.75], 12, hull.darkened(0.1))
 	MeshLib.tube_into(st, [Vector3(0, 1.2, -1.5), Vector3(0, 0.4, -1.5)], [0.7, 0.75], 12, hull.darkened(0.25))
@@ -120,6 +140,13 @@ func _habitat() -> void:
 	mi.mesh = MeshLib.finish(st, true)
 	mi.material_override = SeaLife.textured_mat("painted_metal_shutter", "", 0.5, 0.45, 0.4)
 	root.add_child(mi)
+	for k in 5:
+		var w := MeshInstance3D.new()
+		w.mesh = SeaLife.kelp_mesh(k % 4, deco.randf_range(2.5, 4.0))
+		w.material_override = SeaLife.creature_mat(2, {"amp": 0.25, "speed": 0.8, "height": 3.0, "sheen": 0.15})
+		w.position = Vector3(deco.randf_range(-1.2, 1.2), 4.8, deco.randf_range(-4.5, 4.5))
+		w.visibility_range_end = 90.0
+		root.add_child(w)
 	# Portholes: little lit discs along both sides.
 	var glass := BuildKit.mat(Color(1.0, 0.85, 0.55), 3.0)
 	for sx: float in [-1.0, 1.0]:

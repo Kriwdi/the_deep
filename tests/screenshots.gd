@@ -67,6 +67,13 @@ func _ready() -> void:
 		_run()
 
 
+## Review shots skip the arrival silt (the `descent` mode shows it).
+func _clear_murk(dv: Dive) -> void:
+	if dv.zone.arrival_beacon and not dv.zone.arrival_beacon.on:
+		dv.zone.arrival_beacon.switch_on(false)
+		dv.atmosphere.murk = 0.0
+
+
 func frames(n: int) -> void:
 	for i in n:
 		await get_tree().process_frame
@@ -102,6 +109,7 @@ func _run() -> void:
 	var dv: Dive = main.dive
 	var d: Diver = dv.local_diver
 	var z: Zone = dv.zone
+	_clear_murk(dv)
 	dv.hud._help.visible = false
 	dv.atmosphere.time_of_day = 0.42
 	await shot("01_start_surface")
@@ -256,6 +264,7 @@ func _run_creatures() -> void:
 	var dv: Dive = main.dive
 	var d: Diver = dv.local_diver
 	var z: Zone = dv.zone
+	_clear_murk(dv)
 	dv.hud.visible = false
 	var lag: Vector2 = z.layout.basin("lagoon").c
 	var base := z._floor(Vector3(lag.x, 0, lag.y)) + Vector3(0, 2.0, 0)
@@ -347,6 +356,7 @@ func _run_fp() -> void:
 	var dv: Dive = main.dive
 	var d: Diver = dv.local_diver
 	var z: Zone = dv.zone
+	_clear_murk(dv)
 	dv.hud._help.visible = false
 	# The start pack on the boat's deck.
 	var sc: LootCrate = z.supply_crate
@@ -426,6 +436,7 @@ func _run_surface() -> void:
 	var dv: Dive = main.dive
 	var d: Diver = dv.local_diver
 	var z: Zone = dv.zone
+	_clear_murk(dv)
 	dv.hud.visible = false
 	d.process_mode = Node.PROCESS_MODE_DISABLED
 	d.visible = false
@@ -523,6 +534,7 @@ func _run_zone3() -> void:
 	var dv: Dive = main.dive
 	var d: Diver = dv.local_diver
 	var z: Zone = dv.zone
+	_clear_murk(dv)
 	dv.hud._help.visible = false
 	var lay: ZoneLayout = z.layout
 	var sp := d.global_position
@@ -581,6 +593,7 @@ func _run_zone4() -> void:
 	var dv: Dive = main.dive
 	var d: Diver = dv.local_diver
 	var z: Zone = dv.zone
+	_clear_murk(dv)
 	dv.hud._help.visible = false
 	var lay: ZoneLayout = z.layout
 	var sp := d.global_position
@@ -662,6 +675,7 @@ func _run_zone5() -> void:
 	var dv: Dive = main.dive
 	var d: Diver = dv.local_diver
 	var z: Zone = dv.zone
+	_clear_murk(dv)
 	dv.hud._help.visible = false
 	var lay: ZoneLayout = z.layout
 	var sp := d.global_position
@@ -735,6 +749,7 @@ func _run_zone2() -> void:
 	var dv: Dive = main.dive
 	var d: Diver = dv.local_diver
 	var z: Zone = dv.zone
+	_clear_murk(dv)
 	dv.hud._help.visible = false
 	var lay: ZoneLayout = z.layout
 	var sp := d.global_position
@@ -827,6 +842,7 @@ func _run_hatch() -> void:
 	var dv: Dive = main.dive
 	var d: Diver = dv.local_diver
 	var z: Zone = dv.zone
+	_clear_murk(dv)
 	dv.hud._help.visible = false
 	var hatch: ExitHatch = z.exit_hatch
 	var fwd := hatch.global_transform.basis.z
@@ -898,6 +914,7 @@ func _run_spirit() -> void:
 	var dv: Dive = main.dive
 	var d: Diver = dv.local_diver
 	var z: Zone = dv.zone
+	_clear_murk(dv)
 	dv.hud._help.visible = false
 	dv.atmosphere.time_of_day = 0.42
 	# A fallen teammate (remote copy) whose spirit follows us.
@@ -1100,6 +1117,7 @@ func _run_camps() -> void:
 		var dv: Dive = main.dive
 		var d: Diver = dv.local_diver
 		var z: Zone = dv.zone
+		_clear_murk(dv)
 		dv.hud._help.visible = false
 		var b: Dictionary = z.layout.basin("side_0")
 		var c: Vector2 = b.c
@@ -1129,6 +1147,7 @@ func _run_route(zones: Array) -> void:
 		var dv: Dive = main.dive
 		var d: Diver = dv.local_diver
 		var z: Zone = dv.zone
+		_clear_murk(dv)
 		dv.hud._help.visible = false
 		d.mode = Diver.Mode.SWIM
 		d.set_flashlight(zi > 1)
@@ -1160,6 +1179,7 @@ func _run_detail(zones: Array) -> void:
 		var dv: Dive = main.dive
 		var d: Diver = dv.local_diver
 		var z: Zone = dv.zone
+		_clear_murk(dv)
 		dv.hud._help.visible = false
 		d.mode = Diver.Mode.SWIM
 		d.set_flashlight(zi > 1)
@@ -1182,6 +1202,7 @@ func _run_stroke() -> void:
 	var dv: Dive = main.dive
 	var d: Diver = dv.local_diver
 	var z: Zone = dv.zone
+	_clear_murk(dv)
 	dv.hud._help.visible = false
 	var bp := z.route_point(0.1)
 	bp.y = z.floor_height(bp.x, bp.z) + 4.0
@@ -1500,6 +1521,7 @@ func _run_world(w: String) -> void:
 	var dv: Dive = main.dive
 	var d: Diver = dv.local_diver
 	var z: Zone = dv.zone
+	_clear_murk(dv)
 	dv.hud._help.visible = false
 	var sp := d.global_position
 	place(d, sp, z.spawn_yaw, -0.1)

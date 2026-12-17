@@ -38,8 +38,8 @@ func _ready() -> void:
 		var side := (b - a).cross(Vector3.UP).normalized()
 		var wa := 0.25 + 0.2 * sin(i * 1.7 + seed_value)
 		var wb := 0.25 + 0.2 * sin((i + 1) * 1.7 + seed_value)
-		var hot := Color(1.0, 0.55, 0.12)
-		var hotter := Color(1.0, 0.85, 0.35)
+		var hot := Color(0.55, 0.1, 0.02)  # cooling lips: dull red
+		var hotter := Color(1.0, 0.62, 0.18)  # the molten seam
 		st.set_color(hot)
 		st.add_vertex(a - side * wa + Vector3(0, 0.03, 0))
 		st.set_color(hotter)
@@ -75,7 +75,7 @@ func _ready() -> void:
 	gm.vertex_color_use_as_albedo = true
 	gm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	gm.cull_mode = BaseMaterial3D.CULL_DISABLED
-	gm.albedo_color = Color(1.6, 1.2, 1.0)
+	gm.albedo_color = Color(1.0, 0.8, 0.7)
 	glow.material_override = gm
 	_gm = gm
 	glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -149,7 +149,7 @@ func _process(delta: float) -> void:
 		heat = 1.0 + k * 0.35 + 0.08 * sin(t * 30.0)
 	elif st == 2:
 		heat = 1.5 - k * 0.5
-	_gm.albedo_color = Color(1.6, 1.2, 1.0) * heat
+	_gm.albedo_color = Color(1.0, 0.8, 0.7) * heat
 	for l in _lights:
 		l.light_energy = 1.4 * heat
 	var d := WorldBuilder.local_diver(get_tree())

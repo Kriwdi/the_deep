@@ -18,10 +18,10 @@ func look() -> void:
 	z.tint_depth = 260.0
 	z.strain_free_depth = 160.0
 	z.light_offset = 200.0
-	z.ambient_light = 0.75
-	z.ambient_tint = Color(0.75, 0.38, 0.22, 1.0)
-	z.water_shallow = Color(0.3, 0.13, 0.08)
-	z.water_deep = Color(0.12, 0.04, 0.025)
+	z.ambient_light = 0.95
+	z.ambient_tint = Color(0.8, 0.42, 0.26, 1.0)
+	z.water_shallow = Color(0.26, 0.14, 0.1)
+	z.water_deep = Color(0.1, 0.05, 0.035)
 	z.fog_scale = 0.6
 	z.jelly_mult = 0.25
 	z.urchin_mult = 0.3
@@ -96,13 +96,52 @@ func _magma_lake() -> void:
 	root.position = p
 	root.rotation = Vector3(0.12, rng.randf() * TAU, -0.08)
 	z.add_child(root)
+	# A deep lander: a pressure sphere in a tubular cage on a skid ring,
+	# thruster pods, a folded sample arm and a floodlight bar; scorched
+	# underneath, one leg buckled where it came down hard.
 	var st := MeshLib.begin()
-	MeshLib.sphere_into(st, Vector3(0, 2.2, 0), Vector3(1.6, 1.3, 1.6), Color(0.85, 0.8, 0.7), 14, 8)
-	MeshLib.box_into(st, Vector3(0, 1.2, 0), Vector3(1.8, 0.2, 1.8), Color(0.8, 0.5, 0.15))
+	var hull := Color(0.86, 0.8, 0.7)
+	var frame := Color(0.85, 0.48, 0.14)
+	var steel := Color(0.45, 0.45, 0.43)
+	MeshLib.sphere_into(st, Vector3(0, 2.2, 0), Vector3(1.4, 1.35, 1.4), hull, 16, 10)
+	MeshLib.sphere_into(st, Vector3(0, 1.4, 0), Vector3(1.1, 0.5, 1.1), Color(0.2, 0.17, 0.15), 14, 5)
+	# The hatch ring on top and the viewport.
+	MeshLib.tube_into(st, [Vector3(0, 3.45, 0), Vector3(0, 3.7, 0)], [0.5, 0.5], 14, steel)
+	MeshLib.tube_into(st, [Vector3(0, 2.35, 1.25), Vector3(0, 2.4, 1.48)], [0.42, 0.38], 14, steel)
+	MeshLib.sphere_into(st, Vector3(0, 2.4, 1.48), Vector3(0.36, 0.36, 0.12), Color(0.1, 0.15, 0.2), 12, 5)
+	# Cage: eight uprights between two rings.
+	var lo := []
+	var hi := []
+	for k in 17:
+		var a := TAU * k / 16.0
+		lo.append(Vector3(cos(a) * 1.75, 1.05, sin(a) * 1.75))
+		hi.append(Vector3(cos(a) * 1.55, 3.3, sin(a) * 1.55))
+	MeshLib.tube_into(st, lo, lo.map(func(_q: Vector3) -> float: return 0.09), 6, frame, frame, false)
+	MeshLib.tube_into(st, hi, hi.map(func(_q: Vector3) -> float: return 0.07), 6, frame, frame, false)
+	for k in 8:
+		var a := TAU * k / 8.0
+		MeshLib.tube_into(st, [Vector3(cos(a) * 1.75, 1.05, sin(a) * 1.75), Vector3(cos(a) * 1.85, 2.2, sin(a) * 1.85), Vector3(cos(a) * 1.55, 3.3, sin(a) * 1.55)],
+				[0.07, 0.07, 0.07], 6, frame)
+	# Thruster pods on four sides.
+	for k in 4:
+		var a := TAU * k / 4.0 + PI / 4.0
+		var o := Vector3(cos(a), 0, sin(a))
+		MeshLib.tube_into(st, [o * 1.95 + Vector3(0, 2.9, 0), o * 1.95 + Vector3(0, 2.1, 0)], [0.24, 0.2], 10, hull.darkened(0.15))
+		MeshLib.tube_into(st, [o * 1.95 + Vector3(0, 2.1, 0), o * 1.95 + Vector3(0, 1.9, 0)], [0.17, 0.22], 10, steel.darkened(0.4))
+	# Legs with round feet; the fourth one buckled.
 	for k in 4:
 		var a2 := TAU * k / 4.0 + 0.4
-		MeshLib.tube_into(st, [Vector3(cos(a2) * 1.4, 1.2, sin(a2) * 1.4), Vector3(cos(a2) * 2.4, -0.1, sin(a2) * 2.4)], [0.09, 0.07], 6, Color(0.5, 0.5, 0.5))
-	MeshLib.sphere_into(st, Vector3(0, 2.4, 1.45), Vector3(0.5, 0.5, 0.2), Color(0.1, 0.15, 0.2), 10, 5)
+		var top := Vector3(cos(a2) * 1.5, 1.1, sin(a2) * 1.5)
+		var foot := Vector3(cos(a2) * 2.4, -0.1, sin(a2) * 2.4)
+		var knee := (top + foot) * 0.5 + (Vector3(cos(a2), 0.6, sin(a2)) * 0.5 if k == 3 else Vector3.ZERO)
+		MeshLib.tube_into(st, [top, knee, foot], [0.1, 0.085, 0.07], 7, steel)
+		MeshLib.tube_into(st, [foot + Vector3(0, -0.02, 0), foot + Vector3(0, 0.1, 0)], [0.32, 0.26], 10, steel.darkened(0.2))
+	# Floodlight bar and a folded sample arm with its basket.
+	MeshLib.tube_into(st, [Vector3(-0.9, 3.55, 1.1), Vector3(0.9, 3.55, 1.1)], [0.06, 0.06], 6, steel)
+	for x in [-0.7, 0.0, 0.7]:
+		MeshLib.tube_into(st, [Vector3(x, 3.55, 1.1), Vector3(x, 3.5, 1.35)], [0.11, 0.13], 8, steel.darkened(0.3))
+	MeshLib.tube_into(st, [Vector3(1.2, 1.4, 1.1), Vector3(1.6, 1.9, 1.6), Vector3(1.1, 1.3, 2.0)], [0.08, 0.07, 0.06], 7, frame.darkened(0.2))
+	MeshLib.tube_into(st, [Vector3(0.6, 1.0, 1.9), Vector3(1.4, 1.0, 1.9)], [0.25, 0.25], 6, Color(0.3, 0.3, 0.28), Color(0.3, 0.3, 0.28), true)
 	var mi := MeshInstance3D.new()
 	mi.mesh = MeshLib.finish(st, true)
 	mi.material_override = SeaLife.textured_mat("painted_metal_shutter", "", 0.5, 0.45, 0.4)
@@ -119,7 +158,7 @@ func _magma_lake() -> void:
 	lamp.light_color = Color(0.7, 0.9, 1.0)
 	lamp.light_energy = 1.2
 	lamp.omni_range = 8.0
-	lamp.position = Vector3(0, 2.6, 2.2)
+	lamp.position = Vector3(0, 3.4, 1.7)
 	root.add_child(lamp)
 	z.blocked.append(Vector3(p.x, p.z, 5.0))
 	var fwd := Vector3(side.x, 0, side.y)

@@ -23,14 +23,8 @@ func _ready() -> void:
 	surf.bottom_radius = radius
 	surf.height = 0.05
 	surf.radial_segments = 48
-	var m := StandardMaterial3D.new()
-	m.albedo_color = Color(0.06, 0.1, 0.1)
-	m.metallic = 0.7
-	m.roughness = 0.03
-	m.emission_enabled = true
-	m.emission = Color(0.12, 0.3, 0.26)
-	m.emission_energy_multiplier = 0.5
-	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://shaders/brine_surface.gdshader")
 	var mi := MeshInstance3D.new()
 	mi.mesh = surf
 	mi.material_override = m

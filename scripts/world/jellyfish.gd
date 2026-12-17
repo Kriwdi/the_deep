@@ -40,7 +40,13 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	# Shared wall clock: all players see the jellyfish in the same place.
 	_t = fmod(Time.get_unix_time_from_system(), 100000.0) + phase
-	position = _base + Vector3(cos(_t * 0.25) * drift, sin(_t * 1.1) * 0.6, sin(_t * 0.25) * drift)
+	# Each squeeze of the bell (jelly shader, engine clock) jets it up a
+	# little; between squeezes it sinks back and its bell sways.
+	var pulse_t := Time.get_ticks_msec() * 0.001 * 2.6 + phase
+	var jet := sin(pulse_t - 0.9) * 0.09
+	position = _base + Vector3(cos(_t * 0.25) * drift, sin(_t * 0.37) * 0.6 + jet, sin(_t * 0.25) * drift)
+	rotation.x = sin(_t * 0.31 + phase) * 0.12
+	rotation.z = cos(_t * 0.27 + phase * 1.3) * 0.12
 	_cooldown -= delta
 	var centre := global_position + Vector3(0, -0.4, 0)
 	# It lights up as a diver drifts close: a warning before the sting.

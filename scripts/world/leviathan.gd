@@ -24,7 +24,9 @@ func _ready() -> void:
 	Logbook.tag(self, "leviathan")
 	_body = MeshInstance3D.new()
 	_body.mesh = MeshLib.cached("leviathan3", _build.bind(length))
-	_body.material_override = SeaLife.creature_mat(0, {"length": length, "amp": 1.2, "speed": 0.7, "sheen": 0.14, "glow": 2.4})
+	# Its own copy: the body curves into its endless circle.
+	_body.material_override = SeaLife.creature_mat(0, {"length": length, "amp": 1.2, "speed": 0.7, "sheen": 0.14, "glow": 2.4}).duplicate()
+	(_body.material_override as ShaderMaterial).set_shader_parameter("bend", 0.12)
 	_body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_body)
 	# A cold light under its head: when it passes over, the water and the
@@ -98,6 +100,8 @@ func _process(delta: float) -> void:
 	global_position = p
 	if p.distance_to(ahead) > 0.01:
 		look_at(ahead, Vector3.UP)  # the head is at -Z
+		# Banked into the turn, deeper as it sweeps low and tight.
+		rotate_object_local(Vector3.FORWARD, 0.12 + dip * 0.25)
 	_body.rotation.y = sin(_t * 0.6) * 0.06
 	_wake(delta, p, ahead, dip)
 	# Its call carries a long way, louder as it sweeps closer.

@@ -250,10 +250,25 @@ func _stone_circle() -> void:
 ## collider on the trunk.
 func dead_tree(p: Vector3, h: float) -> void:
 	var st := MeshLib.begin()
-	var bark := Color(0.55, 0.55, 0.5).lerp(Color(0.7, 0.68, 0.6), rng.randf())
+	var bark := Color(0.4, 0.38, 0.34).lerp(Color(0.6, 0.57, 0.5), rng.randf())
 	var lean := Vector3(rng.randf_range(-0.15, 0.15), 1.0, rng.randf_range(-0.15, 0.15)).normalized()
 	var r0 := h * 0.05
-	MeshLib.tube_into(st, [Vector3(0, -0.6, 0), lean * h * 0.5, lean * h], [r0 * 1.3, r0 * 0.8, r0 * 0.25], 7, bark.darkened(0.25), bark)
+	# A gnarled trunk: it wanders a little as it rises, flares into its
+	# roots, swells at old knots and ends in a broken, splintered top.
+	var ws := p.x * 0.37 + p.z * 0.61
+	var tp: Array = [Vector3(0, -0.6, 0)]
+	var tr: Array = [r0 * 1.9]
+	for i in 8:
+		var u := float(i + 1) / 8.0
+		var wob := Vector3(sin(ws + u * 7.0), 0, cos(ws * 1.3 + u * 5.0)) * r0 * 0.9 * sin(u * PI)
+		tp.append(lean * h * u + wob)
+		var knot := 1.0 + 0.18 * maxf(0.0, sin(ws * 2.0 + u * 17.0))
+		tr.append(lerpf(r0 * 1.25, r0 * 0.3, pow(u, 0.9)) * knot * (1.6 if i == 0 else 1.0))
+	MeshLib.tube_into(st, tp, tr, 11, bark.darkened(0.35), bark.lightened(0.08))
+	var top: Vector3 = tp[tp.size() - 1]
+	for k in 3:
+		var sa := ws + k * 2.1
+		MeshLib.tube_into(st, [top - lean * 0.1, top + Vector3(cos(sa) * 0.05, 0.25 + k * 0.08, sin(sa) * 0.05)], [r0 * 0.2, 0.005], 4, bark.lightened(0.15))
 	for k in rng.randi_range(3, 6):
 		var t := rng.randf_range(0.4, 0.9)
 		var o := lean * h * t
@@ -274,7 +289,7 @@ func dead_tree(p: Vector3, h: float) -> void:
 		MeshLib.tube_into(st, [Vector3(0, 0.2, 0), d3 * h * 0.08 + Vector3(0, 0.05, 0), e], [r0 * 0.6, r0 * 0.35, 0.03], 5, bark.darkened(0.2))
 	var mi := MeshInstance3D.new()
 	mi.mesh = MeshLib.finish(st, true)
-	mi.material_override = SeaLife.reef_mat(0.2)
+	mi.material_override = SeaLife.textured_mat("rock_face_03", "", 0.6, 0.85, 0.55)
 	mi.position = p
 	mi.visibility_range_end = 150.0
 	z._decor.add_child(mi)

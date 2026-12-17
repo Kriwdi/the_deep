@@ -19,7 +19,7 @@ var _ph := Vector3.ZERO
 var _cool := 0.0
 var _light: OmniLight3D
 var _core: MeshInstance3D
-var _mat: StandardMaterial3D
+var _mat: ShaderMaterial
 
 
 func _ready() -> void:
@@ -29,24 +29,18 @@ func _ready() -> void:
 	r.seed = seed_value
 	_speed = r.randf_range(0.12, 0.24)
 	_ph = Vector3(r.randf() * TAU, r.randf() * TAU, r.randf() * TAU)
-	_mat = StandardMaterial3D.new()
-	_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	_mat.albedo_color = Color(0.55, 0.95, 0.8, 0.85)
-	_mat.disable_fog = true
+	# A soft billboard glow (no hard outline), flickering in size.
+	_mat = ShaderMaterial.new()
+	_mat.shader = preload("res://shaders/soft_glow.gdshader")
+	_mat.set_shader_parameter("tint", Color(0.55, 0.95, 0.8))
+	_mat.set_shader_parameter("strength", 0.95)
+	var q := QuadMesh.new()
+	q.size = Vector2(1.5, 1.5)
 	_core = MeshInstance3D.new()
-	_core.mesh = BuildKit.low_poly_sphere(0.22)
+	_core.mesh = q
 	_core.material_override = _mat
 	_core.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_core)
-	var halo := MeshInstance3D.new()
-	halo.mesh = BuildKit.low_poly_sphere(0.6)
-	var hm := _mat.duplicate() as StandardMaterial3D
-	hm.albedo_color = Color(0.3, 0.7, 0.6, 0.18)
-	halo.material_override = hm
-	halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(halo)
 	_light = OmniLight3D.new()
 	_light.light_color = Color(0.6, 1.0, 0.85)
 	_light.light_energy = 0.8
@@ -75,7 +69,7 @@ func _process(delta: float) -> void:
 	var rel := global_position - d.global_position
 	var dist := rel.length()
 	var held := lit_by(d) or near_flare()
-	_mat.albedo_color.a = 0.35 if held and dist < 14.0 else 0.85
+	_mat.set_shader_parameter("strength", 0.4 if held and dist < 14.0 else 0.95)
 	if dist > TOUCH or _cool > 0.0 or held:
 		return
 	_cool = 1.6

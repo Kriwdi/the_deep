@@ -36,8 +36,8 @@ func _ready() -> void:
 	for k in 14:
 		var a := rng.randf() * TAU
 		var r := rng.randf_range(0.5, 3.5)
-		MeshLib.sphere_into(st, Vector3(cos(a) * r, 0.05, sin(a) * r), Vector3(rng.randf_range(0.4, 0.9), 0.08, rng.randf_range(0.4, 0.9)),
-				Color(0.55, 0.68, 0.8), 6, 3)
+		MeshLib.puddle_into(st, Vector3(cos(a) * r, 0.0, sin(a) * r), rng.randf_range(0.4, 0.9) * 1.3, rng.randf_range(0.4, 0.9) * 1.3,
+				0.07, Color(0.6, 0.72, 0.84), a * 7.0, Color(0.42, 0.56, 0.7))
 	var mi := MeshInstance3D.new()
 	mi.mesh = MeshLib.finish(st, true)
 	var m := StandardMaterial3D.new()

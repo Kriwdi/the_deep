@@ -186,6 +186,17 @@ func _ice_cave() -> void:
 
 ## A warm seep: shimmering water rising from a crack ringed with orange
 ## bacteria; the water round it is warm (Zone.cold_spots).
+## Vertex-coloured, faintly glowing (the mats round the warm seep).
+func _mat_glow() -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.vertex_color_use_as_albedo = true
+	m.roughness = 0.8
+	m.emission_enabled = true
+	m.emission = Color(0.9, 0.42, 0.12)
+	m.emission_energy_multiplier = 0.45
+	return m
+
+
 func _warm_seep(p: Vector3) -> void:
 	var root := Node3D.new()
 	root.position = p
@@ -195,11 +206,12 @@ func _warm_seep(p: Vector3) -> void:
 	for k in 18:
 		var a := rng.randf() * TAU
 		var r := rng.randf_range(0.3, 2.4)
-		MeshLib.sphere_into(st, Vector3(cos(a) * r, 0.02, sin(a) * r), Vector3(rng.randf_range(0.3, 0.7), 0.05, rng.randf_range(0.3, 0.7)),
-				Color(1.0, 0.55, 0.15).lerp(Color(1.0, 0.85, 0.5), rng.randf()), 6, 3)
+		# Bacterial mats round the seep: soft, irregular, overlapping patches.
+		MeshLib.puddle_into(st, Vector3(cos(a) * r, 0.0, sin(a) * r), rng.randf_range(0.3, 0.7) * 1.4, rng.randf_range(0.3, 0.7) * 1.4,
+				0.035, Color(1.0, 0.55, 0.15).lerp(Color(1.0, 0.85, 0.5), rng.randf()), a * 5.0, Color(0.55, 0.3, 0.12))
 	var mi := MeshInstance3D.new()
 	mi.mesh = MeshLib.finish(st, true)
-	mi.material_override = BuildKit.mat(Color(0.95, 0.45, 0.12), 0.7)
+	mi.material_override = _mat_glow()
 	mi.visibility_range_end = 100.0
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	root.add_child(mi)

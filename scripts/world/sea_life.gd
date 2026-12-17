@@ -400,12 +400,12 @@ static func blade_mesh(h: float, w: float, col: Color) -> ArrayMesh:
 
 ## Giant kelp: a stipe with gas bladders and long blades along it.
 static func kelp_mesh(variant: int, h: float) -> ArrayMesh:
-	return MeshLib.cached("kelp%d|%s" % [variant, h], func() -> ArrayMesh:
+	return MeshLib.cached("kelp3_%d|%s" % [variant, h], func() -> ArrayMesh:
 		var rng := RandomNumberGenerator.new()
 		rng.seed = variant * 53
 		var st := MeshLib.begin()
 		var stipe := Color(0.45, 0.4, 0.15)
-		var leaf := Color(0.55, 0.55, 0.15)
+		var leaf := Color(0.62, 0.5, 0.17)
 		var pts := []
 		var radii := []
 		for i in 9:
@@ -414,17 +414,39 @@ static func kelp_mesh(variant: int, h: float) -> ArrayMesh:
 			radii.append(0.04 * (1.0 - t * 0.6))
 		MeshLib.tube_into(st, pts, radii, 5, stipe.darkened(0.3), stipe)
 		var bs := MeshLib.begin()
-		for i in int(h * 2.2):
-			var t := rng.randf_range(0.1, 0.98)
+		# Golden-brown blades all along the stipe, each on a small gas float:
+		# long, tapering, rippled at the edges, lifting and then drooping.
+		var n := int(h * 3.2)
+		for i in n:
+			var t := rng.randf_range(0.08, 0.96) if i < n - 4 else rng.randf_range(0.93, 1.0)
 			var p := Vector3(sin(t * 3.0 + variant) * 0.25, t * h, cos(t * 2.0 + variant) * 0.2)
 			var a := rng.randf() * TAU
-			var d := Vector3(cos(a), 0.35, sin(a)).normalized()
-			var side := d.cross(Vector3.UP).normalized() * 0.09
-			MeshLib.sphere_into(st, p + d * 0.06, Vector3.ONE * 0.035, Color(0.6, 0.55, 0.2), 5, 3)
-			var len := rng.randf_range(0.6, 1.1)
-			var tip := p + d * len + Vector3(0, 0.25, 0)
-			var lc := leaf.lerp(Color(0.35, 0.5, 0.15), rng.randf())
-			MeshLib.fin_into(bs, [p, p + d * len * 0.4 + side, tip, p + d * len * 0.4 - side], lc.darkened(0.2), lc.lightened(0.1))
+			var d := Vector3(cos(a), 0.0, sin(a))
+			var up := Vector3(cos(a) * 0.35, 1.0, sin(a) * 0.35).normalized()
+			MeshLib.sphere_into(st, p + d * 0.05 + Vector3(0, 0.02, 0), Vector3(0.03, 0.045, 0.03), Color(0.62, 0.5, 0.18), 6, 4)
+			var len := rng.randf_range(0.9, 1.6) * (1.4 if t > 0.92 else 1.0)
+			var w := rng.randf_range(0.055, 0.085)
+			var lc := leaf.lerp(Color(0.5, 0.38, 0.12), rng.randf())
+			var lift := rng.randf_range(0.3, 0.6)
+			var segs := 7
+			var prev_c := p + d * 0.08
+			var prev_l := prev_c
+			var prev_r := prev_c
+			for k in segs:
+				var u := float(k + 1) / segs
+				# Streams up along the stipe, the tip curling out a little.
+				var c := p + d * 0.06 + up * len * u + d * (u * u * 0.25 + lift * 0.1 * sin(u * PI))
+				var along := (c - prev_c).normalized()
+				var side := along.cross(d).normalized()
+				var wu := w * sin(minf(u * 1.15, 1.0) * PI) * (1.0 - u * 0.3) + 0.004
+				var ripple := d * 0.03 * sin(u * 23.0 + i)
+				var l := c + side * wu + ripple
+				var r := c - side * wu - ripple
+				var col_a := lc.darkened(0.15 - u * 0.1)
+				MeshLib.fin_into(bs, [prev_l, l, r, prev_r], col_a, lc.lightened(0.08 * u))
+				prev_c = c
+				prev_l = l
+				prev_r = r
 		var m := MeshLib.finish(st, true)
 		bs.generate_normals()
 		bs.commit(m)

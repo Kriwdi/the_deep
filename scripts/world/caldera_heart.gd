@@ -19,9 +19,9 @@ func look() -> void:
 	z.strain_free_depth = 160.0
 	z.light_offset = 300.0
 	z.ambient_light = 0.95
-	z.ambient_tint = Color(0.85, 0.42, 0.2, 1.0)
-	z.water_shallow = Color(0.36, 0.15, 0.07)
-	z.water_deep = Color(0.14, 0.05, 0.025)
+	z.ambient_tint = Color(0.85, 0.55, 0.38, 1.0)
+	z.water_shallow = Color(0.27, 0.15, 0.1)   # ash-brown, not pure red
+	z.water_deep = Color(0.1, 0.055, 0.04)
 	z.fog_scale = 0.55
 	z.jelly_mult = 0.2
 	z.urchin_mult = 0.2

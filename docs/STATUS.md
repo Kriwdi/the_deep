@@ -2,6 +2,17 @@
 
 What exists in the game today, mapped to the GDD. Update this file with every feature.
 
+## v0.24 – living creatures, renovated worlds
+
+- **Creatures move like animals**: fish, turtles, rays and the lure fish bank into their turns and their bodies curve with them (creature shader `bend`, script-driven `clock` so the tail can speed up smoothly). A diver coming close startles them: a dart away with a burst of fast beats, then they settle back onto their course. Schools circle banked towards their centre, each fish beating its tail at its own rate, and scatter individually when startled before closing up again.
+- **Sea turtles** swim with real strokes: both front flippers sweep down and back together, recover slowly, and after a few strokes it glides with flippers held back; the rear flippers steer and the head turns towards a nearby diver.
+- **Crabs** walk sideways along their motion with a scuttling gait, and rear up with claws raised in a short stand-off before bolting. **Jellyfish** jet upwards with each squeeze of the bell and sink between, the bell swaying. **The leviathan** banks into its endless circle, deeper on its low passes.
+- **Kelp Forest**: real giant kelp, golden-brown, long rippled blades lifting and drooping from gas floats all along the stipe, a streaming canopy at the top. The research habitat has hull frames, pipe runs, a bow viewing dome, barnacle fouling and kelp growing off its back.
+- **Frozen Trench**: brine pools and the warm seep's bacterial mats are irregular, soft-edged patches (`MeshLib.puddle_into`) instead of hexagons; icicles are fluted clusters with drip rings and a frosted cap, less glowing.
+- **Ember Rift / Caldera Heart**: ash-brown water instead of pure red, a little more light; lava seams glow molten orange in the middle and dull red at the lips instead of white. The lost lander is a proper deep lander: pressure sphere in a tubular cage on a skid ring, thruster pods, hatch ring and viewport, floodlight bar, folded sample arm and basket, one leg buckled.
+- **Lake of the Dead**: gnarled dead trees (wandering, knotted trunks flaring into the roots, splintered tops, weathered texture); grave lights are soft glows instead of hard-edged discs; the brine lake is a dark mirror with slow, long ripples and a pale sheen.
+- **Drowned Temple**: darker, weathered stone (columns, altar, rubble, traps); the dart walls have rounded pillars with a plinth, a carved lipped ring round each dart mouth and worn grooves between the rows.
+
 ## v0.23 – weathered worlds, serious animations, the way down
 
 - **The way down**: going through the hatch no longer cuts straight to the next zone. The view sinks into deep blue-black, the next zone is built behind it, and the team drops through the water column: bubbles stream up past the mask, marine snow rises, the light shafts from above die out, a depth gauge rolls down to the new depth under the next zone's name, then the new zone fades in (`DescentTransition`, on every peer).

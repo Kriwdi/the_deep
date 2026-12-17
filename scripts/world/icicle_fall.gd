@@ -41,16 +41,22 @@ func _ready() -> void:
 	var st := MeshLib.begin()
 	var pts: Array = []
 	var radii: Array = []
-	for i in 6:
-		var t := i / 5.0
+	for i in 8:
+		var t := i / 7.0
 		pts.append(Vector3(sin(t * 3.0 + seed_value) * 0.08, -length * t, cos(t * 2.0) * 0.08))
-		radii.append(lerpf(length * 0.22, 0.02, pow(t, 0.8)))
-	MeshLib.tube_into(st, pts, radii, 8, c0, c1)
-	for k in 5:
+		# Drip rings: the icicle thickens a little where each layer froze.
+		radii.append(lerpf(length * 0.22, 0.015, pow(t, 0.8)) * (1.0 + 0.12 * sin(t * 19.0 + seed_value)))
+	MeshLib.tube_into(st, pts, radii, 12, c0, c1)
+	# A cluster of thinner icicles round it, and a frosted cap where it hangs.
+	for k in 9:
 		var a := rng.randf() * TAU
-		var l2 := length * rng.randf_range(0.2, 0.45)
-		var b := Vector3(cos(a) * length * 0.15, -0.1, sin(a) * length * 0.15)
-		MeshLib.tube_into(st, [b, b + Vector3(0, -l2, 0)], [length * 0.06, 0.01], 5, c0.lerp(c1, 0.5))
+		var l2 := length * rng.randf_range(0.15, 0.55)
+		var d := length * rng.randf_range(0.1, 0.24)
+		var b := Vector3(cos(a) * d, -0.05, sin(a) * d)
+		var lean := Vector3(cos(a), 0, sin(a)) * l2 * 0.06
+		MeshLib.tube_into(st, [b, b + Vector3(0, -l2 * 0.5, 0) + lean * 0.5, b + Vector3(0, -l2, 0) + lean],
+				[length * rng.randf_range(0.04, 0.08), length * 0.025, 0.006], 7, c0.lerp(c1, 0.3), c1)
+	MeshLib.sphere_into(st, Vector3(0, 0.02, 0), Vector3(length * 0.32, length * 0.08, length * 0.32), c0.lightened(0.2), 12, 4)
 	_ice = MeshInstance3D.new()
 	_ice.mesh = MeshLib.finish(st, true)
 	var m := StandardMaterial3D.new()
@@ -60,7 +66,10 @@ func _ready() -> void:
 	m.rim = 0.7
 	m.emission_enabled = true
 	m.emission = Color(1.0, 0.35, 0.1) if rock else Color(0.3, 0.5, 0.75)
-	m.emission_energy_multiplier = 0.25 if rock else 0.3
+	m.emission_energy_multiplier = 0.25 if rock else 0.12
+	if not rock:
+		m.clearcoat_enabled = true
+		m.clearcoat = 0.8
 	if rock:
 		m.roughness = 0.8
 	_ice.material_override = m

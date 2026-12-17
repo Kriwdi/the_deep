@@ -28,7 +28,7 @@ func _ready() -> void:
 	_block = Node3D.new()
 	add_child(_block)
 	var st := MeshLib.begin()
-	var stone := Color(0.62, 0.6, 0.54)
+	var stone := Color(0.45, 0.43, 0.39)
 	var hs := size * 0.5
 	MeshLib.rounded_box_into(st, Vector3(0, H * 0.5, 0), Vector3(hs, H * 0.5, hs), hs * 0.25, stone)
 	MeshLib.box_into(st, Vector3(0, H * 0.55, 0), Vector3(hs + 0.06, 0.16, hs + 0.06), stone.darkened(0.2))
