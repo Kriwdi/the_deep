@@ -1423,7 +1423,7 @@ func _rpc_bell() -> void:
 
 ## Lines for the HUD's info panel.
 func hud_lines() -> Array[String]:
-	var out: Array[String] = [Loc.t("lobby_hint")]
+	var out: Array[String] = []
 	out.append(Loc.t("lobby_shells", [shells_found, SHELLS]))
 	if lap_time >= 0.0:
 		out.append(Loc.t("lobby_lap_running", [ring_next, rings.size(), lap_time]))

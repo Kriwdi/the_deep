@@ -50,6 +50,7 @@ func _draw() -> void:
 	var vs := size
 	var centre := vs * 0.5
 	var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.008)
+	var placed: Array[Vector2] = []   # edge arrows already drawn, so they never stack
 	for d in dive.divers():
 		if d.is_local or d.dead or d == dive.view_diver():
 			continue
@@ -70,18 +71,30 @@ func _draw() -> void:
 			var k := minf((centre.x - EDGE) / maxf(absf(dv.x), 0.001), (centre.y - EDGE) / maxf(absf(dv.y), 0.001))
 			sp = centre + dv * k
 			var dir := dv.normalized()
+			var along := Vector2(-dir.y, dir.x)
+			for _i in 6:
+				var clash := false
+				for q in placed:
+					if q.distance_to(sp) < 38.0:
+						clash = true
+				if not clash:
+					break
+				sp += along * 38.0
+			sp = sp.clamp(Vector2(EDGE, EDGE), vs - Vector2(EDGE, EDGE))
+			placed.append(sp)
 			var tip := sp + dir * 16.0
 			var side := Vector2(-dir.y, dir.x) * 9.0
 			draw_colored_polygon(PackedVector2Array([tip, sp + side, sp - side]), col)
 			draw_circle(sp, 4.0, col)
-			txt = "%s · %d m" % [d.display_name, int(round(dist))]
+			txt = "%d m" % int(round(dist))   # the colour says who (see the team strip)
 		elif dist > FAR:
 			txt = "%d m" % int(round(dist))
 		if why != "":
 			var red := Color(1.0, 0.3, 0.25, 0.55 + 0.45 * pulse)
 			draw_arc(sp, 16.0 + pulse * 6.0, 0.0, TAU, 28, red, 3.0, true)
-			var sos := "! " + Loc.t("team_sos_" + why)
-			_text(font, sp + Vector2(0, 40.0), sos, 19, Color(1.0, 0.55, 0.45), vs)
+			if inside:
+				var sos := "! " + Loc.t("team_sos_" + why)
+				_text(font, sp + Vector2(0, 40.0), sos, 17, Color(1.0, 0.55, 0.45), vs)
 		if txt != "":
 			_text(font, sp + Vector2(0, -18.0 if not inside else 18.0), txt, 16, col, vs)
 	# Hand sonar contacts (the local diver's last ping).

@@ -9,9 +9,9 @@ var diver: Diver
 var atmosphere: Atmosphere
 
 var _fx_mat: ShaderMaterial
-var _info: Label
-var _team: Label
-var _team_panel: PanelContainer
+var _strip: InfoStrip
+var _fps: Label
+var _fps_t := 0.0
 var _computer: DiveComputer
 var _compass: CompassBar
 var _icons: ItemIcons
@@ -66,17 +66,22 @@ func _ready() -> void:
 	root.theme = UiStyle.theme()
 	add_child(root)
 
-	# Top left: mission panel (time, coins, hatch power) and the team.
-	var top_left := VBoxContainer.new()
-	top_left.position = Vector2(22, 18)
-	top_left.add_theme_constant_override("separation", 10)
-	top_left.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(top_left)
-	var info_panel := _hud_panel(top_left)
-	_info = _label(info_panel, 17)
-	_info.add_theme_constant_override("line_spacing", 4)
-	_team_panel = _hud_panel(top_left)
-	_team = _label(_team_panel, 15)
+	# Top left: hatch power, coins, clock and the team, drawn as icons.
+	_strip = InfoStrip.new()
+	_strip.hud = self
+	root.add_child(_strip)
+	_strip.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	_strip.offset_left = 22
+	_strip.offset_top = 16
+	_strip.offset_right = 22 + 420
+	_strip.offset_bottom = 16 + 220
+
+	# Top right: the frame rate, when asked for in the options.
+	_fps = _label(root, 13)
+	_fps.modulate = Color(0.75, 0.95, 1.0, 0.8)
+	_fps.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_fps.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_fps.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, 6)
 
 	# Bottom left: the dive computer.
 	_computer = DiveComputer.new()
@@ -197,16 +202,21 @@ func _ready() -> void:
 	diver.damaged.connect(func(_a: float) -> void: _damage_flash = 0.6)
 	Loc.language_changed.connect(_rebuild_overlay)
 	var zi: int = dive.zone.zone_index
+	# The controls card and the goal lines show the first time only (H and
+	# the sonar map keep them at hand), so the screen stays clear.
+	_help.visible = first_time("help")
 	if dive.lobby:
 		show_title(Loc.t("lobby_top"), Loc.t("lobby_title"), Loc.t("lobby_sub"), 1.0)
-		show_message(Loc.t("lobby_goal"))
+		if first_time("goal_lobby"):
+			show_message(Loc.t("lobby_goal"))
 		return
 	var bi: String = dive.zone.biome
 	show_title(Loc.t("zone_title_top", [zi]), Biome.title(bi), Biome.depths(bi), 1.5)
-	show_message(Biome.goal(bi))
-	if dive.zone.supply_crate and not dive.zone.supply_crate.opened:
+	if first_time("goal_" + bi):
+		show_message(Biome.goal(bi))
+	if dive.zone.supply_crate and not dive.zone.supply_crate.opened and first_time("supply"):
 		show_message(Biome.supply_msg(bi))
-	if dive.zone.arrival_beacon and not dive.zone.arrival_beacon.on:
+	if dive.zone.arrival_beacon and not dive.zone.arrival_beacon.on and first_time("beacon"):
 		show_message(Loc.t("msg_beacon_find"))
 
 
@@ -287,11 +297,11 @@ func show_message(text: String) -> void:
 			c.modulate.a = 1.0
 			c.set_meta("tw", _fade(c))
 			return
-	var l := _label(_feed, 20)
+	var l := _label(_feed, 17)
 	l.text = text
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.set_meta("tw", _fade(l))
-	while _feed.get_child_count() > 5:
+	while _feed.get_child_count() > 3:
 		var old := _feed.get_child(0)
 		_feed.remove_child(old)
 		old.queue_free()
@@ -299,8 +309,8 @@ func show_message(text: String) -> void:
 
 func _fade(l: Label) -> Tween:
 	var tw := create_tween()
-	tw.tween_interval(2.8)
-	tw.tween_property(l, "modulate:a", 0.0, 0.8)
+	tw.tween_interval(2.4)
+	tw.tween_property(l, "modulate:a", 0.0, 0.6)
 	tw.tween_callback(l.queue_free)
 	return tw
 
@@ -310,36 +320,15 @@ func _fade(l: Label) -> Tween:
 func _process(delta: float) -> void:
 	if diver == null:
 		return
-	var lines: Array[String] = []
 	if dive.lobby:
-		lines.append_array((dive.zone as Lobby).hud_lines())
-	elif dive.cells_in >= Zone.CELLS_NEEDED:
-		lines.append(Loc.t("hud_cells_done"))
-	else:
-		var carried := diver.item_count("cell")
-		lines.append(Loc.t("hud_cells", [dive.cells_in, Zone.CELLS_NEEDED])
-				+ (Loc.t("hud_cells_carried", [carried]) if carried > 0 else ""))
-	if not dive.lobby:
-		lines.append(Loc.t("hud_money", [diver.money]))
-	if atmosphere and atmosphere.use_day_cycle and not dive.lobby:
-		lines.append(Loc.t("hud_time", [atmosphere.clock_text()]))
-	_info.text = "\n".join(lines)
-
-	var team: Array[String] = []
-	for d in dive.divers():
-		if d == diver:
-			continue
-		if d.dead:
-			team.append(Loc.t("team_dead", [d.display_name]))
-		else:
-			var why: String = d.distress()
-			team.append(("! " if why != "" else "") + Loc.t("team_line", [d.display_name, int(d.oxygen), int(d.health), d.depth()])
-					+ ("  ·  " + Loc.t("team_sos_" + why) if why != "" else ""))
-	var head := Loc.t("team_title")
-	if diver.buddy and not diver.dead and not dive.lobby:
-		head += "  ·  " + Loc.t("team_buddy")
-	_team.text = (head + "\n" + "\n".join(team)) if not team.is_empty() else ""
-	_team_panel.visible = not team.is_empty()
+		_strip.lines = (dive.zone as Lobby).hud_lines()
+	_fps_t -= delta
+	if _fps_t <= 0.0:
+		_fps_t = 0.5
+		var on := bool(GameState.settings.get("show_fps", false))
+		_fps.visible = on
+		if on:
+			_fps.text = "%d FPS · %.1f ms" % [Engine.get_frames_per_second(), 1000.0 / maxf(1.0, Engine.get_frames_per_second())]
 	# The spirit watches its teammate's computer.
 	var vd0 := dive.view_diver()
 	_computer.diver = vd0 if vd0 else diver
@@ -371,8 +360,11 @@ func _process(delta: float) -> void:
 	if _log_t <= 0.0:
 		_log_t = 0.5
 		if not dive.lobby:
+			var found: Array[String] = []
 			for e in Logbook.scan(diver):
-				show_message(Loc.t("msg_logbook", [Loc.t("log_" + e)]))
+				found.append(Loc.t("log_" + e))
+			if not found.is_empty():
+				show_message(Loc.t("msg_logbook", [", ".join(found)]))
 				Sfx.play("discover", 1.0, -6.0)
 
 	# Screen effects.
@@ -541,6 +533,18 @@ func _update_tips(delta: float) -> void:
 
 
 ## Shows the tip if this profile has not seen it yet (only one at a time).
+## True the first time this profile meets `key` (and remembers it): for the
+## lines a diver only needs to read once (goals, the controls card).
+static func first_time(key: String) -> bool:
+	var seen := str(GameState.profile.get("seen", "")).split(",", false)
+	if key in seen:
+		return false
+	seen.append(key)
+	GameState.profile["seen"] = ",".join(seen)
+	GameState.save_profile()
+	return true
+
+
 func _show_tip(key: String) -> void:
 	if _tip_t > 0.0:
 		return
@@ -727,7 +731,7 @@ func _close_pause() -> void:
 
 func _open_overlay(kind: String) -> void:
 	# The run's chart needs a wider card.
-	var w := 900.0 if kind in ["lost", "complete", "ending"] else 820.0 if kind == "planner" else 540.0
+	var w := 900.0 if kind in ["lost", "complete", "ending"] else 820.0 if kind == "planner" else 740.0 if kind == "options" else 540.0
 	_overlay.custom_minimum_size = Vector2(w, 0)
 	_overlay.offset_left = -w * 0.5
 	_overlay.offset_right = w * 0.5
@@ -792,6 +796,13 @@ func _rebuild_overlay() -> void:
 			_button(Loc.t("btn_quit"), func() -> void: get_tree().quit())
 		"options":
 			_title(Loc.t("options_title"))
+			# Two columns, so the list fits a small screen.
+			var grid := GridContainer.new()
+			grid.columns = 2
+			grid.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+			grid.add_theme_constant_override("h_separation", 10)
+			grid.add_theme_constant_override("v_separation", 8)
+			_overlay_box.add_child(grid)
 			for id in Options.IDS:
 				var oid: String = id
 				_button(Options.text(oid), func() -> void:
@@ -799,6 +810,10 @@ func _rebuild_overlay() -> void:
 					if oid == "graphics":
 						atmosphere.apply_quality()
 					_rebuild_overlay())
+				var b := _overlay_box.get_child(_overlay_box.get_child_count() - 1)
+				_overlay_box.remove_child(b)
+				b.custom_minimum_size = Vector2(330, 44)
+				grid.add_child(b)
 			_button(Loc.t("btn_controls"), _open_controls)
 			_button(Loc.t("btn_back"), func() -> void: _open_overlay("pause"))
 		"planner":

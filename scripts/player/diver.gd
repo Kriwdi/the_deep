@@ -179,7 +179,7 @@ func _ready() -> void:
 	flashlight.light_energy = 7.0
 	flashlight.light_volumetric_fog_energy = 2.5
 	flashlight.light_color = Color(1.0, 0.96, 0.85)
-	flashlight.shadow_enabled = is_local
+	flashlight.shadow_enabled = is_local and Options.quality() != "low"
 	flashlight.position = Vector3(-0.35, -0.1, -0.4)
 	flashlight.visible = false
 	cam_pitch.add_child(flashlight)
@@ -729,10 +729,8 @@ func _speed_mult() -> float:
 
 func _on_breathing_changed() -> void:
 	if underwater:
-		message.emit(Loc.t("msg_mask_on"))
 		Sfx.play("splash")
 	else:
-		message.emit(Loc.t("msg_mask_off"))
 		Sfx.play("gasp")
 		if current_pocket:
 			message.emit(Loc.t("msg_safe_room" if current_pocket.safe else "msg_air_pocket"))
@@ -1301,7 +1299,6 @@ func receive_item(kind: String) -> void:
 		message.emit(Loc.t("msg_inv_full"))
 		_drop(kind)
 		return
-	message.emit(Loc.t("msg_picked", [Loc.t(Pickup.DEFS[kind].key)]))
 	if kind == "cell":
 		message.emit(Loc.t("msg_cell_hint"))
 	Sfx.play("pickup")
@@ -1418,7 +1415,6 @@ func use_item(kind: String) -> void:
 		"seeker":
 			seek()
 	remove_item(kind)
-	message.emit(Loc.t("msg_used", [name_text]))
 
 
 ## The hand sonar: a ping that finds unopened crates (mimics show as such),

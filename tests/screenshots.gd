@@ -33,6 +33,8 @@ func _ready() -> void:
 		_run_graph()
 	elif args.size() > 1 and args[1] == "tow":
 		_run_tow()
+	elif args.size() > 1 and args[1] == "v29":
+		_run_v29()
 	elif args.size() > 1 and args[1] == "v28":
 		_run_v28()
 	elif args.size() > 1 and args[1] == "team":
@@ -1558,6 +1560,59 @@ func _run_team() -> void:
 	mates[1].global_position = mates[1]._net_pos
 	await hold(d, p, Vector3.ZERO, 8)
 	await shot("M2_teammate_waves", 1)
+	get_tree().quit()
+
+
+## v0.29: the cleaner HUD (dive computer rings and icon gauges, the icon
+## strip with the team) and the graphics options.
+func _run_v29() -> void:
+	await frames(10)
+	main._start_solo(false)
+	await frames(40)
+	var dv: Dive = main.dive
+	var d: Diver = dv.local_diver
+	var z := dv.zone
+	dv.hud._help.visible = false
+	_clear_murk(dv)
+	var mates: Array[Diver] = []
+	for i in 2:
+		var mate := Diver.new()
+		mate.name = "D%d" % (i + 2)
+		mate.peer_id = i + 2
+		mate.display_name = ["Bubbles", "Reef"][i]
+		mate.suit_color = Net.COLORS[i + 1]
+		mate.zone = z
+		mate.set_multiplayer_authority(i + 2)
+		dv.divers_root.add_child(mate)
+		mate.mode = Diver.Mode.SWIM
+		mate.underwater = true
+		mates.append(mate)
+	var p := z.route_point(0.3) + Vector3(0, 2.0, 0)
+	d.mode = Diver.Mode.SWIM
+	place(d, p, 0.0, -0.05)
+	mates[0].oxygen = 14.0
+	mates[1].health = 62.0
+	for m in mates:
+		m._net_pos = p + Vector3(randf_range(-30, 30), 0, randf_range(-30, 30))
+		m._net_vel = Vector3.ZERO
+		m.global_position = m._net_pos
+	d.oxygen = 72.0
+	d.health = 85.0
+	d.stamina = 55.0
+	dv.cells_in = 1
+	d.money = 140
+	await hold(d, p, Vector3.ZERO, 40)
+	await shot("W0_hud_calm", 1)
+	d.warmth = 48.0
+	d.strain = 35.0
+	d.set_flashlight(true)
+	d.battery = 64.0
+	d.oxygen = 21.0
+	await hold(d, p, Vector3.ZERO, 40)
+	await shot("W1_hud_trouble", 1)
+	dv.hud._open_overlay("options")
+	await frames(20)
+	await shot("W2_graphics_options", 1)
 	get_tree().quit()
 
 

@@ -2,6 +2,14 @@
 
 What exists in the game today, mapped to the GDD. Update this file with every feature.
 
+## v0.29 – faster, and a quieter screen
+
+- **Rendering budget** (`ZoneCulling`, run at the end of every zone build): small things get a visibility range by their size (a pebble is not drawn 60 m away, a boulder still is), tiny meshes cast no shadow, point and spot lights fade out with distance. The camera's far plane now follows the fog (`Atmosphere.far_for`): what the water hides is not drawn at all. The sun casts no shadows once it is too dim to see (deep water).
+- **Measured** with the new `tests/render_test.tscn` across all 11 worlds: draw calls per frame 1500 → 323 (−78 %), objects in view 1654 → 360, primitives 2.3 M → 1.1 M (−52 %); frame time on the software renderer −27 %. `tests/perf_test.tscn` measures the CPU side (1.6–2.9 ms a frame of scripts and physics, no leak between zones; meshes drawn at any distance per zone 1600–2200 → about 500).
+- **Graphics options**: presets Low / Medium / High / Ultra (shadow splits and atlas size, soft shadows, SSAO / SSIL quality and half resolution, glow, volumetric fog, MSAA or FXAA, marine snow, how far small things are drawn, the torch's shadow), render resolution 100 / 85 / 75 / 60 % with FSR upscaling, a frame limit (none, 30–144) and an FPS counter. The options menu has two columns.
+- **Dive computer** (bottom left), redrawn without words: three rings (oxygen with the % in the middle, health and stamina inside it), the depth as one big number with a rate arrow; small icon gauges for cold, pressure strain and torch battery appear only while they matter.
+- **Less text on screen**: the top-left box is an icon strip (cell pips, coins, clock) with one compact row per teammate (colour, air and health bars, depth, a pulsing mark when they need help); teammate arrows at the screen edge show only the distance and never stack; the message feed keeps 3 short lines; logbook finds come as one line; the zone goal, the start-pack and beacon hints and the controls card show only the first time (H brings the card back); "mask on / off", "picked up" and "used" lines are gone (sound, animation and the hotbar say it).
+
 ## v0.28 – new kit, a fairer air budget, a proper way into the dive
 
 - **Loading screen**: launching from the Dive Planner (and restarts, and joining a dive under way) no longer freezes and drops you into the level. A `LoadingScreen` fades in over deep water (swaying light shafts, caustics, rising bubbles), shows the zone's name, depths and the chosen difficulty, and follows the zone being built a step per frame (`Zone.staged`, `build_progress`, `build_stage`: "Shaping the seafloor", "Sinking wrecks and ruins", "Releasing the fish"…) with a glowing progress line and a tip, then fades out once the team can play.

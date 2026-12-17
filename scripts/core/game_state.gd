@@ -33,6 +33,9 @@ var settings := {
 	"head_motion": true,
 	"fullscreen": false,
 	"vsync": true,
+	"render_scale": 1.0,
+	"max_fps": 0,
+	"show_fps": false,
 }
 var profile := {"coins": 0, "best_depth": 0.0, "dives": 0, "zones_completed": 0, "endings": "", "tips": ""}
 ## Difficulty of the running dive (set by the host for everyone).

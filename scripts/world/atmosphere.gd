@@ -16,6 +16,7 @@ var horizon := Color(0.75, 0.85, 0.95)
 var _snow: GPUParticles3D
 ## Stirred-up silt on arrival in a new zone: thick murk that settles (1 → 0).
 var murk := 0.0
+const MAX_FAR := 600.0
 static var sky_light := 1.0  # the sun's share of the light (0 at night), for props
 
 
@@ -53,21 +54,37 @@ func _ready() -> void:
 
 
 func apply_quality() -> void:
-	var high: bool = GameState.settings.get("graphics", "high") == "high"
-	env.ssao_enabled = high
+	var q := Options.quality()
+	var lvl := Options.QUALITY.find(q)   # 0 low .. 3 ultra
+	env.ssao_enabled = lvl >= 1
 	env.ssao_radius = 1.2
 	env.ssao_intensity = 1.6
-	env.ssil_enabled = high
+	env.ssil_enabled = lvl >= 2
 	env.ssil_radius = 4.0
 	env.ssil_intensity = 0.8
 	env.ssr_enabled = false
+	env.glow_enabled = lvl >= 1
 	env.volumetric_fog_enabled = false
-	env.set_meta("allow_volumetric", high)
+	env.set_meta("allow_volumetric", lvl >= 2)
 	sun.shadow_enabled = true
-	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if high \
-			else DirectionalLight3D.SHADOW_ORTHOGONAL
+	sun.directional_shadow_mode = [DirectionalLight3D.SHADOW_ORTHOGONAL, DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS,
+			DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS, DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS][lvl]
+	sun.directional_shadow_max_distance = [50.0, 70.0, 100.0, 140.0][lvl]
+	# Screen-space effects at half resolution below Ultra; softer shadows above Low.
+	RenderingServer.environment_set_ssao_quality(RenderingServer.ENV_SSAO_QUALITY_MEDIUM if lvl < 3 else RenderingServer.ENV_SSAO_QUALITY_HIGH,
+			lvl < 3, 0.5, 2, 50, 300)
+	RenderingServer.environment_set_ssil_quality(RenderingServer.ENV_SSIL_QUALITY_MEDIUM if lvl < 3 else RenderingServer.ENV_SSIL_QUALITY_HIGH,
+			lvl < 3, 0.5, 4, 50, 300)
+	RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_HARD if lvl == 0 else
+			(RenderingServer.SHADOW_QUALITY_SOFT_LOW if lvl < 3 else RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM))
+	RenderingServer.positional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_HARD if lvl == 0 else
+			(RenderingServer.SHADOW_QUALITY_SOFT_LOW if lvl < 3 else RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM))
+	RenderingServer.directional_shadow_atlas_set_size([1024, 2048, 4096, 4096][lvl], true)
+	var vp := get_viewport()
+	if vp:
+		vp.positional_shadow_atlas_size = [1024, 2048, 4096, 4096][lvl]
 	if _snow:
-		_snow.amount = 500 if high else 200
+		_snow.amount = [150, 300, 500, 700][lvl]
 
 
 ## Floating particles around the camera (marine snow) – sells the depth.
@@ -201,3 +218,14 @@ func update_for(cam_pos: Vector3, zone: Zone, delta: float) -> void:
 		env.ambient_light_sky_contribution = 1.0
 		env.ambient_light_energy = 0.3 + 0.7 * day_factor
 		sun.light_energy = day_factor * 1.6
+	# Nothing the fog hides is drawn: the far plane sits where the fog is
+	# all but solid (99.5 %), and the sun casts no shadows once too dim to see.
+	sun.shadow_enabled = sun.light_energy > 0.03
+	var cam := get_viewport().get_camera_3d()
+	if cam:
+		cam.far = far_for(env.fog_density)
+
+
+## The camera's far plane for an exponential fog of this density.
+static func far_for(density: float) -> float:
+	return clampf(5.3 / maxf(density, 0.0001), 70.0, MAX_FAR)

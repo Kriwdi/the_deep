@@ -226,6 +226,7 @@ func _build_all() -> void:
 		shore = Shore.new(self)
 		shore.build()
 	Loc.language_changed.connect(_refresh_signs)
+	ZoneCulling.apply(self)
 	build_progress = 1.0
 	is_built = true
 	if staged:
