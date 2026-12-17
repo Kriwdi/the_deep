@@ -286,19 +286,23 @@ func _cold_seep() -> void:
 	var c: Vector2 = b.c
 	var ctr := z._floor(Vector3(c.x, 0, c.y))
 	z.cold_spots.append({"c": ctr + Vector3(0, 3.0, 0), "r": 24.0, "temp": 1.5})
-	var mat_mesh := CylinderMesh.new()
-	mat_mesh.height = 0.03
-	mat_mesh.radial_segments = 14
+	# Bacterial mats: irregular patches draped over the floor (white and
+	# orange), a little thicker in the middle.
+	var mats := [MeshLib.begin(), MeshLib.begin()]
 	for i in 16:
 		var a := rng.randf() * TAU
 		var r := sqrt(rng.randf()) * 14.0
 		var p := z._floor(ctr + Vector3(cos(a) * r, 0, sin(a) * r))
-		var m := mat_mesh.duplicate() as CylinderMesh
-		m.top_radius = rng.randf_range(0.8, 2.6)
-		m.bottom_radius = m.top_radius
-		var col := Color(0.92, 0.92, 0.86) if rng.randf() < 0.7 else Color(0.95, 0.6, 0.25)
-		var mi := BuildKit.mesh(z._decor, m, p + Vector3(0, 0.02, 0), BuildKit.mat(col, 0.35))
+		var rad := rng.randf_range(0.8, 2.6)
+		var which := 0 if rng.randf() < 0.7 else 1
+		_drape(mats[which], p, rad, float(i) * 1.7 + a, Color(0.72, 0.72, 0.66) if which == 0 else Color(0.72, 0.42, 0.16))
+	for k in 2:
+		var mi := MeshInstance3D.new()
+		mi.mesh = MeshLib.finish(mats[k], true)
+		mi.material_override = SeaLife.reef_mat(0.25)
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.visibility_range_end = 110.0
+		z._decor.add_child(mi)
 	var st := MeshLib.begin()
 	for k in 12:
 		var a := rng.randf() * TAU
@@ -328,6 +332,29 @@ func _cold_seep() -> void:
 	z._add_pickup(ctr + Vector3(-1.5, 0.6, 1.5), "pearl")
 	z._add_pickup(ctr + Vector3(0.0, 0.6, 3.0), "warmth")
 	z._cell_candidates.append(z._floor(ctr + Vector3(rng.randf_range(-8, 8), 0, rng.randf_range(-8, 8))) + Vector3(0, 0.9, 0))
+
+
+## A soft-edged patch with a wavy outline laid over the floor.
+func _drape(st: SurfaceTool, c: Vector3, rad: float, seed: float, col: Color) -> void:
+	var segs := 22
+	var centre := Vector3(c.x, z.floor_height(c.x, c.z) + 0.06, c.z)
+	var ring: Array[Vector3] = []
+	var mid: Array[Vector3] = []
+	for k in segs:
+		var th := TAU * k / segs
+		var rr := rad * (1.0 + 0.22 * sin(th * 3.0 + seed) + 0.12 * sin(th * 5.0 + seed * 1.7))
+		var q := c + Vector3(cos(th) * rr, 0, sin(th) * rr)
+		ring.append(Vector3(q.x, z.floor_height(q.x, q.z) + 0.02, q.z))
+		var m := c + Vector3(cos(th) * rr * 0.55, 0, sin(th) * rr * 0.55)
+		mid.append(Vector3(m.x, z.floor_height(m.x, m.z) + 0.05, m.z))
+	# Thick in the middle, fading into the silt at the rim.
+	var cm := col.darkened(0.15)
+	var ce := col.lerp(Color(0.24, 0.21, 0.17), 0.75)
+	for k in segs:
+		var k2 := (k + 1) % segs
+		MeshLib._tri(st, centre, mid[k], mid[k2], col, cm, cm)
+		MeshLib._tri(st, mid[k], ring[k], ring[k2], cm, ce, ce)
+		MeshLib._tri(st, mid[k], ring[k2], mid[k2], cm, ce, cm)
 
 
 func _seep_bubbles(p: Vector3) -> GPUParticles3D:

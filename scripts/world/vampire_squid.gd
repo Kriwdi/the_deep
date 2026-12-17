@@ -80,7 +80,7 @@ func _ready() -> void:
 	_tips.albedo_color = Color(0.2, 0.5, 1.0)
 	for k in 8:
 		var a := TAU * k / 8.0
-		BuildKit.mesh(self, BuildKit.low_poly_sphere(0.018), Vector3(cos(a) * 0.34, -0.36, sin(a) * 0.34), _tips)
+		BuildKit.mesh(_cloak, BuildKit.low_poly_sphere(0.018), Vector3(cos(a) * 0.34, -0.36, sin(a) * 0.34), _tips)
 	_light = OmniLight3D.new()
 	_light.light_color = Color(0.3, 0.55, 1.0)
 	_light.light_energy = 0.0
