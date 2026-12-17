@@ -215,6 +215,13 @@ def main():
     x += swells(n, 35, 200, 6, 0.25)
     save("music_temple", lowpass(x, 2200), 0.42)
 
+    # Safe room: warm and close after the dark, a slow major pad with a
+    # music-box line on top; the same in every zone.
+    n = int(36 * SR)
+    x = chords(n, [["F2", "C3", "A3", "E4"], ["D2", "A2", "F3", "C4"], ["Bb1", "F2", "D3", "A3"], ["C2", "G2", "E3", "Bb3"]], 9.0, 3.5, 0.16, gain=0.8)
+    x += bells(n, ["A4", "C5", "E5", "F5", "G5"], 1.2, 0.3, 0.1, 0.8, partial=4.0)
+    save("music_safe", lowpass(x, 2600), 0.38)
+
 
 if __name__ == "__main__":
     main()

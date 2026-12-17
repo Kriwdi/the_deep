@@ -229,6 +229,7 @@ func open(animate: bool) -> void:
 		_open_t = 0.0
 		_phase = 0
 		Sfx.play_at("crate", global_position, 0.0, 0.7 if style == STRONG else 1.0, 5.0)
+		SeaLife.disturb(get_tree(), global_position, 10.0)
 	else:
 		_set_open_pose()
 

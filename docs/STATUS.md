@@ -2,6 +2,20 @@
 
 What exists in the game today, mapped to the GDD. Update this file with every feature.
 
+## v0.26 – ships you cannot get stuck on, animals that react, sound that answers
+
+- **Fixed getting stuck at the dive boat**: its collider was the whole visual mesh, rails, ladder, tank rack and mast included, and a diver pushed against the boat was wedged in 38 of 48 approaches. It now collides as three smooth convex pieces (the hull, flat at deck height, the wheelhouse and the dive platform). New `tests/ship_test.tscn` swims a bot at the boat and the harbour wreck from every side and at several heights (`z2`: the freighter halves and the ferry) and fails on any rescue.
+- **The Twilight Wrecks' hulls**: a heeled freighter half met the floor at a sharp angle a diver could be pressed into, and the ferry lay across a slope so the ground poked into its hold. Hulls on the floor now get a convex skirt from their lower half down into the ground (`Wrecks.ground_skirt`); the ferry, whose open hull lying on its side kept leaving new slots against the ground, now collides as one smooth convex lump lifted clear of the slope and skirted under the side it lies on, and the lamp, crate, relic and buoy that sat in its hold now lie on its upturned side.
+- **Animals react to the world**: a crate bursting open, the arrival buoy's sonar sweep or a lit flare startles everything near it (`SeaLife.disturb`): schools dart away, turtles and big fish flee, crabs bolt, octopuses ink, vampire squid flare.
+- **Predators part the schools**: fish schools give reef sharks a wide berth and scatter when the leviathan passes (group `predators`).
+- **Fish come to the torch**: in the dark zones (mine, abyss, city, lake, temple, ice) a small swarm of pale fish gathers a few metres ahead of your mask while the torch is on, trails behind when you turn, and fades back into the dark when you switch it off (`TorchSwarm`, local to each player).
+- **Turtles breathe**: under open sky a turtle climbs to the surface every couple of minutes for a breath and glides back down.
+- **Octopus camouflage**: a resting octopus slowly fades into the rock and silt colours round it, with waves of shade over its skin; it shows its own colour when it moves and flushes red when alarmed.
+- **Tension music**: a low pulse and a dissonant swell fade in under the music when danger is near (getting hurt, low air, a moray striking close, the leviathan's wake, a shark circling you) and the music dips under it (`Sfx.alert`).
+- **Rooms sound like rooms**: caves, closed caverns and low overhangs ring with reverb, air pockets and the station hall a little, open water barely.
+- **New sounds**: a shark's pressure swish as it passes close, the octopus's squirt of ink, the vampire squid's glassy shimmer, a school's flutter when it scatters, a discovery chime for new logbook entries.
+- **Safe room theme**: a warm, slow piece with a music-box line plays in every safe room.
+
 ## v0.25 – new creatures, livelier original zones
 
 - **Reef octopus** (Zone 1 reef, Kelp Forest, Twilight Wrecks): rests in the open with its arms curling, now and then crawls to a new spot on its arms. A diver coming close makes it flush red, squirt a drifting cloud of ink and jet away mantle first, arms trailing; it settles and fades back to its colour (`Octopus`, logbook entry).

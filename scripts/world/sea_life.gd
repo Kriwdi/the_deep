@@ -17,6 +17,22 @@ const FISH := {
 }
 
 
+## Something loud or bright happened at `pos` (a crate bursting open, the
+## arrival buoy's sonar sweep, a flare): every skittish animal within
+## `radius` reacts as if a diver had come too close. Purely local (each
+## peer sees the same events, so they all see the animals scatter).
+static func disturb(tree: SceneTree, pos: Vector3, radius: float) -> void:
+	if tree == null:
+		return
+	for n in tree.get_nodes_in_group("skittish"):
+		var n3 := n as Node3D
+		if n3 == null or not n3.is_inside_tree():
+			continue
+		var dist := n3.global_position.distance_to(pos)
+		if dist < radius:
+			n3.call("disturb", pos, 1.0 - dist / radius)
+
+
 static func creature_mat(mode: int, params: Dictionary = {}) -> ShaderMaterial:
 	var key := "%d|%s" % [mode, params]
 	if _mats.has(key):

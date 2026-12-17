@@ -314,6 +314,9 @@ func _strike(fwd: Vector3) -> void:
 	_lunge = 0.8
 	_cooldown = 3.0
 	Sfx.play_at("snap", global_position, 2.0, 1.0, 6.0)
+	var ld := WorldBuilder.local_diver(get_tree())
+	if ld and ld.global_position.distance_to(global_position) < 8.0:
+		Sfx.alert(0.8)
 	for d in BuildKit.divers_near(get_tree(), global_position, REACH + 0.2):
 		var to: Vector3 = d.global_position - global_position
 		if fwd.dot(to.normalized()) < 0.35:

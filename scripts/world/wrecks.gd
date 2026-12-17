@@ -44,6 +44,65 @@ static func _body(root: Node3D, mesh: ArrayMesh, collide: bool) -> void:
 		mi.add_child(body)
 
 
+## Fills the wedge between a hull lying on the floor and the floor itself
+## (a heeled hull meets the ground at a sharp angle a diver can be pressed
+## into): convex pieces from every vertex of the hull's lower half straight
+## down into the ground, in a few slices along its length. Taking the whole
+## lower half matters: stopping short of the hull's widest line would leave
+## a slot under its overhang. Call once the hull is placed in the zone.
+## `pick` (local vertex -> bool) chooses the vertices to hang the skirt
+## from instead of the lower half (for a hull lying on its side: only its
+## bottom-lying plating, so the skirt stays outside it); `lift` first raises
+## the hull until the ground no longer pokes into that plating.
+static func ground_skirt(hull: Node3D, zone: Zone, slices: int = 6, pick: Callable = Callable(), lift: bool = false) -> void:
+	var mesh: ArrayMesh = null
+	for mi in hull.find_children("*", "MeshInstance3D", false, false):
+		mesh = (mi as MeshInstance3D).mesh  # the shell comes first
+		break
+	if mesh == null:
+		return
+	var faces := mesh.get_faces()
+	var box := mesh.get_aabb()
+	var bins: Array = []
+	for i in slices:
+		bins.append(PackedVector3Array())
+	if lift and pick.is_valid():
+		var up := 0.0
+		for v in faces:
+			if pick.call(v):
+				var g0 := hull.global_transform * v
+				up = maxf(up, zone.floor_height(g0.x, g0.z) + 0.15 - g0.y)
+		hull.global_position.y += up
+	var xf := hull.global_transform
+	var mid_y := (xf * box.get_center()).y + 0.3
+	var seen := {}
+	for v in faces:
+		if seen.has(v):
+			continue
+		seen[v] = true
+		var g := xf * v
+		if pick.is_valid():
+			if not pick.call(v):
+				continue
+		elif g.y > mid_y:
+			continue
+		var fl := zone.floor_height(g.x, g.z)
+		var bi := clampi(int((v.z - box.position.z) / maxf(box.size.z, 0.01) * slices), 0, slices - 1)
+		bins[bi].append(g)
+		bins[bi].append(Vector3(g.x, fl - 0.6, g.z))
+	var body := StaticBody3D.new()
+	body.name = "GroundSkirt"
+	zone.add_child(body)
+	for pts: PackedVector3Array in bins:
+		if pts.size() < 8:
+			continue
+		var shape := ConvexPolygonShape3D.new()
+		shape.points = pts
+		var cs := CollisionShape3D.new()
+		cs.shape = shape
+		body.add_child(cs)
+
+
 # ---------------------------------------------------------------- hulls
 
 ## Cross-sections [z, half_width, keel_depth, freeboard] for a hull from z0
@@ -215,8 +274,17 @@ static func ferry(seed_value: int) -> Node3D:
 	root.name = "Ferry"
 	var shell: ArrayMesh = MeshLib.cached("ferry_%d" % seed_value, _build_ferry.bind(seed_value, true))
 	var detail: ArrayMesh = MeshLib.cached("ferry_%d_d" % seed_value, _build_ferry.bind(seed_value, false))
-	_body(root, shell, true)
+	# Lying on its side, the open hull and the deck house formed slots
+	# between themselves and the ground; it collides as one smooth lump.
+	_body(root, shell, false)
 	_body(root, detail, false)
+	var body := StaticBody3D.new()
+	var cs := CollisionShape3D.new()
+	var shape := ConvexPolygonShape3D.new()
+	shape.points = shell.get_faces()
+	cs.shape = shape
+	body.add_child(cs)
+	root.add_child(body)
 	return root
 
 

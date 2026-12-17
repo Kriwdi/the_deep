@@ -482,6 +482,7 @@ func _rpc_flare(pos: Vector3, vel: Vector3) -> void:
 	zone.add_child(f)
 	f.global_position = pos
 	f.linear_velocity = vel
+	SeaLife.disturb(get_tree(), pos + vel * 0.5, 14.0)
 
 
 @rpc("authority", "call_local", "reliable")

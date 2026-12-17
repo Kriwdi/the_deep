@@ -19,11 +19,22 @@ var _roll := 0.0
 var _bend := 0.0
 var _stroke := 0.0            # turtle flipper cycle
 var _last := Vector3.ZERO
+var _breathes := false        # a turtle under open sky goes up for air now and then
 
 
 func _ready() -> void:
 	Logbook.tag(self, kind)
 	_anchor = position
+	if kind != "lure":
+		add_to_group("skittish")
+	if kind == "turtle":
+		var n := get_parent()
+		while n and not (n is Zone):
+			n = n.get_parent()
+		var zn := n as Zone
+		if zn and _anchor.y > -30.0:
+			var gp := zn.to_global(Vector3.ZERO) + _anchor
+			_breathes = zn.roof_height(gp.x, gp.z) >= Zone.SEA_LEVEL - 0.1
 	match kind:
 		"turtle":
 			_build_turtle()
@@ -111,6 +122,14 @@ func _build_turtle() -> void:
 			_parts["%s%s" % [side, front]] = pivot
 
 
+## Startled by a loud or bright event nearby (`SeaLife.disturb`).
+func disturb(from: Vector3, strength: float) -> void:
+	if kind == "lure" or _scare > 0.3:
+		return
+	_scare = 1.0
+	_flee += (global_position - from).normalized() * (2.5 if kind == "turtle" else 4.0) * (0.5 + strength)
+
+
 func _process(delta: float) -> void:
 	var t := fmod(Time.get_unix_time_from_system(), 100000.0) / period * TAU + phase
 	var p := _anchor + Vector3(sin(t) * span.x, sin(t * 2.0) * span.y, sin(t) * cos(t) * span.z)
@@ -125,6 +144,15 @@ func _process(delta: float) -> void:
 			_flee += away.normalized() * (2.5 if kind == "turtle" else 4.0)
 	_scare = maxf(0.0, _scare - delta * 0.5)
 	_flee = _flee.lerp(Vector3.ZERO, 1.0 - exp(-0.35 * delta))
+	if _breathes:
+		# Every couple of minutes it climbs to the surface for a breath,
+		# lingers a moment with its head out, and glides back down.
+		var w := fmod(Time.get_unix_time_from_system() + phase * 40.0, 150.0) / 150.0
+		if w < 0.2:
+			var up := smoothstep(0.0, 1.0, sin(PI * w / 0.2))
+			p.y = lerpf(p.y, Zone.SEA_LEVEL - 0.35, up)
+			if up > 0.97 and fmod(w * 150.0, 30.0) < get_process_delta_time() * 1.5:
+				Sfx.play_at("gasp", global_position, -10.0, 0.6, 4.0, 30.0)
 	position = p + _flee
 	# Face where it is going; bank and curve the body into turns.
 	var v := (position - _last) / maxf(delta, 0.001)

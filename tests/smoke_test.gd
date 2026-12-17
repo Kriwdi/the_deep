@@ -495,6 +495,15 @@ func _run() -> void:
 		await wait(0.3)
 		check(oc._state == 2, "an octopus inks and jets away from a diver")
 		d.global_position = keep_at
+	var schools: Array = z.find_children("*", "", true, false).filter(func(n: Node) -> bool: return n is FishSchool and not n.tame)
+	if schools.size() > 0:
+		var fs: FishSchool = schools[0]
+		fs._alarm = 0.0
+		SeaLife.disturb(get_tree(), fs.global_position + Vector3(2, 0, 0), 10.0)
+		check(fs._alarm > 0.5 and fs._shy.length() > 1.0, "a loud event nearby startles a fish school")
+	Sfx._threat = 0.0
+	d.take_damage(1.0)
+	check(Sfx._threat > 0.5, "getting hurt raises the tension layer")
 	check(z.arrival_beacon != null and not z.arrival_beacon.on and dv.atmosphere.murk >= 0.99, "silt hides Zone 2 until the arrival buoy is on")
 	check(z.arrival_beacon != null and z.arrival_beacon.global_position.distance_to(z.supply_crate.global_position) < 2.5, "the buoy stands by the supply case")
 	check(z.arrival_beacon != null and z.arrival_beacon.get_prompt() != "", "the buoy can be switched on")
@@ -577,6 +586,7 @@ func _run() -> void:
 	d = dv.local_diver
 	z = dv.zone
 	check(z.zone_index == 4 and dv.data.get("zone") == 4, "Zone 3's hatch leads down to Zone 4")
+	check(z.find_children("*", "", true, false).any(func(n: Node) -> bool: return n is TorchSwarm), "small fish come to the torch in the abyss")
 	check(d.underwater and d.global_position.y < -190.0, "Zone 4 starts in the abyss at the descent sphere")
 	check(z.pockets.size() == 4, "Zone 4 has an air pocket, a diving bell, an air bell and a safe room")
 	check(z.cell_spots.size() == Zone.CELLS_NEEDED + Zone.CELL_SPARES, "power cells are hidden in Zone 4")

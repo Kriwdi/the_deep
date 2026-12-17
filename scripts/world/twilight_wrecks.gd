@@ -125,6 +125,7 @@ func _freighter_graveyard() -> void:
 				rng.randf_range(0.12, 0.24) * (1.0 if rng.randf() < 0.5 else -1.0))
 		z.add_child(h)
 		halves.append(h)
+		Wrecks.ground_skirt(h, z)
 		for k in 5:
 			var q := h.to_global(Vector3(0, 0, (4.0 + k * 7.0) * (1.0 if bow else -1.0)))
 			z.blocked.append(Vector3(q.x, q.z, 10.0))
@@ -209,8 +210,9 @@ func _container_terraces() -> void:
 
 # ---------------------------------------------------------------- ferry
 
-## A ferry lying on its port side: the torn hull faces up, the open deck
-## faces sideways, so divers can swim in from above or from the side.
+## A ferry lying on its starboard side, its torn port side facing up. It is
+## solid (lying on its side, its open hull left slots against the ground a
+## diver could be wedged in); what was salvaged lies on the upturned side.
 func _ferry_wreck() -> void:
 	var b: Dictionary = z.layout.basin("ruins")
 	var c: Vector2 = b.c
@@ -219,6 +221,9 @@ func _ferry_wreck() -> void:
 	f.position = fl + Vector3(0, 3.6, 0)
 	f.rotation = Vector3(0, rng.randf() * TAU, -1.35)
 	z.add_child(f)
+	# Lift it clear of the slope it rests on and close the gap under the
+	# side it lies on.
+	Wrecks.ground_skirt(f, z, 6, func(v: Vector3) -> bool: return v.x > 3.0, true)
 	for k in 3:
 		var q := f.to_global(Vector3(0, 0, -12.0 + k * 12.0))
 		z.blocked.append(Vector3(q.x, q.z, 9.0))
@@ -226,15 +231,15 @@ func _ferry_wreck() -> void:
 	lamp.light_color = Color(0.7, 0.9, 1.0)
 	lamp.light_energy = 1.6
 	lamp.omni_range = 10.0
-	lamp.position = Vector3(1.0, 0.5, 2.0)
+	lamp.position = Vector3(-5.6, 0.5, 2.0)
 	f.add_child(lamp)
 	var buoy := Assets.model("lifebuoy", Color(0.8, 0.75, 0.7))
-	buoy.position = Vector3(3.6, 1.5, -6.0)
+	buoy.position = Vector3(-4.9, 1.5, -6.0)
 	buoy.rotation = Vector3(0.3, 0, PI * 0.5)
 	f.add_child(buoy)
-	z._cell_candidates.append(f.to_global(Vector3(2.6, -0.4, 4.5)))
-	z.add_crate(f.to_global(Vector3(3.4, -0.8, -3.5)), LootCrate.RUST, ["medkit", "coin", "warmth"])
-	z._add_pickup(f.to_global(Vector3(2.8, 0.5, 9.0)), "relic")
+	z._cell_candidates.append(f.to_global(Vector3(-5.6, -0.4, 4.5)))
+	z.add_crate(f.to_global(Vector3(-5.3, 0.2, -3.5)), LootCrate.RUST, ["medkit", "coin", "warmth"])
+	z._add_pickup(f.to_global(Vector3(-5.4, 0.5, 9.0)), "relic")
 
 
 # ---------------------------------------------------------------- anchor field

@@ -138,6 +138,7 @@ func switch_on(animate: bool) -> void:
 
 func _ping(big: bool) -> void:
 	Sfx.play_at("sonar", global_position, 0.0 if big else -10.0, 1.0, 12.0 if big else 6.0, 160.0 if big else 50.0)
+	SeaLife.disturb(get_tree(), global_position, 30.0 if big else 12.0)
 	# A ring of light sweeping out over the floor.
 	var sm := PlaneMesh.new()
 	sm.size = Vector2(2.0, 2.0)

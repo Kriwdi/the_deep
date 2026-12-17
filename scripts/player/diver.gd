@@ -688,6 +688,7 @@ func escape_direction() -> Vector3:
 
 ## Puts the diver back on the last safe spot (also from the pause menu).
 func unstuck() -> void:
+	set_meta("stuck_from", global_position)  # for the stuck/ship tests
 	_stuck_t = 0.0
 	_nudged = false
 	var to := zone.spawn_point if zone else global_position + Vector3.UP
@@ -1055,6 +1056,7 @@ func take_damage(amount: float, push: Vector3 = Vector3.ZERO, msg_key: String = 
 	if msg_key != "":
 		message.emit(Loc.t(msg_key))
 	Sfx.play("hurt")
+	Sfx.alert(0.9)
 	_hurt(amount * float(GameState.diff().damage), "death_generic", true)
 
 

@@ -54,7 +54,8 @@ static func dive_boat() -> Node3D:
 	var root := Node3D.new()
 	root.name = "DiveBoat"
 	var mesh: ArrayMesh = MeshLib.cached("dive_boat", _build_boat)
-	_body(root, mesh, SeaLife.textured_mat("painted_metal_shutter", "wood_floor_deck", 1.2, 0.5), true)
+	_body(root, mesh, SeaLife.textured_mat("painted_metal_shutter", "wood_floor_deck", 1.2, 0.5), false)
+	_boat_collision(root)
 	var glass := MeshInstance3D.new()
 	glass.mesh = MeshLib.cached("dive_boat_glass", func() -> ArrayMesh:
 		var st := MeshLib.begin()
@@ -73,14 +74,48 @@ static func dive_boat() -> Node3D:
 	return root
 
 
-static func _build_boat() -> ArrayMesh:
-	var st := MeshLib.begin()
+## A few smooth convex pieces instead of the full mesh: the rails, ladder,
+## tanks and mast had gaps a diver could wedge into, so only the hull (flat
+## at deck height), the wheelhouse and the dive platform collide.
+static func _boat_collision(root: Node3D) -> void:
+	var body := StaticBody3D.new()
+	body.name = "BoatBody"
+	root.add_child(body)
+	var hull_pts := PackedVector3Array()
+	for sec in _boat_sections():
+		for side in [-1.0, 1.0]:
+			hull_pts.append(Vector3(side * sec[1] * 0.97, 0.75, sec[0]))
+			hull_pts.append(Vector3(side * sec[1] * 0.8, -0.45 * sec[2], sec[0]))
+			hull_pts.append(Vector3(side * sec[1] * 0.45, -0.85 * sec[2], sec[0]))
+		hull_pts.append(Vector3(0, -sec[2], sec[0]))
+	var parts := [hull_pts]
+	# Wheelhouse with its roof, as one rounded block.
+	parts.append(MeshLib.rounded_box(Vector3(2.5, 1.55, 3.9), 0.3).get_faces())
+	# Dive platform at the stern.
+	parts.append(MeshLib.rounded_box(Vector3(2.4, 0.12, 0.7), 0.05).get_faces())
+	var offsets := [Vector3.ZERO, Vector3(0, 1.5, -0.2), Vector3(0, 0.0, 5.3)]
+	for k in parts.size():
+		var shape := ConvexPolygonShape3D.new()
+		shape.points = parts[k]
+		var cs := CollisionShape3D.new()
+		cs.shape = shape
+		cs.position = offsets[k]
+		body.add_child(cs)
+
+
+static func _boat_sections() -> Array:
 	var secs := []
 	for i in 12:
 		var t := float(i) / 11.0
 		var z := -5.0 + t * 10.0
 		var w := 1.7 * pow(sin(PI * 0.5 * clampf(t * 1.6, 0.0, 1.0)), 0.7) + 0.02
 		secs.append([z, w, 0.9 * (0.6 + 0.4 * minf(t * 2.0, 1.0)), 0.75 + 0.35 * pow(1.0 - t, 3.0)])
+	return secs
+
+
+static func _build_boat() -> ArrayMesh:
+	var st := MeshLib.begin()
+	var secs := _boat_sections()
 	hull_into(st, secs, func(p: Vector3) -> Color:
 		if p.y < -0.25:
 			return Color(0.7, 0.12, 0.1)  # antifouling

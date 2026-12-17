@@ -27,10 +27,13 @@ var _cooldown := 0.0         # seconds before it can be curious again
 var _orbit := 0.0
 var _target: Node3D
 var _pos := Vector3.ZERO
+var _swish_cd := 0.0
 
 
 func _ready() -> void:
 	Logbook.tag(self, "reef_shark")
+	add_to_group("predators")
+	set_meta("scare_reach", 9.0)
 	var mi := MeshInstance3D.new()
 	mi.mesh = MeshLib.cached("reef_shark", _build)
 	_mat = SeaLife.creature_mat(0, {"length": LEN, "amp": 0.22, "speed": 2.0, "sheen": 0.25}).duplicate()
@@ -136,3 +139,14 @@ func _process(delta: float) -> void:
 	_beat = fmod(_beat + delta * (1.4 + speed * 0.6), TAU)
 	_mat.set_shader_parameter("clock", _beat)
 	_mat.set_shader_parameter("bend", _bend)
+	# A close pass is heard as a pressure swish; a shark circling you is
+	# a danger the music answers, even though it never bites.
+	_swish_cd = maxf(0.0, _swish_cd - delta)
+	var ld := WorldBuilder.local_diver(get_tree())
+	if ld and not ld.dead:
+		var dist := ld.global_position.distance_to(_pos)
+		if dist < 4.5 and _swish_cd <= 0.0:
+			Sfx.play_at("swish", _pos, -2.0, randf_range(0.85, 1.05), 4.0, 25.0)
+			_swish_cd = 7.0
+		if _target == ld and _interest > 0.3:
+			Sfx.alert(0.3 * _interest)

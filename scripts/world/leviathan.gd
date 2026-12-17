@@ -21,6 +21,8 @@ const WAKE := 9.0      # m/s² at the heart of the wake
 
 
 func _ready() -> void:
+	add_to_group("predators")
+	set_meta("scare_reach", 35.0)
 	Logbook.tag(self, "leviathan")
 	_body = MeshInstance3D.new()
 	_body.mesh = MeshLib.cached("leviathan3", _build.bind(length))
@@ -126,6 +128,7 @@ func _wake(delta: float, p: Vector3, ahead: Vector3, dip: float) -> void:
 	var k := (1.0 - dist / WAKE_R) * dip
 	d.velocity += (along + Vector3(0, -0.35, 0)).normalized() * WAKE * k * delta
 	d.shake = maxf(d.shake, 0.25 * k)
+	Sfx.alert(0.4 + 0.6 * k)
 	var pass_id := int(floor((phase + _t / period * TAU) / TAU))
 	if _waked != pass_id and k > 0.2:
 		_waked = pass_id

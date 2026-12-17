@@ -335,7 +335,7 @@ func _process(delta: float) -> void:
 		if not dive.lobby:
 			for e in Logbook.scan(diver):
 				show_message(Loc.t("msg_logbook", [Loc.t("log_" + e)]))
-				Sfx.play("pickup", 1.5, -6.0)
+				Sfx.play("discover", 1.0, -6.0)
 
 	# Screen effects.
 	_damage_flash = maxf(0.0, _damage_flash - delta)

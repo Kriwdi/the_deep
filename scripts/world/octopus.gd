@@ -26,10 +26,12 @@ var _next_move := 6.0
 var _rest_col := Color(0.55, 0.42, 0.32)
 var _phase: PackedFloat32Array = []
 var _redraw := 0.0
+var _camo := 0.0           # 0 its own colour .. 1 blended into the floor (resting)
 
 
 func _ready() -> void:
 	Logbook.tag(self, "octopus")
+	add_to_group("skittish")
 	_rng.seed = seed_value
 	scale = Vector3.ONE * size
 	_rest_col = Color(0.5, 0.4, 0.3).lerp(Color(0.62, 0.5, 0.36), _rng.randf())
@@ -128,8 +130,13 @@ func _process(delta: float) -> void:
 					_state = 0
 					_next_move = _rng.randf_range(10.0, 20.0)
 	_alarm = maxf(0.0, _alarm - delta * 0.2)
-	# Colour: mottled like the rock, flushing dark red when alarmed.
-	_mat.albedo_color = _rest_col.lerp(Color(0.55, 0.08, 0.06), _alarm)
+	# Colour: resting, it slowly fades into the rock and silt round it, with
+	# waves of shade running over the skin; moving shows its own colour, and
+	# alarm flushes it dark red.
+	_camo = move_toward(_camo, 1.0 if _state == 0 else 0.0, delta * (0.08 if _state == 0 else 0.8))
+	var mottle := 0.88 + 0.12 * sin(_t * 0.9 + seed_value) * sin(_t * 0.37)
+	var ground := Color(0.33, 0.3, 0.26) * mottle
+	_mat.albedo_color = _rest_col.lerp(ground, _camo * 0.75).lerp(Color(0.55, 0.08, 0.06), _alarm)
 	var stream := 1.0 if _state == 2 and _vel.length() > 0.8 else 0.0
 	# The mantle lifts and breathes; jetting, it leads and squeezes.
 	_mantle.position.y = 0.02 * sin(_t * 1.6) + (0.05 if _state == 2 else 0.0)
@@ -138,6 +145,12 @@ func _process(delta: float) -> void:
 	if near_cam and _redraw <= 0.0:
 		_redraw = 0.05
 		_build_arms(lerpf(0.0, 1.0, stream))
+
+
+## A loud or bright event nearby: it inks and jets away like from a diver.
+func disturb(from: Vector3, strength: float) -> void:
+	if _state != 2 and strength > 0.25:
+		_flee(from)
 
 
 func _flee(from: Vector3) -> void:
@@ -149,7 +162,7 @@ func _flee(from: Vector3) -> void:
 	_vel = away * 5.5 * size + Vector3(0, 1.2, 0)
 	rotation.y = atan2(away.x, away.z)  # +Z (the mantle) leads away; the arms trail
 	_ink()
-	Sfx.play_at("hiss", global_position, -8.0, 1.6, 5.0, 25.0)
+	Sfx.play_at("squirt", global_position, -4.0, 1.0 / size, 5.0, 30.0)
 
 
 ## A dark cloud of ink left where it was, drifting and spreading.

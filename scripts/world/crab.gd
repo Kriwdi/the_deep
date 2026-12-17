@@ -14,6 +14,7 @@ var _yaw := 0.0
 
 func _ready() -> void:
 	Logbook.tag(self, "crab")
+	add_to_group("skittish")
 	_home = position
 	_t = variant * 1.7
 	var mi := MeshInstance3D.new()
@@ -22,6 +23,12 @@ func _ready() -> void:
 	add_child(mi)
 	_body = mi
 	_yaw = rotation.y
+
+
+## A loud or bright event nearby: it bolts straight away.
+func disturb(from: Vector3, strength: float) -> void:
+	var off := (global_position - from) * Vector3(1, 0, 1)
+	_flee = off.normalized() * (1.5 + 1.5 * strength)
 
 
 func _process(delta: float) -> void:

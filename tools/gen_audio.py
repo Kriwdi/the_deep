@@ -256,6 +256,51 @@ def main():
     churn = shaped_noise(nmo, band(120, 900)) * (0.8 + 0.2 * np.sin(2 * np.pi * 24 * tmo))
     save("motor", whine * 0.35 + churn, 0.5)
 
+    # --- v0.26: creature sounds, discovery chime, tension layer -------------
+
+    # Shark passing close: a low pressure swish that swells and dies away.
+    tsw = t_axis(1.4)
+    swish = oneshot_noise(1.4, 60, 700) * np.sin(np.pi * np.clip(tsw / 1.3, 0, 1)) ** 2.5
+    swish *= 0.8 + 0.2 * np.sin(2 * np.pi * 3.0 * tsw)
+    save("swish", swish, 0.55)
+
+    # Octopus jet and ink: a wet squirt with a burst of small bubbles.
+    tq = t_axis(0.9)
+    squirt = oneshot_noise(0.9, 250, 2200) * env(tq, 0.01, 0.16)
+    save("squirt", squirt + bubbles(0.9, 30, 600, 1800, 0.02, 0.4) * 0.5, 0.55)
+
+    # Vampire squid flare: a glassy shimmer of high, detuned partials.
+    tsh = t_axis(2.2)
+    shimmer = np.zeros_like(tsh)
+    for i in range(9):
+        f = rng.uniform(1800, 4200)
+        t0 = rng.uniform(0.0, 0.6)
+        tt = tsh - t0
+        m = tt >= 0
+        shimmer[m] += np.sin(2 * np.pi * f * tt[m]) * env(tt[m], 0.01, 0.5) * (0.6 + 0.4 * np.sin(2 * np.pi * 7 * tt[m]))
+    save("shimmer", shimmer, 0.35)
+
+    # A school scattering: many small fins beating the water at once.
+    tfl = t_axis(1.2)
+    flutter = oneshot_noise(1.2, 300, 2500) * (0.5 + 0.5 * np.sign(np.sin(2 * np.pi * 23 * tfl))) * env(tfl, 0.03, 0.35)
+    save("flutter", flutter + bubbles(1.2, 12, 700, 1600, 0.0, 0.6) * 0.3, 0.45)
+
+    # New logbook entry: a soft rising two-note chime with a sonar-like tail.
+    save("discover", chime([523.25, 783.99, 1046.5], 1.8, 0.11), 0.4)
+
+    # Tension layer (loop): a low pulse and a dissonant string-like swell,
+    # faded in by Sfx when danger is near.
+    lt = 8.0
+    tt = t_axis(lt)
+    nt = len(tt)
+    pulse = np.sin(2 * np.pi * 41.25 * tt) * (0.5 + 0.5 * np.sign(np.sin(2 * np.pi * 1.5 * tt))) * 0.7
+    pulse *= np.exp(-(tt * 1.5 % 1.0) / 0.25)
+    strings = (np.sin(2 * np.pi * 110.0 * tt + 0.3 * np.sin(2 * np.pi * 0.5 * tt))
+               + 0.8 * np.sin(2 * np.pi * 116.5 * tt) + 0.5 * np.sin(2 * np.pi * 164.875 * tt))
+    strings *= 0.55 + 0.45 * np.sin(2 * np.pi * tt / lt * 2)
+    air = shaped_noise(nt, band(400, 2500)) * 0.15
+    save("tension", pulse + strings * 0.35 + air, 0.55)
+
 
 if __name__ == "__main__":
     main()

@@ -14,10 +14,14 @@ var _beats: PackedFloat32Array = []   # per fish tail beat (cycles)
 var _rates: PackedFloat32Array = []
 var _jit: Array[Vector3] = []          # per fish dart when the school startles
 var _alarm := 0.0
+var _shy := Vector3.ZERO               # push away from a disturbance, fading
+var tame := false                      # followers of a torch: no fleeing from divers
 
 
 func _ready() -> void:
 	Logbook.tag(self, {"sardine": "sardine", "cave": "cave_fish"}.get(kind, "reef_fish"))
+	if not tame:
+		add_to_group("skittish")
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
 	_t = rng.randf() * 10.0
@@ -38,20 +42,46 @@ func _ready() -> void:
 		_jit.append(Vector3.ZERO)
 
 
+func _startle() -> void:
+	_alarm = 1.0
+	for i in count:
+		_jit[i] = Vector3(randf_range(-1, 1), randf_range(-0.5, 0.5), randf_range(-1, 1)) * 1.6
+	if count >= 15:
+		Sfx.play_at("flutter", global_position, -8.0 + minf(count, 60) * 0.08, randf_range(0.9, 1.15), 6.0, 40.0)
+
+
+## A crate bursting, a flare, a sonar sweep: the school darts away from it.
+func disturb(from: Vector3, strength: float) -> void:
+	var away := global_position - from
+	away.y *= 0.3
+	_shy += away.normalized() * 6.0 * strength
+	if _alarm < 0.2:
+		_startle()
+
+
 func _process(delta: float) -> void:
 	# Flee from divers: push the whole school away from the nearest one; a
 	# sudden approach startles it (every fish darts its own way, tails
 	# beating fast, then they close up again).
 	var push := Vector3.ZERO
 	var nearest := INF
-	for d in BuildKit.divers_near(get_tree(), global_position, radius + 5.0):
-		var away: Vector3 = global_position - d.global_position
-		push += away.normalized() * (radius + 5.0 - away.length())
-		nearest = minf(nearest, away.length())
+	if not tame:
+		for d in BuildKit.divers_near(get_tree(), global_position, radius + 5.0):
+			var away: Vector3 = global_position - d.global_position
+			push += away.normalized() * (radius + 5.0 - away.length())
+			nearest = minf(nearest, away.length())
+		# Predators passing by part the school much further out.
+		for pr in get_tree().get_nodes_in_group("predators"):
+			var reach := radius + float(pr.get_meta("scare_reach", 9.0))
+			var away2: Vector3 = global_position - (pr as Node3D).global_position
+			if away2.length() < reach:
+				push += away2.normalized() * (reach - away2.length()) * 1.4
+				if away2.length() < reach * 0.6:
+					nearest = minf(nearest, 0.0)
+	push += _shy
+	_shy = _shy.lerp(Vector3.ZERO, 1.0 - exp(-0.4 * delta))
 	if nearest < radius + 1.5 and _alarm < 0.2:
-		_alarm = 1.0
-		for i in count:
-			_jit[i] = Vector3(randf_range(-1, 1), randf_range(-0.5, 0.5), randf_range(-1, 1)) * 1.6
+		_startle()
 	_alarm = maxf(0.0, _alarm - delta * 0.6)
 	var dash := 1.0 + 2.5 * _alarm
 	_t += delta * speed * (1.0 + 0.8 * _alarm)

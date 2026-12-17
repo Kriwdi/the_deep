@@ -25,6 +25,7 @@ var _calm := 0.0
 
 func _ready() -> void:
 	Logbook.tag(self, "vampire_squid")
+	add_to_group("skittish")
 	_rng.seed = seed_value
 	_t = _rng.randf() * 10.0
 	_anchor = position
@@ -145,10 +146,17 @@ func _process(delta: float) -> void:
 	_light.light_energy = flash * 1.5
 
 
+## A sudden light or noise: it turns its cloak inside out.
+func disturb(from: Vector3, strength: float) -> void:
+	if _calm <= 0.0 and strength > 0.2:
+		_flare(global_position - from)
+
+
 func _flare(away: Vector3) -> void:
 	_calm = 9.0
 	_drift = away.normalized() * 2.2
 	_sparks()
+	Sfx.play_at("shimmer", global_position, -6.0, 1.0, 4.0, 30.0)
 
 
 ## A cloud of glowing blue sparks left behind as a decoy.

@@ -1799,6 +1799,9 @@ func _add_wildlife() -> void:
 		_decor.add_child(vs)
 	_rng = keep
 	DeepDressing.new(self).build()
+	# The dark zones: small fish come to a diver's torch.
+	if biome in ["mine", "abyss", "city", "lake", "temple", "ice"]:
+		_decor.add_child(TorchSwarm.new())
 
 
 ## Scanned rocks and boulders (CC0) with collision, and pebbles (every zone).
