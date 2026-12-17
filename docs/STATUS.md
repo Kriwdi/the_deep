@@ -2,6 +2,14 @@
 
 What exists in the game today, mapped to the GDD. Update this file with every feature.
 
+## v0.27 – teammates who can help each other
+
+- **Handing over and treating**: E on a teammate with an item in hand. A supply they need (oxygen tank below 90 % air, medkit below 90 health, heat pack when cold) is used straight on them; any other item (cells, flares, treasure, the scooter) is handed over and lands in their bag (or at their feet when it is full). Empty-handed, E still shares air from your own tank. Warmth is now synced, so every peer knows who is freezing.
+- **Callouts**: hold V (gamepad: R3), point with the mouse or right stick at a slice of the wheel and let go: Follow me, Over here, Wait, Go ahead, Help!, Low on air!, Danger!, Thanks. Everyone sees "Name: …" in the feed and hears a radio chirp where the speaker is; the speaker raises an arm and waves. "Over here" and "Danger!" (red) also mark the aimed spot; "Help!" and "Low on air!" flag the speaker as in trouble for 20 s.
+- **Where the team is** (`TeamLayer`): teammates off screen get an arrow at the screen edge with name and distance, distant ones their distance under the name tag. A teammate in trouble (low air, badly hurt, freezing, calling for help) gets a pulsing red ring and the reason, the team panel marks them, and the first time the HUD says so with a soft beep. Fallen teammates' remains show a small cross when near.
+- **Buddy system**: with a living teammate within 8 m your breathing is calmer (8 % less air used, pressure strain eases); the team panel shows it.
+- New one-time tips for callouts and for treating a teammate; the help text, the controls list (rebindable "Callouts") and the gamepad line include them.
+
 ## v0.26 – ships you cannot get stuck on, animals that react, sound that answers
 
 - **Fixed getting stuck at the dive boat**: its collider was the whole visual mesh, rails, ladder, tank rack and mast included, and a diver pushed against the boat was wedged in 38 of 48 approaches. It now collides as three smooth convex pieces (the hull, flat at deck height, the wheelhouse and the dive platform). New `tests/ship_test.tscn` swims a bot at the boat and the harbour wreck from every side and at several heights (`z2`: the freighter halves and the ferry) and fails on any rescue.

@@ -240,6 +240,63 @@ func _rpc_ping(peer: int, pos: Vector3) -> void:
 	Sfx.play_at("sonar", pos, -14.0, 2.2, 30.0, 400.0)
 
 
+## Quick callouts (hold V): a line in everyone's feed with the speaker's
+## name, a radio chirp where the speaker is, an arm signal, and for "here"
+## and "danger" a mark at the aimed spot. "help" and "air" also flag the
+## speaker as in trouble for a while (TeamLayer shows it).
+const CALLOUTS := ["follow", "here", "wait", "go", "help", "air", "danger", "thanks"]
+var callouts_heard := 0  # tests
+
+
+func send_callout(id: String) -> void:
+	var me := local_diver
+	if me == null or me.dead or not id in CALLOUTS:
+		return
+	var pos := me.global_position
+	if id in ["here", "danger"]:
+		var from := me.camera.global_position
+		var dir := -me.camera.global_transform.basis.z
+		var q := PhysicsRayQueryParameters3D.create(from, from + dir * 90.0)
+		q.exclude = [me.get_rid()]
+		var hit := me.get_world_3d().direct_space_state.intersect_ray(q)
+		pos = hit.position - dir * 0.3 if hit else from + dir * 25.0
+	_rpc_callout.rpc(me.peer_id, id, pos)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _rpc_callout(peer: int, id: String, pos: Vector3) -> void:
+	if not id in CALLOUTS:
+		return
+	callouts_heard += 1
+	var who: Diver = null
+	for d in divers():
+		if d.peer_id == peer:
+			who = d
+	if who == null:
+		return
+	who.signal_arm()
+	if id in ["help", "air"]:
+		who.help_t = 20.0
+	if hud:
+		hud.show_message(Loc.t("callout_line", [who.display_name, Loc.t("callout_" + id)]))
+	var at := who.global_position
+	if who.is_local:
+		Sfx.play("callout", 1.0, -8.0)
+	else:
+		Sfx.play_at("callout", at, -2.0, 1.0, 12.0, 400.0)
+	if id in ["here", "danger"]:
+		var old := get_node_or_null("Ping%d" % peer)
+		if old:
+			old.name = "PingOld"
+			old.queue_free()
+		var m := PingMarker.new()
+		m.name = "Ping%d" % peer
+		m.suit_color = Color(1.0, 0.25, 0.2) if id == "danger" else Net.color_of(peer)
+		m.who = who.display_name + (" · " + Loc.t("callout_danger") if id == "danger" else "")
+		add_child(m)
+		m.global_position = pos
+
+
 func announce_remains(peer: int, pos: Vector3, yaw: float) -> void:
 	_rpc_remains.rpc(peer, pos, yaw)
 

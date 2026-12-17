@@ -301,6 +301,18 @@ def main():
     air = shaped_noise(nt, band(400, 2500)) * 0.15
     save("tension", pulse + strings * 0.35 + air, 0.55)
 
+    # --- v0.27: team callout chirp (an underwater comm unit: two short
+    # rising tones with a soft carrier hiss).
+    tq = t_axis(0.55)
+    chirp = np.zeros_like(tq)
+    for t0, f0 in ((0.0, 900.0), (0.17, 1250.0)):
+        tt = tq - t0
+        m = (tt >= 0) & (tt < 0.13)
+        ph = 2 * np.pi * (f0 * tt[m] + 1400.0 * tt[m] ** 2)
+        chirp[m] += np.sin(ph + 0.6 * np.sin(2 * np.pi * 37.0 * tt[m])) * np.sin(np.pi * tt[m] / 0.13)
+    carrier = oneshot_noise(0.55, 1500, 4000) * env(tq, 0.01, 0.15) * 0.08
+    save("callout", chirp + carrier, 0.45)
+
 
 if __name__ == "__main__":
     main()

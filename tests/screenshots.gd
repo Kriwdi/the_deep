@@ -33,6 +33,8 @@ func _ready() -> void:
 		_run_graph()
 	elif args.size() > 1 and args[1] == "tow":
 		_run_tow()
+	elif args.size() > 1 and args[1] == "team":
+		_run_team()
 	elif args.size() > 1 and args[1] == "notes":
 		_run_notes()
 	elif args.size() > 1 and args[1] == "logbook":
@@ -1433,6 +1435,63 @@ func _run_tow() -> void:
 	d.cam_yaw.rotation.y = PI * 0.5
 	await hold(d, p, Vector3(0, 0, -2.0), 20)
 	await shot("T1_towing_third", 1)
+	get_tree().quit()
+
+
+## Teammate features: a teammate low on air (red ring), one behind (edge
+## arrow), a callout in the feed, the callout wheel, a teammate waving.
+func _run_team() -> void:
+	await frames(10)
+	main._start_solo(false)
+	await frames(40)
+	var dv: Dive = main.dive
+	var d: Diver = dv.local_diver
+	var z := dv.zone
+	dv.hud._help.visible = false
+	var mates: Array[Diver] = []
+	for i in 2:
+		var mate := Diver.new()
+		mate.name = "D%d" % (i + 2)
+		mate.peer_id = i + 2
+		mate.display_name = ["Bubbles", "Reef"][i]
+		mate.suit_color = Net.COLORS[i + 1]
+		mate.zone = z
+		mate.set_multiplayer_authority(i + 2)
+		dv.divers_root.add_child(mate)
+		mate.mode = Diver.Mode.SWIM
+		mate.underwater = true
+		mates.append(mate)
+	var p := z.route_point(0.12) + Vector3(0, 3.0, 0)
+	d.mode = Diver.Mode.SWIM
+	place(d, p, 0.0, -0.1)
+	var fwd := -d.cam_yaw.global_transform.basis.z
+	var right := d.cam_yaw.global_transform.basis.x
+	mates[0]._net_pos = p + fwd * 7.0 + right * 1.5
+	mates[0].oxygen = 14.0
+	mates[1]._net_pos = p - fwd * 20.0 + right * 6.0
+	mates[1].oxygen = 70.0
+	mates[1].health = 80.0
+	for m in mates:
+		m._net_vel = Vector3.ZERO
+		m.global_position = m._net_pos
+	dv._rpc_callout(2, "air", mates[0].global_position)
+	await hold(d, p, Vector3.ZERO, 30)
+	await shot("M0_team_trouble", 1)
+	var w: CalloutWheel = dv.hud._wheel
+	w.open = true
+	w.visible = true
+	w._open_t = 1.0
+	w._aim = Vector2(0, -1).rotated(TAU / 8.0 * 4.0) * 120.0
+	await hold(d, p, Vector3.ZERO, 6)
+	await shot("M1_callout_wheel", 1)
+	w._close(false)
+	d.set_fps_view(false)
+	d.cam_yaw.rotation.y += 0.2
+	dv._rpc_callout(3, "follow", mates[1].global_position)
+	mates[1]._net_pos = p + fwd * 4.0 - right * 1.0
+	mates[1].global_position = mates[1]._net_pos
+	await hold(d, p, Vector3.ZERO, 8)
+	await shot("M2_teammate_waves", 1)
 	get_tree().quit()
 
 

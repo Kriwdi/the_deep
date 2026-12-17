@@ -504,6 +504,21 @@ func _run() -> void:
 	Sfx._threat = 0.0
 	d.take_damage(1.0)
 	check(Sfx._threat > 0.5, "getting hurt raises the tension layer")
+	# Teammate features: callouts, handing over and treating.
+	var heard: int = dv.callouts_heard
+	dv.send_callout("help")
+	check(dv.callouts_heard == heard + 1 and d.help_t > 0.0 and d.distress() == "help" and d.rig.gesture > 0.0,
+			"a call for help is heard, flags the caller and raises an arm")
+	check(CalloutWheel.slice_at(Vector2(0, -100)) == 0 and CalloutWheel.slice_at(Vector2(100, 0)) == 2
+			and CalloutWheel.slice_at(Vector2(5, 5)) == -1, "the callout wheel picks the slice it points at")
+	d.help_t = 0.0
+	var flares_before := d.item_count("flare")
+	d.net_gift("flare", "Tester")
+	check(d.item_count("flare") == flares_before + 1 or d.total_items() >= Diver.SLOTS * 3, "a teammate's item lands in the bag")
+	d.health = 40.0
+	check(d.needs("medkit") and not d.needs("battery"), "a hurt diver needs a medkit")
+	d.net_treat("medkit", "Tester")
+	check(d.health >= 89.0, "a teammate's medkit heals (%.0f)" % d.health)
 	check(z.arrival_beacon != null and not z.arrival_beacon.on and dv.atmosphere.murk >= 0.99, "silt hides Zone 2 until the arrival buoy is on")
 	check(z.arrival_beacon != null and z.arrival_beacon.global_position.distance_to(z.supply_crate.global_position) < 2.5, "the buoy stands by the supply case")
 	check(z.arrival_beacon != null and z.arrival_beacon.get_prompt() != "", "the buoy can be switched on")

@@ -42,6 +42,9 @@ var _death_cause := ""
 var _dead_banner := false
 var _damage_flash := 0.0
 var _help_timer := 25.0
+var _wheel: CalloutWheel
+const TREATS_TIP := ["oxygen", "medkit", "warmth"]
+var _team_layer: TeamLayer
 
 
 
@@ -137,9 +140,19 @@ func _ready() -> void:
 	_help.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, 18)
 
 	_build_tip(root)
+	_team_layer = TeamLayer.new()
+	_team_layer.dive = dive
+	_team_layer.hud = self
+	root.add_child(_team_layer)
+	_team_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var pings := PingLayer.new()
 	root.add_child(pings)
 	pings.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_wheel = CalloutWheel.new()
+	_wheel.dive = dive
+	_wheel.z_index = 15  # over the title card, under the menus
+	root.add_child(_wheel)
+	_wheel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 	# Menus sit above everything else on screen, over a dimmed view.
 	_dim = ColorRect.new()
@@ -300,8 +313,13 @@ func _process(delta: float) -> void:
 		if d.dead:
 			team.append(Loc.t("team_dead", [d.display_name]))
 		else:
-			team.append(Loc.t("team_line", [d.display_name, int(d.oxygen), int(d.health), d.depth()]))
-	_team.text = (Loc.t("team_title") + "\n" + "\n".join(team)) if not team.is_empty() else ""
+			var why: String = d.distress()
+			team.append(("! " if why != "" else "") + Loc.t("team_line", [d.display_name, int(d.oxygen), int(d.health), d.depth()])
+					+ ("  ·  " + Loc.t("team_sos_" + why) if why != "" else ""))
+	var head := Loc.t("team_title")
+	if diver.buddy and not diver.dead and not dive.lobby:
+		head += "  ·  " + Loc.t("team_buddy")
+	_team.text = (head + "\n" + "\n".join(team)) if not team.is_empty() else ""
 	_team_panel.visible = not team.is_empty()
 	# The spirit watches its teammate's computer.
 	var vd0 := dive.view_diver()
@@ -328,7 +346,7 @@ func _process(delta: float) -> void:
 	_help_label.text = Loc.t("help_title") + "\n\n" + help_text()
 
 	_update_tips(delta)
-	GameInput.menu_open = _overlay_kind != ""
+	GameInput.menu_open = _overlay_kind != "" or (_wheel != null and _wheel.open)
 	_log_t -= delta
 	if _log_t <= 0.0:
 		_log_t = 0.5
@@ -367,7 +385,7 @@ static func help_text() -> String:
 	if custom.is_empty():
 		return "\n".join(lines)
 	var moves := ["move_forward", "move_left", "move_back", "move_right"]
-	var single := {"flashlight": "F", "interact": "E", "ping": "Q", "tow": "T", "map": "M", "help": "H", "sprint": "Shift"}
+	var single := {"flashlight": "F", "interact": "E", "ping": "Q", "tow": "T", "callout": "V", "map": "M", "help": "H", "sprint": "Shift"}
 	for i in lines.size():
 		var l: String = lines[i]
 		if l.begins_with("WASD") and moves.any(func(a: String) -> bool: return custom.has(a)):
@@ -446,6 +464,12 @@ func _update_tips(delta: float) -> void:
 			_show_tip("tip_tow")
 	if dive.divers().size() > 1 and _under_t > 40.0:
 		_show_tip("tip_ping")
+	if dive.divers().size() > 1 and _under_t > 90.0:
+		_show_tip("tip_callout")
+	if dive.divers().size() > 1 and d.held and TREATS_TIP.has(d.inventory[d.selected_slot].kind):
+		for o in dive.divers():
+			if o != d and not o.dead and o.needs(d.inventory[d.selected_slot].kind):
+				_show_tip("tip_treat")
 	if dive.zone and dive.zone.biome == "lake":
 		for w in get_tree().get_nodes_in_group("wisp"):
 			if (w as Node3D).global_position.distance_to(d.global_position) < 18.0:

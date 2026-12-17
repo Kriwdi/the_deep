@@ -19,6 +19,7 @@ const BINDINGS := {
 	"drop_item": [KEY_G],
 	"ping": [KEY_Q],
 	"tow": [KEY_T],
+	"callout": [KEY_V],
 	"map": [KEY_M],
 	"pause": [KEY_ESCAPE],
 	"language": [KEY_F1],
@@ -50,6 +51,7 @@ const PAD := {
 	"tow": [JOY_BUTTON_DPAD_LEFT],
 	"drop_item": [JOY_BUTTON_DPAD_DOWN],
 	"help": [JOY_BUTTON_DPAD_RIGHT],
+	"callout": [JOY_BUTTON_RIGHT_STICK],
 	"slot_prev": [JOY_BUTTON_LEFT_SHOULDER],
 	"slot_next": [JOY_BUTTON_RIGHT_SHOULDER],
 	"map": [JOY_BUTTON_BACK],
@@ -66,7 +68,7 @@ var menu_open := false
 ## Actions the player may rebind (Controls panel); the first key of each
 ## is replaced, extra defaults (arrow keys) stay.
 const REBINDABLE := ["move_forward", "move_back", "move_left", "move_right", "swim_up", "swim_down",
-		"sprint", "interact", "flashlight", "ping", "tow", "drop_item", "map", "help"]
+		"sprint", "interact", "flashlight", "ping", "tow", "callout", "drop_item", "map", "help"]
 
 
 func _ready() -> void:

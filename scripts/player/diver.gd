@@ -27,6 +27,10 @@ const BATTERY_SECONDS := 300.0
 const SCOOTER_SPEED := 9.0
 const SCOOTER_SECONDS := 150.0  # a full battery drives the scooter this long
 const SHARE_AMOUNT := 20.0
+## Supplies a diver can use straight on a teammate who needs them; any other
+## item in hand is handed over.
+const TREATS := ["oxygen", "medkit", "warmth"]
+const BUDDY_RANGE := 8.0  # a living teammate this close calms the breathing
 const NET_RATE := 20.0
 
 var zone: Zone
@@ -45,6 +49,9 @@ var warmth := 100.0
 var strain := 0.0
 var battery := 100.0
 var exhausted := false
+var help_t := 0.0     # seconds left on a call for help (callout), on every peer
+var buddy := false    # a living teammate is within BUDDY_RANGE (local diver)
+var gifts_received := 0  # items handed over by teammates (tests)
 ## Towing: `towing` is the teammate this diver pulls along on a short line
 ## (known on every peer from the synced state); on the towed diver's own
 ## peer `towed_by_peer` names who pulls it.
@@ -736,12 +743,12 @@ func _send_state(delta: float) -> void:
 	_net_timer = 1.0 / NET_RATE
 	var flags := (1 if flashlight_on else 0) | (2 if dead else 0) | (4 if underwater else 0) | (8 if sprinting else 0) | (16 if scooting else 0)
 	_net_state.rpc(global_position, velocity, cam_yaw.rotation.y, cam_pitch.rotation.x,
-			rig.rotation.y, mode, flags, int(oxygen), int(health), towing.peer_id if towing else 0)
+			rig.rotation.y, mode, flags, int(oxygen), int(health), int(warmth), towing.peer_id if towing else 0)
 
 
 @rpc("authority", "call_remote", "unreliable_ordered")
 func _net_state(pos: Vector3, vel: Vector3, yaw: float, pitch: float, body_yaw: float,
-		m: int, flags: int, o2: int, hp: int, tow: int) -> void:
+		m: int, flags: int, o2: int, hp: int, warm: int, tow: int) -> void:
 	if tow != _tow_peer:
 		_tow_peer = tow
 		towing = _diver_by_peer(tow)
@@ -762,6 +769,7 @@ func _net_state(pos: Vector3, vel: Vector3, yaw: float, pitch: float, body_yaw: 
 	scooting = flags & 16 != 0
 	oxygen = o2
 	health = hp
+	warmth = warm
 	if dead != was_dead:
 		_shape.set_deferred("disabled", dead)
 		rig.visible = not dead
@@ -781,8 +789,10 @@ func _remote_physics(delta: float) -> void:
 	rig.rotation.y = lerp_angle(rig.rotation.y, _net_body_yaw, 1.0 - exp(-10.0 * delta))
 
 
-## Teammate interaction (GDD 11): share oxygen with a living diver. Fallen
-## divers come back at a safe room's recall pod (ReviveStation).
+## Teammate interaction (GDD 11). E on a living diver: with a supply in
+## hand that they need (oxygen, medkit, heat pack), use it on them; with any
+## other item in hand, hand it over; empty-handed, share air from your own
+## tank. Fallen divers come back at a safe room's recall pod (ReviveStation).
 func get_prompt() -> String:
 	if dead:
 		return ""
@@ -790,14 +800,95 @@ func get_prompt() -> String:
 
 
 func interact(by: Diver) -> void:
-	if not dead:
-		if by.oxygen < SHARE_AMOUNT + 10.0:
-			by.message.emit(Loc.t("msg_share_low"))
-			return
-		by.oxygen -= SHARE_AMOUNT
-		net_give_oxygen.rpc_id(peer_id, SHARE_AMOUNT, by.display_name)
-		by.message.emit(Loc.t("msg_shared", [display_name]))
-		Sfx.play("hiss")
+	if dead or by.dead:
+		return
+	var kind: String = by.inventory[by.selected_slot].kind if by.held else ""
+	if kind != "":
+		var treat := kind in TREATS and needs(kind)
+		by._take_one(by.selected_slot)
+		if treat:
+			net_treat.rpc_id(peer_id, kind, by.display_name)
+			by.message.emit(Loc.t("msg_treated", [Loc.t("item_" + kind), display_name]))
+		else:
+			net_gift.rpc_id(peer_id, kind, by.display_name)
+			by.message.emit(Loc.t("msg_gave", [Loc.t("item_" + kind), display_name]))
+		Sfx.play("pickup", 0.9)
+		return
+	if by.oxygen < SHARE_AMOUNT + 10.0:
+		by.message.emit(Loc.t("msg_share_low"))
+		return
+	by.oxygen -= SHARE_AMOUNT
+	net_give_oxygen.rpc_id(peer_id, SHARE_AMOUNT, by.display_name)
+	by.message.emit(Loc.t("msg_shared", [display_name]))
+	Sfx.play("hiss")
+
+
+## Whether this diver could use that supply now (read from the synced stats
+## on other peers).
+func needs(kind: String) -> bool:
+	match kind:
+		"oxygen":
+			return oxygen < 90.0
+		"medkit":
+			return health < 90.0
+		"warmth":
+			return warmth < 70.0
+	return false
+
+
+## Why this diver is in trouble ("" if not): low air, hurt, freezing or a
+## call for help. Works on every peer from the synced stats.
+func distress() -> String:
+	if dead:
+		return ""
+	if underwater and oxygen < 25.0:
+		return "air"
+	if health < 30.0:
+		return "hurt"
+	if warmth < 20.0:
+		return "cold"
+	if help_t > 0.0:
+		return "help"
+	return ""
+
+
+## On the receiving diver's own peer: a teammate handed over an item.
+@rpc("any_peer", "call_local", "reliable")
+func net_gift(kind: String, from_name: String) -> void:
+	if not is_local or not Pickup.DEFS.has(kind):
+		return
+	gifts_received += 1
+	message.emit(Loc.t("msg_got_gift", [from_name, Loc.t("item_" + kind)]))
+	receive_item(kind)
+
+
+## On the treated diver's own peer: a teammate used a supply on us.
+@rpc("any_peer", "call_local", "reliable")
+func net_treat(kind: String, from_name: String) -> void:
+	if not is_local:
+		return
+	if dead:
+		receive_item(kind)
+		return
+	gifts_received += 1
+	match kind:
+		"oxygen":
+			oxygen = minf(100.0, oxygen + 45.0)
+			Sfx.play("hiss")
+		"medkit":
+			health = minf(100.0, health + 50.0)
+			Sfx.play("pickup")
+		"warmth":
+			warmth = minf(100.0, warmth + 60.0)
+			Sfx.play("pickup")
+	message.emit(Loc.t("msg_got_treat", [from_name, Loc.t("item_" + kind)]))
+
+
+## A short arm signal seen by the team (a wave with the free hand).
+func signal_arm() -> void:
+	rig.gesture = 1.6
+	if arms and fps_view:
+		arms.poke()
 
 
 # ---------------------------------------------------------------- towing
@@ -959,6 +1050,8 @@ func _update_stats(delta: float) -> void:
 		if sprinting:
 			drain *= 1.8
 		drain *= 1.0 + strain / 100.0 * 0.6
+		if buddy:
+			drain *= 0.92  # calmer breathing next to a teammate
 		oxygen = maxf(0.0, oxygen - drain * delta)
 	elif pk:
 		oxygen = minf(100.0, oxygen + pk.refill_rate * delta)
@@ -1008,6 +1101,8 @@ func _update_stats(delta: float) -> void:
 			strain -= 1.5 * delta
 	else:
 		strain -= 8.0 * delta
+	if buddy and underwater:
+		strain -= 1.2 * delta  # a teammate at your side steadies the breathing
 	strain = clampf(strain, 0.0, 100.0)
 	_warn_once("strain", strain > 50.0, strain < 30.0, "msg_strain")
 
@@ -1366,8 +1461,16 @@ func _stir_silt(delta: float) -> void:
 
 func _process(delta: float) -> void:
 	_t += delta
+	help_t = maxf(0.0, help_t - delta)
 	_stir_silt(delta)
 	_update_rope()
+	if is_local:
+		buddy = false
+		if not dead:
+			for o in get_tree().get_nodes_in_group("divers"):
+				if o != self and not (o as Diver).dead and (o as Diver).global_position.distance_to(global_position) < BUDDY_RANGE:
+					buddy = true
+					break
 	if is_local and not GameInput.menu_open:
 		_pad_look(delta)
 	if is_local:

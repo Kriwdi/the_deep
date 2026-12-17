@@ -15,6 +15,7 @@ var back := 0.0   # 0..1 blend: swimming backwards (sculling, frog back-kick)
 var fp := false   # first person: own head and arms hidden, body and fins shown
 var sounds := true  # stroke swooshes and footsteps
 var scooting := false  # towed by a dive scooter: arms out front, legs trailing
+var gesture := 0.0  # seconds left on an arm signal (a callout): right arm up, waving
 var _scooter: Node3D
 var _was_dead := false
 
@@ -221,6 +222,7 @@ func _process(delta: float) -> void:
 			Sfx.play_at("step", global_position + Vector3(0, -0.8, 0), -6.0, randf_range(0.85, 1.1), 3.0, 25.0)
 	if _torch_glow:
 		_torch_glow.visible = flashlight_on
+	gesture = maxf(0.0, gesture - delta)
 
 	if dead:
 		for i in 2:
@@ -279,6 +281,11 @@ func _process(delta: float) -> void:
 		if flashlight_on and i == 0 and swim < 0.5:
 			shv = Vector3(1.2, 0, -0.15)
 			elv = Vector3(0.3, 0, 0)
+		if gesture > 0.0 and i == 1:
+			# A signal: the right arm raised and swung from side to side.
+			var g := smoothstep(0.0, 0.25, gesture) * smoothstep(0.0, 0.25, 1.6 - gesture)
+			shv = shv.lerp(Vector3(2.55, 0, side * (0.45 + sin(gesture * 11.0) * 0.3)), g)
+			elv = elv.lerp(Vector3(0.35 + sin(gesture * 11.0 + 0.8) * 0.2, 0, 0), g)
 		var k := 1.0 - exp(-9.0 * delta)
 		_hips[i].rotation = _hips[i].rotation.lerp(hip, k)
 		_knees[i].rotation = _knees[i].rotation.lerp(knee, k)

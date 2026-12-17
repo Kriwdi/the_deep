@@ -6,7 +6,7 @@ extends Node
 const LOOPS := ["amb_under", "amb_surface", "drone", "breath", "heartbeat", "motor", "tension"]
 const ONESHOTS := ["pickup", "coin", "hurt", "splash", "gasp", "click", "hiss", "hatch", "sonar", "bell",
 		"stroke", "creak", "growl", "snap", "crate", "alarm", "rocks", "zap", "step", "song", "drip",
-		"swish", "squirt", "shimmer", "flutter", "discover"]
+		"swish", "squirt", "shimmer", "flutter", "discover", "callout"]
 
 var _loops := {}
 var _streams := {}

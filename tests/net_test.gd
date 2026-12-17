@@ -67,6 +67,14 @@ func _host() -> void:
 	check(ok, "the client's mark (Q) shows on the host")
 	ok = await wait_for(func() -> bool: return main.dive.local_diver.tows_received > 0, 8.0)
 	check(ok, "the client's tow line reaches the host's diver")
+	ok = await wait_for(func() -> bool: return main.dive.local_diver.gifts_received > 0 and main.dive.local_diver.item_count("flare") > 0, 8.0)
+	check(ok, "the client hands the host a flare")
+	ok = await wait_for(func() -> bool: return main.dive.callouts_heard > 0, 8.0)
+	var caller: Diver = null
+	for d in main.dive.divers():
+		if not d.is_local:
+			caller = d
+	check(ok and caller != null and caller.distress() != "", "the client's call for help reaches the host and flags them")
 	var crate := main.dive.zone.get_node("C1") as LootCrate
 	ok = await wait_for(func() -> bool: return crate.opened and main.dive.zone.has_node("D1"), 15.0)
 	check(ok and main.dive.zone.has_node("D1"), "client opened a crate: open on the host, contents popped out")
@@ -131,6 +139,14 @@ func _client() -> void:
 			host_d = d
 	me.start_tow(host_d)
 	check(me.towing == host_d, "the client clips a tow line onto the host")
+	# Hand the host a flare, then call for help.
+	me.add_item("flare")
+	for i in Diver.SLOTS:
+		if me.inventory[i].kind == "flare":
+			me.select_slot(i, true)
+	host_d.interact(me)
+	check(me.item_count("flare") == 0, "the handed-over flare leaves the client's bag")
+	main.dive.send_callout("help")
 	me.global_position = main.dive.zone.route_point(0.3)
 	var coins_before: int = me.money + me.total_items()
 	main.dive.request_pickup("P0")
