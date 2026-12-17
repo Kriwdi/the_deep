@@ -485,6 +485,16 @@ func _run() -> void:
 	check(d.item_count("battery") == 1 and d.item_count("cell") == 0, "the bag comes along (power cells stay behind)")
 	check(d.underwater and d.global_position.y < -55.0, "Zone 2 starts deep under water at the drop cage")
 	check(main._descent != null and is_instance_valid(main._descent), "going deeper plays the descent")
+	var octos: Array = z.find_children("*", "", true, false).filter(func(n: Node) -> bool: return n is Octopus)
+	var sharks: Array = z.find_children("*", "", true, false).filter(func(n: Node) -> bool: return n is ReefShark)
+	check(octos.size() > 0 and sharks.size() > 0, "the wrecks have octopuses and reef sharks (%d, %d)" % [octos.size(), sharks.size()])
+	if octos.size() > 0:
+		var oc: Octopus = octos[0]
+		var keep_at := d.global_position
+		d.global_position = oc.global_position + Vector3(1.0, 0.6, 0)
+		await wait(0.3)
+		check(oc._state == 2, "an octopus inks and jets away from a diver")
+		d.global_position = keep_at
 	check(z.arrival_beacon != null and not z.arrival_beacon.on and dv.atmosphere.murk >= 0.99, "silt hides Zone 2 until the arrival buoy is on")
 	check(z.arrival_beacon != null and z.arrival_beacon.global_position.distance_to(z.supply_crate.global_position) < 2.5, "the buoy stands by the supply case")
 	check(z.arrival_beacon != null and z.arrival_beacon.get_prompt() != "", "the buoy can be switched on")

@@ -13,7 +13,7 @@ const ENTRIES := {
 	"stinger": 6.0, "gas_pod": 7.0, "habitat": 25.0, "brinicle": 14.0, "icicle": 12.0, "drill_camp": 25.0, "warm_seep": 10.0,
 	"lava_crack": 8.0, "geyser": 12.0, "ember_cone": 30.0, "lander": 20.0, "fixed_line": 10.0, "rockfall": 10.0,
 	"brine_lake": 30.0, "wisp": 10.0, "sink_mud": 8.0, "whale_fall": 25.0, "stone_circle": 20.0, "drowned_forest": 18.0,
-	"pendulum": 12.0, "crusher": 12.0, "dart_wall": 12.0, "scald_grate": 8.0, "spinner": 14.0, "temple_gate": 25.0, "trap_lever": 6.0, "arrival_buoy": 8.0,
+	"pendulum": 12.0, "crusher": 12.0, "dart_wall": 12.0, "scald_grate": 8.0, "spinner": 14.0, "temple_gate": 25.0, "trap_lever": 6.0, "arrival_buoy": 8.0, "octopus": 6.0, "reef_shark": 20.0, "vampire_squid": 7.0, "siphonophore": 9.0,
 	"gull": 40.0, "dolphin": 30.0,
 }
 

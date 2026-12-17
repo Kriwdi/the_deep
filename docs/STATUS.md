@@ -2,6 +2,17 @@
 
 What exists in the game today, mapped to the GDD. Update this file with every feature.
 
+## v0.25 – new creatures, livelier original zones
+
+- **Reef octopus** (Zone 1 reef, Kelp Forest, Twilight Wrecks): rests in the open with its arms curling, now and then crawls to a new spot on its arms. A diver coming close makes it flush red, squirt a drifting cloud of ink and jet away mantle first, arms trailing; it settles and fades back to its colour (`Octopus`, logbook entry).
+- **Grey reef shark** (reef, kelp, wrecks): patrols a long loop on the shared clock, banking into its turns. It gets curious about the nearest diver, circles them at a few metres for a while, then loses interest and swims on. Harmless, but unnerving (`ReefShark`).
+- **Vampire squid** (abyss, Lake of the Dead, Lost City, Frozen Trench, Ember Rift): hovers rowing its ear fins with its webbed cloak breathing. Come close or shine a torch on it and it turns its cloak inside out over itself, flashes its arm tips and leaves a cloud of glowing blue sparks as a decoy, drifting off (`VampireSquid`).
+- **Siphonophores** (Midnight Abyss): strings of glowing zooids many metres long hang in the black water and sway; waves of light run down them (`Siphonophore`).
+- **Twilight Wrecks dressed**: anemone colonies grow on the container roofs, sponges at their feet, oil drums spilled round them, and gardens of sea fans, barrel sponges, anemones and brittle stars on the open floor.
+- **The mine dressed**: ore carts tipped over with spilled ore, rubble heaps, glowing crystal veins in the walls with a faint light of their own, chains hanging from the roof.
+- **Midnight Abyss dressed**: meadows of glowing sea pens and pale glass sponges with brittle stars between them.
+- All of it comes from its own seeded RNG after everything else (`Zone._add_wildlife`, `DeepDressing`), so layout and loot are unchanged; nothing of it collides.
+
 ## v0.24 – living creatures, renovated worlds
 
 - **Creatures move like animals**: fish, turtles, rays and the lure fish bank into their turns and their bodies curve with them (creature shader `bend`, script-driven `clock` so the tail can speed up smoothly). A diver coming close startles them: a dart away with a burst of fast beats, then they settle back onto their course. Schools circle banked towards their centre, each fish beating its tail at its own rate, and scatter individually when startled before closing up again.

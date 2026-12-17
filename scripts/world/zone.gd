@@ -179,6 +179,7 @@ func _ready() -> void:
 	else:
 		_scatter_decor()
 	ZoneDetail.new(self).build()
+	_add_wildlife()
 	_build_side_camps()
 	_scatter_hazards()
 	_place_power_cells()
@@ -1752,6 +1753,52 @@ func _scatter_decor() -> void:
 		if bg[0] == "manta":
 			wd.position.y = minf(wd.position.y, -6.0)
 		decor.add_child(wd)
+
+
+## Octopuses, curious reef sharks and vampire squid, by world. They come
+## from their own random stream (swapped in for the zone's), so adding
+## them never moves the layout or the loot.
+func _add_wildlife() -> void:
+	if zone_index < 1:
+		return
+	var keep := _rng
+	_rng = RandomNumberGenerator.new()
+	_rng.seed = seed_value * 7919 + zone_index * 31 + 3
+	var octo: int = {"reef": 6, "kelp": 5, "wrecks": 4}.get(biome, 0)
+	var sharks: int = {"reef": 1, "kelp": 2, "wrecks": 3}.get(biome, 0)
+	var squid: int = {"abyss": 6, "lake": 4, "city": 4, "ice": 3, "rift": 3}.get(biome, 0)
+	for i in int(ceil(octo * Zone.DENSITY)):
+		var p := _random_floor_point(0.02, 1.0, 0.8)
+		if p.y > -3.0:
+			continue
+		var o := Octopus.new()
+		o.zone = self
+		o.seed_value = _rng.randi()
+		o.size = _rng.randf_range(0.8, 1.3)
+		o.position = p
+		o.rotation.y = _rng.randf() * TAU
+		_decor.add_child(o)
+	for i in sharks:
+		var p := _random_floor_point(0.1 + 0.8 * i / maxf(1.0, sharks), 0.2 + 0.8 * i / maxf(1.0, sharks), 0.4)
+		var sh := ReefShark.new()
+		sh.zone = self
+		sh.position = p + Vector3(0, 6.0, 0)
+		sh.span = _rng.randf_range(16.0, 28.0)
+		sh.period = _rng.randf_range(60.0, 90.0)
+		sh.phase = _rng.randf() * TAU
+		_decor.add_child(sh)
+	for i in int(ceil(squid * Zone.DENSITY)):
+		var p := _random_floor_point(0.05, 1.0, 0.6)
+		var top := minf(roof_height(p.x, p.z) - 2.0, p.y + 12.0)
+		if top < p.y + 3.0:
+			continue
+		var vs := VampireSquid.new()
+		vs.zone = self
+		vs.seed_value = _rng.randi()
+		vs.position = Vector3(p.x, _rng.randf_range(p.y + 3.0, top), p.z)
+		_decor.add_child(vs)
+	_rng = keep
+	DeepDressing.new(self).build()
 
 
 ## Scanned rocks and boulders (CC0) with collision, and pebbles (every zone).

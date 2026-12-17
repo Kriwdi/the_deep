@@ -256,7 +256,8 @@ func _run() -> void:
 	get_tree().quit()
 
 
-## Close-ups of the hazards: moray (idle and lunging), jellyfish, urchin.
+## Close-ups of the hazards (moray idle and lunging, jellyfish, urchin) and the
+## ambient creatures (octopus, reef shark, vampire squid, siphonophore).
 func _run_creatures() -> void:
 	await frames(10)
 	main._start_solo(false)
@@ -315,6 +316,65 @@ func _run_creatures() -> void:
 	cam.look_at(u.global_position + Vector3(0, 0.15, 0))
 	await shot("84_urchin", 10)
 	u.queue_free()
+	# The v0.25 creatures: octopus resting and inking, reef shark, vampire
+	# squid calm and flared, a siphonophore string.
+	var oc := Octopus.new()
+	oc.zone = z
+	oc.seed_value = 5
+	z.add_child(oc)
+	oc.global_position = z._floor(base)
+	await frames(6)
+	oc.set_process(false)
+	cam.global_position = oc.global_position + Vector3(1.2, 0.7, 1.2)
+	cam.look_at(oc.global_position + Vector3(0, 0.15, 0))
+	await shot("84b_octopus", 6)
+	oc.set_process(true)
+	oc._flee(oc.global_position + Vector3(1, 0, 0))
+	await frames(10)
+	cam.look_at(oc.global_position + Vector3(0, 0.15, 0))
+	await shot("84c_octopus_ink", 2)
+	oc.queue_free()
+	var sh := ReefShark.new()
+	sh.zone = z
+	z.add_child(sh)
+	sh.global_position = base + Vector3(0, 2.0, 0)
+	await frames(4)
+	sh.set_process(false)
+	sh.global_position = base + Vector3(0, 2.0, 0)
+	sh.rotation = Vector3(0, 0.4, 0)
+	cam.global_position = base + Vector3(3.2, 2.3, 1.6)
+	cam.look_at(base + Vector3(0, 2.0, 0))
+	await shot("84d_reef_shark", 6)
+	sh.queue_free()
+	var vs := VampireSquid.new()
+	vs.zone = z
+	z.add_child(vs)
+	vs.global_position = base + Vector3(0, 1.0, 0)
+	vs._anchor = vs.position
+	await frames(4)
+	vs.set_process(false)
+	cam.global_position = vs.global_position + Vector3(0.7, 0.2, 0.7)
+	cam.look_at(vs.global_position)
+	lamp.light_energy = 0.6
+	await shot("84e_vampire_squid", 6)
+	vs.set_process(true)
+	vs._flare(Vector3(0.05, 0, 0.05))
+	await frames(30)
+	vs.set_process(false)
+	cam.global_position = vs.global_position + Vector3(0.7, 0.2, 0.7)
+	cam.look_at(vs.global_position)
+	await shot("84f_vampire_squid_flare", 2)
+	vs.queue_free()
+	var sp := Siphonophore.new()
+	sp.length = 8.0
+	z.add_child(sp)
+	sp.global_position = base + Vector3(0, 6.0, 0)
+	cam.global_position = base + Vector3(0, 3.0, 4.5)
+	cam.look_at(base + Vector3(0, 3.0, 0))
+	lamp.light_energy = 0.2
+	await shot("84g_siphonophore", 6)
+	sp.queue_free()
+	lamp.light_energy = 1.6
 	# Every fish kind side by side, seen from the side.
 	var row := Node3D.new()
 	z.add_child(row)
@@ -528,8 +588,10 @@ func _run_bubbles() -> void:
 func _run_zone3() -> void:
 	await frames(10)
 	GameState.settings["start_zone"] = 3
+	GameState.settings["route_picks"] = {"3": "mine"}
 	main._start_solo(false)
 	GameState.settings["start_zone"] = 1
+	GameState.settings["route_picks"] = {}
 	await frames(5)
 	var dv: Dive = main.dive
 	var d: Diver = dv.local_diver
@@ -555,7 +617,7 @@ func _run_zone3() -> void:
 		if e[0] == "kelp":
 			for k in 4:
 				var q := p + Vector3(-sin(yaw), 0, -cos(yaw)) * (2.0 + k * 2.5)
-				z.silt.stir(Vector3(q.x, z.floor_height(q.x, q.z) + 0.6, q.z), 1.0)
+				if z.silt: z.silt.stir(Vector3(q.x, z.floor_height(q.x, q.z) + 0.6, q.z), 1.0)
 			await hold(d, p, Vector3.ZERO, 90)
 			await shot("91b_z3_silt", 1)
 	var cam := Camera3D.new()
@@ -587,8 +649,10 @@ func _run_zone3() -> void:
 func _run_zone4() -> void:
 	await frames(10)
 	GameState.settings["start_zone"] = 4
+	GameState.settings["route_picks"] = {"4": "abyss"}
 	main._start_solo(false)
 	GameState.settings["start_zone"] = 1
+	GameState.settings["route_picks"] = {}
 	await frames(5)
 	var dv: Dive = main.dive
 	var d: Diver = dv.local_diver
@@ -743,8 +807,10 @@ func _run_zone5() -> void:
 func _run_zone2() -> void:
 	await frames(10)
 	GameState.settings["start_zone"] = 2
+	GameState.settings["route_picks"] = {"2": "wrecks"}
 	main._start_solo(false)
 	GameState.settings["start_zone"] = 1
+	GameState.settings["route_picks"] = {}
 	await frames(5)
 	var dv: Dive = main.dive
 	var d: Diver = dv.local_diver
