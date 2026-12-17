@@ -2,6 +2,14 @@
 
 What exists in the game today, mapped to the GDD. Update this file with every feature.
 
+## v0.30 – a new deep world: the Lantern Gardens
+
+- **Lantern Gardens** (`LanternGardens`, biome `lumen`): a third world for stage 3, beside the mine and the Frozen Trench, so stage 3 now rolls one of three (`Biome.STAGES`). A canyon 114–174 m deep under a rock overhang where nothing comes from above but everything glows: lantern coral (dark stalks, glowing bulbs; `shaders/lantern.gdshader`) lights the floor in slow waves of light that roll through whole groves in world space, tall lantern towers stand out far off in the dark, soft fans and sponges between them. Cold but not icy (5.5 → 4 °C), sea-green jellyfish, a shimmering major-seventh theme (`music_lumen`) and its own ambient sounds.
+- **Layout**: the kelp plan mirrored and sunk 50 m (`ZoneLayout._define_lumen`), open water under a rock roof at 92 m (tall walls into the dark). Route 1, the **Flash Channel**, is narrow and lined with flash anemones; route 2, the **Garden Steps**, is wide and terraced, with the air pocket and glowfalls drifting over it.
+- **Set pieces**: the team lands inside a ring of lanterns; a **whale fall** lies in the central basin (spine, arching ribs, the skull and splayed jaws, red bone worms and pale bacterial mats, round colliders only) with a case, a strong box and a power cell; the **Lantern Grove** is a ring of seven tall towers in the far basin with a crate and a cell at its foot. Route scenes: lantern rings round old bones, toppled survey lights, cairns grown over with coral.
+- **New hazards**: *flash anemones* (`FlashAnemone`) brighten for about a second and a half when a diver comes within 4.6 m (a fair warning: back off and nothing happens), then fire a blinding sting at everyone within 3.4 m (damage, −25 stamina) and need 6 s to recharge; *glowfalls* (`Glowfall`) are hanging curtains of stinging light threads that drift slowly round their spot on the shared clock (every peer sees them in the same place): swimming through one stings and numbs.
+- **Checked**: hole test, stuck test, air budget (longest stretch 49 % of a tank on Normal, 3 pockets, 1 air station, 26 spare oxygen, 34 crates), smoke and net tests. Logbook entries: flash anemone, glowfall, Lantern Grove (the whale fall shares the Lake of the Dead's entry).
+
 ## v0.29 – faster, and a quieter screen
 
 - **Rendering budget** (`ZoneCulling`, run at the end of every zone build): small things get a visibility range by their size (a pebble is not drawn 60 m away, a boulder still is), tiny meshes cast no shadow, point and spot lights fade out with distance. The camera's far plane now follows the fog (`Atmosphere.far_for`): what the water hides is not drawn at all. The sun casts no shadows once it is too dim to see (deep water).

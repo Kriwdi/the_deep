@@ -240,6 +240,8 @@ func _make_world() -> RefCounted:
 			return KelpForest.new(self)
 		"ice":
 			return FrozenTrench.new(self)
+		"lumen":
+			return LanternGardens.new(self)
 		"rift":
 			return EmberRift.new(self)
 		"caldera":
@@ -393,7 +395,7 @@ func ground_height(x: float, z: float) -> float:
 	# beyond it the hills roll on to the horizon.
 	var cliff := smoothstep(6.0, 20.0, d + _far_noise.get_noise_2d(x * 3.1, z * 3.1) * 4.0) * (16.0 + ridge * 12.0)
 	var rise := smoothstep(20.0, 240.0, d) * (18.0 + ridge * ridge * 60.0)
-	if zone_index >= 4 or biome == "ice":
+	if zone_index >= 4 or biome in ["ice", "lumen"]:
 		return h + cliff + rise  # the abyss and the city: their "land" is the rock under the roof
 	return maxf(h, 2.0 * smoothstep(0.0, 6.0, d)) + cliff + rise
 
@@ -1806,7 +1808,7 @@ func _add_wildlife() -> void:
 	_rng.seed = seed_value * 7919 + zone_index * 31 + 3
 	var octo: int = {"reef": 6, "kelp": 5, "wrecks": 4}.get(biome, 0)
 	var sharks: int = {"reef": 1, "kelp": 2, "wrecks": 3}.get(biome, 0)
-	var squid: int = {"abyss": 6, "lake": 4, "city": 4, "ice": 3, "rift": 3}.get(biome, 0)
+	var squid: int = {"abyss": 6, "lake": 4, "city": 4, "ice": 3, "lumen": 3, "rift": 3}.get(biome, 0)
 	for i in int(ceil(octo * Zone.DENSITY)):
 		var p := _random_floor_point(0.02, 1.0, 0.8)
 		if p.y > -3.0:
@@ -1840,7 +1842,7 @@ func _add_wildlife() -> void:
 	_rng = keep
 	DeepDressing.new(self).build()
 	# The dark zones: small fish come to a diver's torch.
-	if biome in ["mine", "abyss", "city", "lake", "temple", "ice"]:
+	if biome in ["mine", "abyss", "city", "lake", "temple", "ice", "lumen"]:
 		_decor.add_child(TorchSwarm.new())
 
 

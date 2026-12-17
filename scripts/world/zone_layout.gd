@@ -93,6 +93,8 @@ func generate(seed_value: int, zone: int = 1, world: String = "") -> void:
 		_define_kelp()
 	elif biome == "ice":
 		_define_ice()
+	elif biome == "lumen":
+		_define_lumen()
 	elif biome == "rift":
 		_define_rift()
 	elif biome == "caldera":
@@ -152,7 +154,7 @@ func _side_branches() -> void:
 						Vector4(a.x, a.y, a.z, minf(a.w, 7.0)), Vector4(mid.x, mid.y, a.z + 1.5, 6.0),
 						Vector4(end.x - dir.x * 11.0, end.y - dir.y * 11.0, a.z + 3.0, 6.5)]}
 				var b := {"id": "side_%d" % made, "c": end, "r": 15.0, "depth": a.z + 4.0, "wall": 10.0, "style": Style.BASIN, "prog": prog + 0.02}
-				if (zone_index == 3 and biome != "ice") or biome == "temple":
+				if (zone_index == 3 and biome not in ["ice", "lumen"]) or biome == "temple":
 					p["clear"] = 8.0
 					b["clear"] = 12.0
 				paths.append(p)
@@ -683,6 +685,16 @@ func _define_ice() -> void:
 	_route_through(sc, short_pts, fc, -158.0, -170.0, -104.0)
 
 
+## Lantern Gardens: the kelp plan mirrored and sunk 50 m into a canyon
+## under a rock overhang (LanternGardens.roof): 114 m at the start, 174 m
+## at the far basin. Route 1 is the narrow channel the flash anemones
+## line, route 2 the wide terraced gardens of lantern coral.
+func _define_lumen() -> void:
+	_define_kelp()
+	_mirror_x()
+	_shift(50.0)
+
+
 ## Ember Rift: the abyss trench mirrored (EmberRift puts in the lava).
 func _define_rift() -> void:
 	_define_z4()
@@ -1014,6 +1026,8 @@ func land_height(x: float, z: float) -> float:
 		return maxf(h, 3.5) - 195.0  # the city's dome of rock
 	if biome == "ice":
 		return maxf(h, 3.5) - 85.0  # the trench walls end in the ice shelf
+	if biome == "lumen":
+		return maxf(h, 3.5) - 82.0  # the canyon walls end in the rock overhead
 	return maxf(h, 3.5)
 
 

@@ -62,7 +62,7 @@ func _run() -> void:
 			# The real collision surface (the mesh can differ from
 			# floor_height on steep crags).
 			var top := minf(80.0, z.roof_height(x, zz) - 0.5)
-			if (z.zone_index >= 4 or z.biome == "ice") and (top > 0.0 or z.ground_height(x, zz) > top - 1.0):
+			if (z.zone_index >= 4 or z.biome in ["ice", "lumen"]) and (top > 0.0 or z.ground_height(x, zz) > top - 1.0):
 				# Zone 4's rock under the overhang lies under the sea: the
 				# water above it is outside the sealed abyss. Where the land
 				# reaches the roof there is no water column at all.

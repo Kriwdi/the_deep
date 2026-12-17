@@ -35,7 +35,7 @@ func _run() -> void:
 		elif a.is_valid_int():
 			seed = int(a)
 	if worlds.is_empty():
-		worlds = ["reef", "wrecks", "kelp", "mine", "ice", "abyss", "rift", "lake", "city", "caldera", "temple"]
+		worlds = ["reef", "wrecks", "kelp", "mine", "ice", "lumen", "abyss", "rift", "lake", "city", "caldera", "temple"]
 	await get_tree().process_frame
 	# Headless sleeps this long every frame (nothing to draw): measure work only.
 	OS.low_processor_usage_mode_sleep_usec = 0

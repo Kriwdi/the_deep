@@ -1791,6 +1791,7 @@ func _run_world(w: String) -> void:
 	var entries: Dictionary = {
 		"kelp": [["habitat", 16.0, 6.0], ["stinger", 4.0, 2.0], ["gas_pod", 3.0, 1.2]],
 		"ice": [["drill_camp", 14.0, 5.0], ["brinicle", 9.0, 6.0], ["icicle", 6.0, -3.0], ["warm_seep", 5.0, 2.5]],
+		"lumen": [["whale_fall", 20.0, 8.0], ["lantern_grove", 22.0, 6.0], ["flash_anemone", 3.5, 1.2], ["glowfall", 12.0, 3.0]],
 		"rift": [["ember_cone", 26.0, 10.0], ["lander", 9.0, 3.0], ["lava_crack", 6.0, 3.0], ["geyser", 7.0, 3.0]],
 		"caldera": [["ember_cone", 26.0, 10.0], ["fixed_line", 12.0, 5.0], ["lava_crack", 6.0, 3.0], ["rockfall", 8.0, -2.0]],
 		"lake": [["brine_lake", 28.0, 9.0], ["whale_fall", 18.0, 7.0], ["wisp", 5.0, 1.0], ["stone_circle", 14.0, 5.0], ["sink_mud", 7.0, 3.0]],
@@ -1832,6 +1833,12 @@ func _run_world(w: String) -> void:
 		if target is DartWall:
 			var dwl := target as DartWall
 			dwl.offset = dwl.period * 0.5 - 0.45 - 0.67 - fposmod(now, dwl.period)
-		await frames(40)
+		if target is FlashAnemone:
+			(target as FlashAnemone)._cool = 99.0
+			(target as FlashAnemone)._charge = 0.85
+		await frames(38)
+		if target is FlashAnemone:
+			(target as FlashAnemone)._charge = 0.9
+		await frames(2)
 		await shot("W3_%s_%s" % [w, e[0]], 1)
 	get_tree().quit()

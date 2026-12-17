@@ -222,6 +222,16 @@ def main():
     x += bells(n, ["A4", "C5", "E5", "F5", "G5"], 1.2, 0.3, 0.1, 0.8, partial=4.0)
     save("music_safe", lowpass(x, 2600), 0.38)
 
+    # Lantern Gardens (added last so the rng stream of the others stays the
+    # same): a slow, shimmering major-seventh pad that brightens and fades
+    # like the waves of light, with soft glassy bells.
+    n = int(44 * SR)
+    x = drone(n, note("G1"), 0.3, 0.15)
+    x += chords(n, [["G2", "D3", "B3", "F#4"], ["E2", "B2", "G3", "D4"], ["C3", "G3", "B3", "E4"], ["D3", "A3", "C4", "F#4"]], 11.0, 5.0, 0.12, vib=0.004, gain=0.7)
+    x += bells(n, ["B5", "D6", "F#6", "G6", "A6"], 2.8, 1.0, 0.07, 2.2, partial=3.6)
+    x += swells(n, 120, 900, 3, 0.14)
+    save("music_lumen", lowpass(x, 3200), 0.4)
+
 
 if __name__ == "__main__":
     main()

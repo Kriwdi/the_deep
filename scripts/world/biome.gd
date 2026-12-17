@@ -4,7 +4,8 @@ extends RefCounted
 ## picks one (or the host does, in the Dive Planner) so runs do not repeat.
 ##   Stage 1  reef                      the Sunlit Shallows (calm, still deadly)
 ##   Stage 2  wrecks | kelp             Twilight Wrecks or the Kelp Forest
-##   Stage 3  mine   | ice              Cavern Depths or the Frozen Trench
+##   Stage 3  mine   | ice | lumen      Cavern Depths, the Frozen Trench or
+##                                      the Lantern Gardens
 ##   Stage 4  abyss  | rift | lake      Midnight Abyss, the Ember Rift or the
 ##                                      Lake of the Dead
 ##   Stage 5  city   | caldera | temple the Lost City (after the abyss), the
@@ -15,7 +16,7 @@ extends RefCounted
 const STAGES := {
 	1: ["reef"],
 	2: ["wrecks", "kelp"],
-	3: ["mine", "ice"],
+	3: ["mine", "ice", "lumen"],
 	4: ["abyss", "rift", "lake"],
 	5: ["city", "caldera", "temple"],
 }
@@ -30,6 +31,7 @@ const COLORS := {
 	"kelp": Color(0.45, 0.8, 0.35),
 	"mine": Color(0.8, 0.6, 0.3),
 	"ice": Color(0.75, 0.9, 1.0),
+	"lumen": Color(0.5, 0.95, 0.8),
 	"abyss": Color(0.4, 0.3, 0.8),
 	"rift": Color(1.0, 0.45, 0.2),
 	"city": Color(0.4, 0.95, 0.75),
