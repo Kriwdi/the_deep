@@ -131,6 +131,10 @@ func clock_text() -> String:
 	return "%02d:%02d" % [minutes / 60, minutes % 60]
 
 
+var clear_density := 0.03
+var _far_cam: Camera3D
+
+
 func update_for(cam_pos: Vector3, zone: Zone, delta: float) -> void:
 	if use_day_cycle:
 		time_of_day = fmod(time_of_day + delta / DAY_LENGTH, 1.0)
@@ -173,7 +177,8 @@ func update_for(cam_pos: Vector3, zone: Zone, delta: float) -> void:
 		env.fog_light_color = fc
 		env.fog_light_energy = 1.0
 		var silt := zone.silt.density_at(cam_pos) if zone.silt else 0.0
-		env.fog_density = (0.03 + d01 * 0.045) * zone.fog_scale + maxf(murk, silt) * 0.12
+		clear_density = (0.03 + d01 * 0.045) * zone.fog_scale
+		env.fog_density = clear_density + maxf(murk, silt) * 0.12
 		env.fog_sky_affect = 1.0
 		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 		var deep_amb := Color(0.12, 0.2, 0.4)
@@ -218,14 +223,25 @@ func update_for(cam_pos: Vector3, zone: Zone, delta: float) -> void:
 		env.ambient_light_sky_contribution = 1.0
 		env.ambient_light_energy = 0.3 + 0.7 * day_factor
 		sun.light_energy = day_factor * 1.6
-	# Nothing the fog hides is drawn: the far plane sits where the fog is
-	# all but solid (99.5 %), and the sun casts no shadows once too dim to see.
-	sun.shadow_enabled = sun.light_energy > 0.03
+	# Nothing the fog hides is drawn: the far plane sits where the clear
+	# water's fog is solid (99.9 %; silt and murk only thicken it, they do
+	# not pull the plane in, or far things would blink as the silt swirls).
+	# It widens at once and closes in slowly. The sun casts no shadows once
+	# too dim to see (with a gap, so they never flick on and off).
+	if sun.light_energy > 0.05:
+		sun.shadow_enabled = true
+	elif sun.light_energy < 0.02:
+		sun.shadow_enabled = false
 	var cam := get_viewport().get_camera_3d()
 	if cam:
-		cam.far = far_for(env.fog_density)
+		var want := far_for(clear_density if under else env.fog_density)
+		if cam != _far_cam or want > cam.far:
+			cam.far = want
+		else:
+			cam.far = lerpf(cam.far, want, 1.0 - exp(-0.8 * delta))
+		_far_cam = cam
 
 
 ## The camera's far plane for an exponential fog of this density.
 static func far_for(density: float) -> float:
-	return clampf(5.3 / maxf(density, 0.0001), 70.0, MAX_FAR)
+	return clampf(6.9 / maxf(density, 0.0001), 90.0, MAX_FAR)

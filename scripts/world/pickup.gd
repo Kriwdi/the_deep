@@ -333,6 +333,51 @@ func rise_from(from: Vector3, delay: float) -> void:
 	tw.tween_property(_visual, "scale", Vector3.ONE, 0.7).set_delay(delay).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
+## Thrown: the look flies along the path (world points, evenly spaced in
+## time) from the hand to where it lands, tumbling, with a few bubbles; it
+## can only be taken once it is there.
+func fly_along(path: PackedVector3Array, dur: float) -> void:
+	if path.size() < 2:
+		return
+	remove_from_group("interactable")
+	_rise = path[0] - global_position
+	var n := path.size() - 1
+	var trail := GPUParticles3D.new()
+	trail.amount = 24
+	trail.lifetime = 1.2
+	var pm := ParticleProcessMaterial.new()
+	pm.direction = Vector3(0, 1, 0)
+	pm.spread = 30.0
+	pm.initial_velocity_min = 0.2
+	pm.initial_velocity_max = 0.5
+	pm.gravity = Vector3(0, 0.6, 0)
+	pm.scale_min = 0.4
+	pm.scale_max = 1.0
+	trail.process_material = pm
+	var qm := QuadMesh.new()
+	qm.size = Vector2(0.05, 0.05)
+	var bm := ShaderMaterial.new()
+	bm.shader = preload("res://shaders/bubble.gdshader")
+	qm.material = bm
+	trail.draw_pass_1 = qm
+	trail.local_coords = false
+	trail.visibility_aabb = AABB(Vector3(-20, -20, -20), Vector3(40, 40, 40))
+	_visual.add_child(trail)
+	var tw := create_tween()
+	tw.tween_method(func(k: float) -> void:
+		var f := k * n
+		var i := mini(int(f), n - 1)
+		var at := path[i].lerp(path[i + 1], f - i)
+		_rise = at - global_position
+		_visual.rotation.x = k * TAU * 1.5
+		trail.emitting = k < 0.85, 0.0, 1.0, dur)
+	tw.tween_callback(func() -> void:
+		_rise = Vector3.ZERO
+		_visual.rotation.x = 0.0
+		trail.emitting = false
+		add_to_group("interactable"))
+
+
 ## Collected: the look leaves the pickup (which is freed at once, so nobody
 ## else can take it), lifts, spins and shrinks into the taker's hands.
 func fly_to(taker: Node3D) -> void:

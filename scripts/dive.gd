@@ -546,6 +546,37 @@ func _rpc_spawn_drop(pname: String, kind: String, pos: Vector3) -> void:
 	pu.global_position = pos
 
 
+## A thrown item: the thrower works out its flight (Diver._throw_path) and
+## every peer plays it along the same points; it can be taken where it
+## lands.
+func request_throw(kind: String, path: PackedVector3Array, dur: float) -> void:
+	_rpc_request_throw.rpc_id(1, kind, path, dur)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _rpc_request_throw(kind: String, path: PackedVector3Array, dur: float) -> void:
+	if not multiplayer.is_server() or not Pickup.DEFS.has(kind) or path.size() < 2 or path.size() > 200:
+		return
+	_drop_count += 1
+	_rpc_spawn_throw.rpc("D%d" % _drop_count, kind, path, clampf(dur, 0.1, 4.0), multiplayer.get_remote_sender_id())
+
+
+@rpc("authority", "call_local", "reliable")
+func _rpc_spawn_throw(pname: String, kind: String, path: PackedVector3Array, dur: float, peer: int) -> void:
+	if zone.has_node(NodePath(pname)):
+		return
+	var pu := Pickup.new()
+	pu.kind = kind
+	pu.name = pname
+	zone.add_child(pu)
+	pu.global_position = path[path.size() - 1]
+	pu.fly_along(path, dur)
+	for d in get_tree().get_nodes_in_group("divers"):
+		var dv := d as Diver
+		if dv.peer_id == peer and not dv.is_local:
+			dv.rig.throw_t = DiverRig.THROW_TIME
+
+
 @rpc("authority", "call_local", "reliable")
 func _rpc_spawn_crate_item(pname: String, kind: String, from: Vector3, pos: Vector3, delay: float) -> void:
 	if zone.has_node(NodePath(pname)):

@@ -94,8 +94,10 @@ func _process(delta: float) -> void:
 	_t += delta
 	# A slow double blink, brighter while someone is breathing here.
 	var b := fmod(_t, 2.4)
-	var on := 1.0 if b < 0.12 or (b > 0.3 and b < 0.42) else 0.0
-	_strobe.light_energy = on * (2.5 if users > 0 else 1.6)
+	# Soft pulses (rounded, not hard flashes): the lamp itself blinks bright,
+	# the light it throws round the station only swells gently.
+	var on := maxf(sin(clampf(b / 0.22, 0.0, 1.0) * PI), sin(clampf((b - 0.32) / 0.22, 0.0, 1.0) * PI))
+	_strobe.light_energy = on * (1.2 if users > 0 else 0.7)
 	(_lamp.material_override as StandardMaterial3D).emission_energy_multiplier = 0.6 + on * 4.0
 	if users > 0:
 		_hiss_t -= delta

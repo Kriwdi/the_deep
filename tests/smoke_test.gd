@@ -135,6 +135,33 @@ func _lobby() -> void:
 	await wait(0.1)
 	check(not me.scooting, "letting go stops the scooter")
 	me.drop_slot(me.selected_slot)
+	# Throwing: a tap tosses an item just ahead, holding the key throws it
+	# farther; it flies first and can be taken once it has landed.
+	me.add_item("oxygen")
+	me.add_item("oxygen")
+	for si in Diver.SLOTS:
+		if me.inventory[si].kind == "oxygen":
+			me.select_slot(si, true)
+	var throws: Array[float] = []
+	for charge: float in [0.05, 1.5]:
+		var seen_nodes := {}
+		for c in lv.zone.get_children():
+			seen_nodes[c] = true
+		me._begin_throw()
+		me._charge_t = charge
+		me._release_throw()
+		await wait(0.3)
+		var thrown: Pickup = null
+		for c in lv.zone.get_children():
+			if c is Pickup and not seen_nodes.has(c):
+				thrown = c
+		check(thrown != null, "a %s spawns the item" % ("toss" if charge < 0.1 else "throw"))
+		if thrown:
+			await wait(3.6)
+			check(thrown.is_in_group("interactable"), "the thrown item can be taken once it has landed")
+			throws.append(Vector2(thrown.global_position.x - me.global_position.x, thrown.global_position.z - me.global_position.z).length())
+	if throws.size() == 2:
+		check(throws[1] > throws[0] + 1.0, "holding the drop key throws farther (%.1f m vs %.1f m)" % [throws[1], throws[0]])
 	me.oxygen = 5.0
 	await wait(0.1)
 	check(me.oxygen >= 99.0, "no drowning in the lobby")

@@ -11,6 +11,7 @@ extends RefCounted
 ## [longest side in m, visibility range in m]: the first row that fits wins.
 const RANGES := [[0.8, 60.0], [3.0, 140.0], [8.0, 260.0]]
 const NO_SHADOW_BELOW := 0.6
+const FADE_SHARE := 0.25  # the last quarter of a visibility range fades
 const LIGHT_FADE_FROM := 55.0   # m past the light's own range
 const LIGHT_FADE_LENGTH := 25.0
 
@@ -29,6 +30,7 @@ static func range_for(size: float) -> float:
 
 static func apply(root: Node) -> Dictionary:
 	var stats := {"ranged": 0, "unshadowed": 0, "lights": 0}
+	var fade := Options.quality() != "low"
 	var stack: Array[Node] = [root]
 	while not stack.is_empty():
 		var n: Node = stack.pop_back()
@@ -43,8 +45,14 @@ static func apply(root: Node) -> Dictionary:
 				var r := range_for(size)
 				if r > 0.0:
 					g.visibility_range_end = r
-					g.visibility_range_end_margin = r * 0.1
 					stats.ranged += 1
+			if g.visibility_range_end > 0.0:
+				# Fade out over the last stretch instead of popping (a glowing
+				# coral blinking in and out at its range reads as flicker).
+				if g.visibility_range_end_margin <= 0.0:
+					g.visibility_range_end_margin = g.visibility_range_end * FADE_SHARE
+				if fade and g.visibility_range_fade_mode == GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED:
+					g.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 			if size < NO_SHADOW_BELOW and g.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
 				g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				stats.unshadowed += 1

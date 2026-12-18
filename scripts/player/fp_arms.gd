@@ -19,6 +19,7 @@ var oxygen := 100.0
 var back := 0.0  # swimming backwards: palms push water forward
 ## The item in the right hand ("" = empty hand), and the one being used.
 var held_kind := ""
+var charge := -1.0  # 0..1 while winding up a throw (Diver.throw_power), -1 otherwise
 var scooting := false  # the scooter's motor is running
 var _shown_kind := ""
 var _held: Node3D
@@ -265,6 +266,10 @@ func play_use(kind: String, dur: float) -> void:
 	_use_dur = maxf(dur, 0.1)
 
 
+const WIND := Vector3(0.36, -0.08, -0.42)  # right hand cocked back by the shoulder, still in view
+const AIM := Vector3(-0.12, -0.18, -0.58)  # left hand out ahead, aiming
+
+
 ## Keyframed right-hand path for using an item (camera space), and the left
 ## hand where both are needed. u runs 0..1 over the use.
 func _use_target(i: int, u: float) -> Vector3:
@@ -308,6 +313,16 @@ func _use_target(i: int, u: float) -> Vector3:
 			keys = [[0.0, rest], [0.3, Vector3(0.12, -0.36, -0.36)], [0.5, Vector3(0.1, -0.58, -0.22)], [0.8, Vector3(0.1, -0.6, -0.22)], [1.0, rest]]
 			if i == 0:
 				keys = [[0.0, rest], [0.2, Vector3(0.0, -0.3, -0.38)], [0.35, Vector3(-0.18, -0.32, -0.4)], [1.0, rest]]
+		"throw":
+			# From the wound-up pose: whip forward, let go, follow through.
+			keys = [[0.0, WIND], [0.2, Vector3(0.05, -0.06, -0.82)], [0.45, Vector3(0.1, -0.3, -0.62)], [1.0, rest]]
+			if i == 0:
+				keys = [[0.0, AIM], [0.25, Vector3(-0.28, -0.34, -0.3)], [1.0, rest]]
+		"toss":
+			# A flick of the wrist: the item is let go just ahead.
+			keys = [[0.0, rest], [0.35, Vector3(0.08, -0.26, -0.64)], [1.0, rest]]
+			if i == 0:
+				keys = [[0.0, rest], [1.0, rest]]
 		"seeker":
 			# Hold the sonar out in front, ping, read it, lower it.
 			keys = [[0.0, rest], [0.35, Vector3(0.02, -0.12, -0.5)], [0.85, Vector3(0.02, -0.13, -0.5)], [1.0, rest]]
@@ -348,7 +363,8 @@ func _update_held(delta: float) -> void:
 		_draw = move_toward(_draw, 1.0, delta * 3.5)
 	if _held:
 		# The item leaves the hand when it is used up (thrown, opened, ...).
-		var gone := _use_kind != "" and _use_t / _use_dur > (0.6 if _use_kind == "flare" else 0.78 if _use_kind == "chemlight" else 0.85)
+		var let_go: float = {"flare": 0.6, "chemlight": 0.78, "throw": 0.18, "toss": 0.33}.get(_use_kind, 0.85)
+		var gone := _use_kind != "" and _use_t / _use_dur > let_go
 		_held.visible = not gone
 		if _shown_kind == "scooter":
 			_held.position = SCOOTER_AT + Vector3(0, -(1.0 - _draw) * 0.35, 0)
@@ -402,6 +418,15 @@ func _target(i: int) -> Vector3:
 		var hold := Vector3(0.19, -0.27, -0.42) + Vector3(sin(_ph * 0.8), cos(_ph * 0.6), 0) * 0.008
 		var down := Vector3(0.25, -0.62, -0.28)
 		t = t.lerp(down.lerp(hold, smoothstep(0.0, 1.0, _draw)), 0.9)
+	if charge >= 0.0 and _use_kind == "":
+		# Winding up: the right hand draws back, trembling at full power;
+		# the left reaches out ahead to aim.
+		var c := smoothstep(0.0, 1.0, minf(1.0, charge * 1.4 + 0.15))
+		var shake := Vector3(sin(_ph * 37.0), cos(_ph * 29.0), 0.0) * 0.006 * smoothstep(0.8, 1.0, charge)
+		if i == 1:
+			t = t.lerp(WIND + shake, c)
+		else:
+			t = t.lerp(AIM, c * 0.7)
 	if _use_kind != "":
 		var u := clampf(_use_t / _use_dur, 0.0, 1.0)
 		var w := smoothstep(0.0, 0.12, u) * (1.0 - smoothstep(0.9, 1.0, u))

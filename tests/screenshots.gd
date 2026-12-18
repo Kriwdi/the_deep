@@ -35,6 +35,8 @@ func _ready() -> void:
 		_run_tow()
 	elif args.size() > 1 and args[1] == "v29":
 		_run_v29()
+	elif args.size() > 1 and args[1] == "v31":
+		_run_v31()
 	elif args.size() > 1 and args[1] == "v28":
 		_run_v28()
 	elif args.size() > 1 and args[1] == "team":
@@ -1565,6 +1567,61 @@ func _run_team() -> void:
 
 ## v0.29: the cleaner HUD (dive computer rings and icon gauges, the icon
 ## strip with the team) and the graphics options.
+## v0.31: the new reef shark from three sides, and a throw (winding up,
+## the item in flight, where it landed).
+func _run_v31() -> void:
+	await frames(10)
+	main._start_solo(false)
+	await frames(40)
+	var dv: Dive = main.dive
+	var d: Diver = dv.local_diver
+	var z := dv.zone
+	dv.hud._help.visible = false
+	_clear_murk(dv)
+	var p := z.route_point(0.08) + Vector3(0, 2.5, 0)
+	var ahead := z.route_point(0.11)
+	var yaw := atan2(-(ahead.x - p.x), -(ahead.z - p.z))
+	d.mode = Diver.Mode.SWIM
+	place(d, p, yaw, -0.15)
+	await hold(d, p, Vector3.ZERO, 30)
+	for k in 3:
+		d.add_item("oxygen")
+	d.select_slot(0, true)
+	await hold(d, p, Vector3.ZERO, 20)
+	d._begin_throw()
+	await hold(d, p, Vector3.ZERO, 50)
+	d._charge_t = 1.4
+	await hold(d, p, Vector3.ZERO, 6)
+	await shot("T0_wind_up", 1)
+	d._release_throw()
+	await hold(d, p, Vector3.ZERO, 5)
+	await shot("T1_throw", 1)
+	await hold(d, p, Vector3.ZERO, 14)
+	await shot("T2_flight", 1)
+	await hold(d, p, Vector3.ZERO, 90)
+	await shot("T3_landed", 1)
+	# The shark.
+	var base := p + Vector3(0, 1.0, 0)
+	var sh := ReefShark.new()
+	sh.zone = z
+	z.add_child(sh)
+	await frames(4)
+	sh.set_process(false)
+	sh.global_position = base
+	sh.rotation = Vector3(0, 0.4, 0)
+	d.visible = false
+	d.process_mode = Node.PROCESS_MODE_DISABLED
+	var cam := Camera3D.new()
+	cam.near = 0.02
+	z.add_child(cam)
+	cam.current = true
+	for v: Array in [["S0_shark_side", Vector3(3.4, 0.4, 1.2)], ["S1_shark_front", Vector3(-1.2, 0.5, -3.0)], ["S2_shark_below", Vector3(1.0, -2.0, 1.6)], ["S3_shark_above", Vector3(1.4, 1.6, 0.8)]]:
+		cam.global_position = base + (v[1] as Vector3)
+		cam.look_at(base)
+		await shot(v[0], 6)
+	get_tree().quit()
+
+
 func _run_v29() -> void:
 	await frames(10)
 	main._start_solo(false)

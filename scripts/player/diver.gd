@@ -76,6 +76,8 @@ var inventory: Array[Dictionary] = []  # SLOTS entries of {"kind": String, "n": 
 var selected_slot := 0
 var held := false  # the selected item is out, in the right hand
 var using := ""  # item being used right now (its animation is playing)
+var _charging := false  # the drop key is held: winding up a throw
+var _charge_t := 0.0
 var _use_t := 0.0
 var _use_done := false
 var _outlined: Node = null
@@ -389,6 +391,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		cam_yaw.rotation.y -= event.relative.x * sens
 		var inv := -1.0 if GameState.settings.get("invert_y", false) else 1.0
 		cam_pitch.rotation.x = clampf(cam_pitch.rotation.x - event.relative.y * sens * inv, -1.45, 1.3)
+	if event.is_action_released("drop_item") and _charging:
+		_release_throw()
 	if dead or event is InputEventJoypadMotion:
 		return  # triggers act on their edge in _pad_triggers
 	if event.is_action_pressed("flashlight"):
@@ -405,7 +409,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("interact"):
 		_interact()
 	elif event.is_action_pressed("drop_item"):
-		drop_slot(selected_slot)
+		_begin_throw()
 	elif event.is_action_pressed("slot_prev") or event.is_action_pressed("slot_next"):
 		var st := 1 if event.is_action_pressed("slot_next") else -1
 		select_slot(posmod(selected_slot + st, SLOTS), true)
@@ -1444,7 +1448,117 @@ func drop_slot(i: int) -> void:
 		return
 	_take_one(i)
 	_drop(kind)
-	message.emit(Loc.t("msg_dropped", [Loc.t(Pickup.DEFS[kind].key)]))
+
+
+# ---------------------------------------------------------------- throwing
+
+const TOSS_TIME := 0.2    # a tap shorter than this just lets the item go
+const CHARGE_TIME := 1.0  # held this long past the tap: full power
+const THROW_MIN := 4.0    # m/s at the least power
+const THROW_MAX := 15.0   # m/s at full power
+
+
+## 0..1 while winding up a throw, -1 otherwise.
+func throw_power() -> float:
+	if not _charging:
+		return -1.0
+	return clampf((_charge_t - TOSS_TIME) / CHARGE_TIME, 0.0, 1.0)
+
+
+func _begin_throw() -> void:
+	if dead or using != "" or inventory[selected_slot].kind == "":
+		return
+	_charging = true
+	_charge_t = 0.0
+
+
+func _update_throw(delta: float) -> void:
+	if not _charging:
+		return
+	if dead or using != "" or inventory[selected_slot].kind == "":
+		_charging = false
+		return
+	_charge_t += delta
+
+
+## Let go of the drop key: a quick tap tosses the item just ahead, holding
+## it throws it along the aim, the farther the longer it was held.
+func _release_throw() -> void:
+	_charging = false
+	var kind: String = inventory[selected_slot].kind
+	if dead or kind == "":
+		return
+	var dive := get_tree().get_first_node_in_group("dive")
+	if dive == null:
+		return
+	var tap := _charge_t < TOSS_TIME
+	var power := clampf((_charge_t - TOSS_TIME) / CHARGE_TIME, 0.0, 1.0)
+	_take_one(selected_slot)
+	var fwd := -camera.global_transform.basis.z
+	var hand := camera.global_position + fwd * 0.45 + camera.global_transform.basis.x * 0.18 - camera.global_transform.basis.y * 0.15
+	var path := PackedVector3Array()
+	var dur := 0.35
+	if tap:
+		var flat := -cam_yaw.global_transform.basis.z
+		path = _throw_path(hand, flat * 2.2 + Vector3.UP * 0.6, 0.35)
+	else:
+		var speed := lerpf(THROW_MIN, THROW_MAX, power)
+		path = _throw_path(hand, fwd * speed + Vector3.UP * (0.4 + power * 0.8), 3.2)
+		dur = (path.size() - 1) * THROW_STEP * 2.0
+	dive.request_throw(kind, path, maxf(dur, 0.2))
+	if arms and fps_view:
+		arms.play_use("toss" if tap else "throw", 0.42 if tap else 0.55)
+	rig.throw_t = DiverRig.THROW_TIME
+	Sfx.play_at("swish", hand, -6.0 if tap else -2.0, 1.2 - power * 0.3, 3.0, 25.0)
+
+
+const THROW_STEP := 0.025
+
+
+## Where a thrown item goes: water drag slows it fast and it sinks a little
+## (in air it falls); it stops against rock, walls and props. Every second
+## step is kept, so the points are THROW_STEP * 2 apart in time.
+func _throw_path(from: Vector3, vel: Vector3, max_t: float) -> PackedVector3Array:
+	var pts := PackedVector3Array([from])
+	var p := from
+	var v := vel
+	var space := get_world_3d().direct_space_state
+	var t := 0.0
+	var k := 0
+	while t < max_t:
+		var wet := p.y < 0.0 or _in_water_at(p)
+		if wet:
+			v *= exp(-1.7 * THROW_STEP)
+			v.y -= 1.6 * THROW_STEP
+		else:
+			v.y -= 9.8 * THROW_STEP
+		var nxt := p + v * THROW_STEP
+		var q := PhysicsRayQueryParameters3D.create(p, nxt)
+		q.exclude = [get_rid()]
+		var hit := space.intersect_ray(q)
+		if hit:
+			p = (hit.position as Vector3) + (hit.normal as Vector3) * 0.25
+			pts.append(p)
+			break
+		p = nxt
+		t += THROW_STEP
+		k += 1
+		if k % 2 == 0:
+			pts.append(p)
+		if wet and v.length() < 0.5:
+			break
+	if pts[pts.size() - 1] != p:
+		pts.append(p)
+	return pts
+
+
+## Under water at a point above the sea surface (air pockets aside, the
+## deep zones are water up to their roof).
+func _in_water_at(p: Vector3) -> bool:
+	var dv := get_tree().get_first_node_in_group("dive")
+	if dv == null or dv.zone == null:
+		return true
+	return (dv.zone as Zone).roof_height(p.x, p.z) != INF
 
 
 func _drop(kind: String) -> void:
@@ -1516,6 +1630,8 @@ func _process(delta: float) -> void:
 	seek_t = maxf(0.0, seek_t - delta)
 	_stir_silt(delta)
 	_update_rope()
+	if is_local:
+		_update_throw(delta)
 	if is_local:
 		buddy = false
 		if not dead:
@@ -1590,7 +1706,8 @@ func _process(delta: float) -> void:
 		arms.move = rig.move
 		arms.flashlight_on = flashlight_on
 		arms.back = rig.back
-		arms.held_kind = inventory[selected_slot].kind if held and not dead else ""
+		arms.held_kind = inventory[selected_slot].kind if (held or _charging) and not dead else ""
+		arms.charge = throw_power()
 		arms.scooting = scooting
 		arms.depth = depth()
 		arms.oxygen = oxygen

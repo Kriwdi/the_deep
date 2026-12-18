@@ -101,7 +101,6 @@
 	"item_coin": "Régi érmék",
 	"msg_inv_full": "Tele a táskád (5 hely)",
 	"msg_valuable": "Kincs – vidd be egy biztonsági kamrába, hogy megmaradjon",
-	"msg_dropped": "Eldobtad: %s",
 	"msg_banked": "Kincs biztonságban: +%d érme",
 	"item_cell": "Energiacella",
 	"hud_cells": "Zsilip energia: %d/%d cella",

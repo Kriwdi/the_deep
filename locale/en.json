@@ -101,7 +101,6 @@
 	"item_coin": "Old coins",
 	"msg_inv_full": "Your bag is full (5 slots)",
 	"msg_valuable": "Treasure – carry it into a safe room to keep it",
-	"msg_dropped": "Dropped: %s",
 	"msg_banked": "Treasure secured: +%d coins",
 	"item_cell": "Power cell",
 	"hud_cells": "Hatch power: %d/%d cells",

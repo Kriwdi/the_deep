@@ -16,6 +16,8 @@ var fp := false   # first person: own head and arms hidden, body and fins shown
 var sounds := true  # stroke swooshes and footsteps
 var scooting := false  # towed by a dive scooter: arms out front, legs trailing
 var gesture := 0.0  # seconds left on an arm signal (a callout): right arm up, waving
+const THROW_TIME := 0.55
+var throw_t := 0.0  # seconds left on a throw: the right arm swings back and over
 var _scooter: Node3D
 var _was_dead := false
 
@@ -223,6 +225,7 @@ func _process(delta: float) -> void:
 	if _torch_glow:
 		_torch_glow.visible = flashlight_on
 	gesture = maxf(0.0, gesture - delta)
+	throw_t = maxf(0.0, throw_t - delta)
 
 	if dead:
 		for i in 2:
@@ -286,6 +289,13 @@ func _process(delta: float) -> void:
 			var g := smoothstep(0.0, 0.25, gesture) * smoothstep(0.0, 0.25, 1.6 - gesture)
 			shv = shv.lerp(Vector3(2.55, 0, side * (0.45 + sin(gesture * 11.0) * 0.3)), g)
 			elv = elv.lerp(Vector3(0.35 + sin(gesture * 11.0 + 0.8) * 0.2, 0, 0), g)
+		if throw_t > 0.0 and i == 1:
+			# A throw: the arm cocks back over the shoulder and whips forward.
+			var u := 1.0 - throw_t / THROW_TIME
+			var g2 := sin(clampf(u, 0.0, 1.0) * PI)
+			var fwd := smoothstep(0.15, 0.45, u)
+			shv = shv.lerp(Vector3(lerpf(2.9, 1.3, fwd), 0, side * 0.2), minf(1.0, g2 * 1.6))
+			elv = elv.lerp(Vector3(lerpf(1.6, 0.1, fwd), 0, 0), minf(1.0, g2 * 1.6))
 		var k := 1.0 - exp(-9.0 * delta)
 		_hips[i].rotation = _hips[i].rotation.lerp(hip, k)
 		_knees[i].rotation = _knees[i].rotation.lerp(knee, k)
