@@ -390,9 +390,10 @@ func _rpc_request_pickup(pname: String) -> void:
 	if p == null or p.is_queued_for_deletion():
 		return
 	var kind := p.kind
+	var payload := p.payload.duplicate()
 	taken.append(pname)
 	_rpc_remove_pickup.rpc(pname, _sender())
-	_rpc_grant.rpc_id(_sender(), kind)
+	_rpc_grant.rpc_id(_sender(), kind, payload)
 
 
 @rpc("authority", "call_local", "reliable")
@@ -521,54 +522,68 @@ func _rpc_crate_opened(cname: String) -> void:
 
 ## Dropped items become normal pickups; the host names them so every peer
 ## agrees on which node is which.
-func request_drop(kind: String, pos: Vector3) -> void:
-	_rpc_request_drop.rpc_id(1, kind, pos)
+func request_drop(kind: String, pos: Vector3, payload: Array = []) -> void:
+	_rpc_request_drop.rpc_id(1, kind, pos, payload)
+
+
+## A loot bag's contents, checked by the host: valuables only, at most a bag.
+static func clean_payload(kind: String, payload: Array) -> Array:
+	var out: Array = []
+	if kind != "lootbag":
+		return out
+	for k in payload:
+		if Pickup.valuable(str(k)) and out.size() < Pickup.BAG_CAP:
+			out.append(str(k))
+	return out
 
 
 var _drop_count := 0
 
 
 @rpc("any_peer", "call_local", "reliable")
-func _rpc_request_drop(kind: String, pos: Vector3) -> void:
+func _rpc_request_drop(kind: String, pos: Vector3, payload: Array = []) -> void:
 	if not multiplayer.is_server() or not Pickup.DEFS.has(kind):
 		return
 	_drop_count += 1
-	_rpc_spawn_drop.rpc("D%d" % _drop_count, kind, pos)
+	_rpc_spawn_drop.rpc("D%d" % _drop_count, kind, pos, clean_payload(kind, payload))
 
 
 @rpc("authority", "call_local", "reliable")
-func _rpc_spawn_drop(pname: String, kind: String, pos: Vector3) -> void:
+func _rpc_spawn_drop(pname: String, kind: String, pos: Vector3, payload: Array = []) -> void:
 	if zone.has_node(NodePath(pname)):
 		return
 	var pu := Pickup.new()
 	pu.kind = kind
 	pu.name = pname
+	pu.payload = payload
 	zone.add_child(pu)
 	pu.global_position = pos
+	pu.settle()
 
 
 ## A thrown item: the thrower works out its flight (Diver._throw_path) and
 ## every peer plays it along the same points; it can be taken where it
 ## lands.
-func request_throw(kind: String, path: PackedVector3Array, dur: float) -> void:
-	_rpc_request_throw.rpc_id(1, kind, path, dur)
+func request_throw(kind: String, path: PackedVector3Array, dur: float, payload: Array = []) -> void:
+	_rpc_request_throw.rpc_id(1, kind, path, dur, payload)
 
 
 @rpc("any_peer", "call_local", "reliable")
-func _rpc_request_throw(kind: String, path: PackedVector3Array, dur: float) -> void:
+func _rpc_request_throw(kind: String, path: PackedVector3Array, dur: float, payload: Array = []) -> void:
 	if not multiplayer.is_server() or not Pickup.DEFS.has(kind) or path.size() < 2 or path.size() > 200:
 		return
 	_drop_count += 1
-	_rpc_spawn_throw.rpc("D%d" % _drop_count, kind, path, clampf(dur, 0.1, 4.0), multiplayer.get_remote_sender_id())
+	_rpc_spawn_throw.rpc("D%d" % _drop_count, kind, path, clampf(dur, 0.1, 4.0), _sender(), clean_payload(kind, payload))
 
 
 @rpc("authority", "call_local", "reliable")
-func _rpc_spawn_throw(pname: String, kind: String, path: PackedVector3Array, dur: float, peer: int) -> void:
+func _rpc_spawn_throw(pname: String, kind: String, path: PackedVector3Array, dur: float, peer: int, payload: Array = []) -> void:
 	if zone.has_node(NodePath(pname)):
 		return
 	var pu := Pickup.new()
 	pu.kind = kind
 	pu.name = pname
+	pu.payload = payload
 	zone.add_child(pu)
 	pu.global_position = path[path.size() - 1]
 	pu.fly_along(path, dur)
@@ -619,9 +634,9 @@ func _rpc_chemlight(pos: Vector3, peer: int) -> void:
 
 
 @rpc("authority", "call_local", "reliable")
-func _rpc_grant(kind: String) -> void:
+func _rpc_grant(kind: String, payload: Array = []) -> void:
 	if local_diver:
-		local_diver.receive_item(kind)
+		local_diver.receive_item(kind, payload)
 
 
 ## The hatch needs power first: divers install the cells they carry.

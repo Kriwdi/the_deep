@@ -580,5 +580,9 @@
 	"log_air_station": "Légállomás",
 	"tip_station": "Ahol messze van a levegő, ott légállomás áll (zöld villogó): maradj mellette, és feltöltődik a palackod.",
 	"tip_seeker": "A kézi szonár 80 méteren belül megtalálja a ládákat, cellákat, kincseket és az oxigént, és leleplezi a mimiceket.",
-	"tip_chemlight": "Dobj le fényrudakat, hogy kijelöld az utat: a színedben világítanak a zóna végéig."
+	"tip_chemlight": "Dobj le fényrudakat, hogy kijelöld az utat: a színedben világítanak a zóna végéig.",
+	"item_lootbag": "Zsákmányos zsák",
+	"msg_bag": "Zsák: %d/%d érték",
+	"msg_heavy": "Nehéz teher: gyorsabban fáradsz",
+	"tip_lootbag": "Vegyél fel egy zsákmányos zsákot (a hajón és minden menedékben): az érmék, gyöngyök és ereklyék abba kerülnek, nem a helyeidre."
 }

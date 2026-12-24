@@ -39,6 +39,8 @@ func _ready() -> void:
 		_run_v31()
 	elif args.size() > 1 and args[1] == "v32":
 		_run_v32()
+	elif args.size() > 1 and args[1] == "v33":
+		_run_v33()
 	elif args.size() > 1 and args[1] == "v28":
 		_run_v28()
 	elif args.size() > 1 and args[1] == "team":
@@ -1571,6 +1573,61 @@ func _run_team() -> void:
 ## strip with the team) and the graphics options.
 ## v0.31: the new reef shark from three sides, and a throw (winding up,
 ## the item in flight, where it landed).
+func _run_v33() -> void:
+	await frames(10)
+	main._start_solo(false)
+	await frames(40)
+	var dv: Dive = main.dive
+	var d: Diver = dv.local_diver
+	var z := dv.zone
+	dv.hud._help.visible = false
+	_clear_murk(dv)
+	var bags := z.get_children().filter(func(n: Node) -> bool: return n is Pickup and (n as Pickup).kind == "lootbag")
+	# The bag on the boat, beside the start pack.
+	var boat_bag: Pickup = bags[0]
+	var bp := boat_bag.global_position
+	var eye := bp + Vector3(1.6, 0.9, 1.2)
+	d.mode = Diver.Mode.LAND
+	place(d, eye, atan2(-(bp.x - eye.x), -(bp.z - eye.z)), -0.45)
+	await hold(d, eye, Vector3.ZERO, 30)
+	await shot("B0_boat_bag", 1)
+	# Holding a bag with loot in it (the slot shows how full it is).
+	var p := z.route_point(0.08) + Vector3(0, 2.5, 0)
+	var ahead := z.route_point(0.11)
+	var yaw := atan2(-(ahead.x - p.x), -(ahead.z - p.z))
+	d.mode = Diver.Mode.SWIM
+	place(d, p, yaw, -0.25)
+	d.receive_item("lootbag", ["coin", "coin", "pearl", "relic", "coin"])
+	for k in 3:
+		d.add_item("oxygen")
+	d.select_slot(0, true)
+	await hold(d, p, Vector3.ZERO, 40)
+	await shot("B1_bag_in_hand", 1)
+	# Let go: a tank sinks, a flare hovers.
+	d.inventory[1] = {"kind": "flare", "n": 1}
+	d.select_slot(1, true)
+	await hold(d, p, Vector3.ZERO, 20)
+	d._drop("flare", [])
+	d.inventory[1] = {"kind": "oxygen", "n": 3}
+	d.select_slot(1, true)
+	await hold(d, p, Vector3.ZERO, 6)
+	d.drop_slot(1)
+	await hold(d, p, Vector3.ZERO, 12)
+	place(d, p, yaw, -0.6)
+	await hold(d, p, Vector3.ZERO, 60)
+	await shot("B2_flare_hovers_tank_sinks", 1)
+	# The bag in the safe room.
+	if bags.size() > 1:
+		var sb: Pickup = bags[1]
+		var sp := sb.global_position
+		var e2 := sp + Vector3(2.2, 1.2, 1.8)
+		d.mode = Diver.Mode.LAND
+		place(d, e2, atan2(-(sp.x - e2.x), -(sp.z - e2.z)), -0.35)
+		await hold(d, e2, Vector3.ZERO, 40)
+		await shot("B3_safe_room_bag", 1)
+	get_tree().quit()
+
+
 func _run_v32() -> void:
 	await frames(10)
 	main._start_solo(false)

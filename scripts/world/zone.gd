@@ -220,6 +220,7 @@ func _build_all() -> void:
 	_build_signs()
 	_refresh_signs()
 	_build_arrival_beacon()
+	_place_loot_bags()
 	_build_air_stations()
 	if zone_index == 1:
 		await _step("shore", 0.95)
@@ -2133,6 +2134,17 @@ func _station_spot(t0: float, t1: float, total: float) -> Dictionary:
 	return {}
 
 
+## Loot bags: one on the dive boat beside the start pack, one in every
+## safe room (by the shelves). A bag a diver carries goes down with them.
+func _place_loot_bags() -> void:
+	if zone_index < 1:
+		return
+	if boat_node and zone_index == 1:
+		_add_pickup(boat_node.to_global(Vector3(0.45, 1.05, 1.45)), "lootbag")
+	if safe_room:
+		_add_pickup(safe_room.to_global(Vector3(-5.6, 3.55, -6.6)), "lootbag")
+
+
 ## The arrival buoy stands on the drop cage beside the supply case.
 func _build_arrival_beacon() -> void:
 	if zone_index <= 1 or supply_crate == null:
@@ -2162,12 +2174,22 @@ func add_supply_crate(p: Vector3, yaw: float) -> void:
 var _cases := 0  # scattered divers' cases so far (every dive gets at least one)
 
 
+const MAX_VALUABLES := 2
+
+
 func add_crate(p: Vector3, style: String, items: Array) -> LootCrate:
 	var c := LootCrate.new()
 	c.name = "C%d" % _crate_count
 	_crate_count += 1
 	c.style = style
+	# No crate gives more than MAX_VALUABLES valuables (the rest of a
+	# rolled strong box stays shut away); supplies are not capped.
+	var worth := 0
 	for it in items:
+		if Pickup.valuable(str(it)):
+			worth += 1
+			if worth > MAX_VALUABLES:
+				continue
 		c.contents.append(it)
 	c.position = p
 	c.rotation = Vector3(_rng.randf_range(-0.08, 0.08), _rng.randf() * TAU, _rng.randf_range(-0.1, 0.1))

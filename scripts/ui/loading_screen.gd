@@ -9,7 +9,7 @@ extends CanvasLayer
 signal covered
 
 const TIPS := ["tip_swim", "tip_crate", "tip_items", "tip_map", "tip_dark", "tip_cold", "tip_strain", "tip_o2",
-		"tip_share", "tip_ping", "tip_tow", "tip_callout", "tip_treat", "tip_station", "tip_seeker", "tip_chemlight"]
+		"tip_share", "tip_ping", "tip_tow", "tip_callout", "tip_treat", "tip_station", "tip_seeker", "tip_chemlight", "tip_lootbag"]
 const MIN_TIME := 2.2  # seconds on screen at least, so it never just flickers
 
 const BG_SHADER := """

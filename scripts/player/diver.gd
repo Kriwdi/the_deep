@@ -72,6 +72,10 @@ var drowning := false
 var money := 0
 var max_depth := 0.0
 const SLOTS := 5
+## Load at which a diver counts as fully laden (Pickup weights; five full
+## slots of air tanks are about 1.4 of this).
+const LOAD_FULL := 22.0
+var bag: Array = []  # what is in the loot bag, while one is carried (Pickup.BAG_CAP)
 var inventory: Array[Dictionary] = []  # SLOTS entries of {"kind": String, "n": int}; kind "" = empty
 var selected_slot := 0
 var held := false  # the selected item is out, in the right hand
@@ -823,7 +827,7 @@ func interact(by: Diver) -> void:
 			net_treat.rpc_id(peer_id, kind, by.display_name)
 			by.message.emit(Loc.t("msg_treated", [Loc.t("item_" + kind), display_name]))
 		else:
-			net_gift.rpc_id(peer_id, kind, by.display_name)
+			net_gift.rpc_id(peer_id, kind, by.display_name, by._bag_leaving(kind))
 			by.message.emit(Loc.t("msg_gave", [Loc.t("item_" + kind), display_name]))
 		Sfx.play("pickup", 0.9)
 		return
@@ -867,12 +871,12 @@ func distress() -> String:
 
 ## On the receiving diver's own peer: a teammate handed over an item.
 @rpc("any_peer", "call_local", "reliable")
-func net_gift(kind: String, from_name: String) -> void:
+func net_gift(kind: String, from_name: String, payload: Array = []) -> void:
 	if not is_local or not Pickup.DEFS.has(kind):
 		return
 	gifts_received += 1
 	message.emit(Loc.t("msg_got_gift", [from_name, Loc.t("item_" + kind)]))
-	receive_item(kind)
+	receive_item(kind, payload)
 
 
 ## On the treated diver's own peer: a teammate used a supply on us.
@@ -1083,13 +1087,20 @@ func _update_stats(delta: float) -> void:
 		_hurt(9.0 * delta, "death_drown", false)
 	_warn_once("low_o2", underwater and oxygen < 25.0, oxygen > 40.0, "msg_low_oxygen")
 
-	# Stamina (5.2)
+	# Stamina (5.2). What a diver carries weighs on it: sprinting drains
+	# faster, rest recovers slower, and a heavy load tires even at a swim.
+	var laden := clampf(load_weight() / LOAD_FULL, 0.0, 1.5)
 	if sprinting:
-		stamina -= 24.0 * delta * (0.0 if stim_t > 0.0 else 1.0)
+		stamina -= 24.0 * (1.0 + laden * 0.9) * delta * (0.0 if stim_t > 0.0 else 1.0)
 		if stamina <= 0.0:
 			exhausted = true
 	else:
-		stamina += 15.0 * delta * (0.4 if warmth < 35.0 else 1.0)
+		var regen := 15.0 * (0.4 if warmth < 35.0 else 1.0) * (1.0 - minf(laden, 1.0) * 0.55)
+		if moving_hard() and stim_t <= 0.0:
+			regen -= maxf(0.0, laden - 0.35) * 14.0
+		stamina += regen * delta
+		if stamina <= 0.0:
+			exhausted = true
 	if exhausted and stamina > 30.0:
 		exhausted = false
 	stamina = clampf(stamina, 0.0, 100.0)
@@ -1195,8 +1206,10 @@ func _die(cause_key: String) -> void:
 		for sl in inventory:
 			for k in int(sl.n):
 				var a := float(i) * 2.4
-				dive.request_drop(sl.kind, global_position + Vector3(cos(a), 0.3, sin(a)) * (0.5 + 0.12 * i))
+				dive.request_drop(sl.kind, global_position + Vector3(cos(a), 0.3, sin(a)) * (0.5 + 0.12 * i),
+						bag if sl.kind == "lootbag" else [])
 				i += 1
+		bag = []
 	for j in SLOTS:
 		inventory[j] = {"kind": "", "n": 0}
 	_shape.set_deferred("disabled", true)
@@ -1251,14 +1264,43 @@ func total_items() -> int:
 
 
 func can_take(kind: String) -> bool:
+	if kind == "lootbag" and has_bag():
+		return false  # one sack per diver
+	if Pickup.valuable(kind) and has_bag() and bag.size() < Pickup.BAG_CAP:
+		return true
 	for sl in inventory:
 		if sl.kind == "" or (sl.kind == kind and int(sl.n) < stack_size(kind)):
 			return true
 	return false
 
 
-## Puts one item in the first stack with room, else the first empty slot.
+## Swimming or walking along at a fair pace (load tires a diver then).
+func moving_hard() -> bool:
+	return velocity.length() > 1.6
+
+
+func has_bag() -> bool:
+	return item_count("lootbag") > 0
+
+
+## What the diver carries, in kg-ish units: every item by its weight, the
+## loot bag with everything in it. A full, heavy bag tires a diver fast.
+func load_weight() -> float:
+	var w := 0.0
+	for sl in inventory:
+		if sl.kind != "":
+			w += Pickup.weight_of(sl.kind) * int(sl.n)
+	for k in bag:
+		w += Pickup.weight_of(str(k))
+	return w
+
+
+## Puts one item in the first stack with room, else the first empty slot
+## (valuables go into the loot bag first, if there is one with room).
 func add_item(kind: String) -> bool:
+	if Pickup.valuable(kind) and has_bag() and bag.size() < Pickup.BAG_CAP:
+		bag.append(kind)
+		return true
 	for sl in inventory:
 		if sl.kind == kind and int(sl.n) < stack_size(kind):
 			sl.n = int(sl.n) + 1
@@ -1291,7 +1333,7 @@ func carry_state() -> Dictionary:
 	var inv: Array = []
 	for s in inventory:
 		inv.append({"kind": "", "n": 0} if s.kind == "cell" else s.duplicate())
-	return {"inventory": inv, "battery": battery}
+	return {"inventory": inv, "battery": battery, "bag": bag.duplicate()}
 
 
 func apply_carry(c: Dictionary) -> void:
@@ -1299,15 +1341,28 @@ func apply_carry(c: Dictionary) -> void:
 	for i in mini(inv.size(), inventory.size()):
 		inventory[i] = {"kind": str(inv[i].get("kind", "")), "n": int(inv[i].get("n", 0))}
 	battery = float(c.get("battery", battery))
+	bag = []
+	for k in c.get("bag", []):
+		if Pickup.valuable(str(k)) and bag.size() < Pickup.BAG_CAP:
+			bag.append(str(k))
+	if not has_bag():
+		bag = []
 
 
 ## The host hands us an item we asked for. If the inventory filled up in the
 ## meantime, it goes straight back into the water.
-func receive_item(kind: String) -> void:
+func receive_item(kind: String, payload: Array = []) -> void:
 	if not add_item(kind):
 		message.emit(Loc.t("msg_inv_full"))
-		_drop(kind)
+		_drop(kind, payload)
 		return
+	if kind == "lootbag":
+		bag = []
+		for k in payload:
+			if Pickup.valuable(str(k)) and bag.size() < Pickup.BAG_CAP:
+				bag.append(str(k))
+		if not bag.is_empty():
+			message.emit(Loc.t("msg_bag", [bag.size(), Pickup.BAG_CAP]))
 	if kind == "cell":
 		message.emit(Loc.t("msg_cell_hint"))
 	Sfx.play("pickup")
@@ -1326,6 +1381,9 @@ func _usable(kind: String) -> bool:
 		return false
 	if Pickup.DEFS[kind].has("money"):
 		message.emit(Loc.t("msg_valuable"))
+		return false
+	if kind == "lootbag":
+		message.emit(Loc.t("msg_bag", [bag.size(), Pickup.BAG_CAP]))
 		return false
 	if kind == "cell":
 		message.emit(Loc.t("msg_cell_hint"))
@@ -1452,7 +1510,16 @@ func drop_slot(i: int) -> void:
 	if kind == "":
 		return
 	_take_one(i)
-	_drop(kind)
+	_drop(kind, _bag_leaving(kind))
+
+
+## The loot bag goes with everything in it.
+func _bag_leaving(kind: String) -> Array:
+	if kind != "lootbag" or has_bag():
+		return []
+	var out := bag.duplicate()
+	bag = []
+	return out
 
 
 # ---------------------------------------------------------------- throwing
@@ -1499,18 +1566,20 @@ func _release_throw() -> void:
 	var tap := _charge_t < TOSS_TIME
 	var power := clampf((_charge_t - TOSS_TIME) / CHARGE_TIME, 0.0, 1.0)
 	_take_one(selected_slot)
+	var payload := _bag_leaving(kind)
+	var sink := str(Pickup.DEFS[kind].get("drift", "sink")) != "hover"
 	var fwd := -camera.global_transform.basis.z
 	var hand := camera.global_position + fwd * 0.45 + camera.global_transform.basis.x * 0.18 - camera.global_transform.basis.y * 0.15
 	var path := PackedVector3Array()
 	var dur := 0.35
 	if tap:
 		var flat := -cam_yaw.global_transform.basis.z
-		path = _throw_path(hand, flat * 2.2 + Vector3.UP * 0.6, 0.35)
+		path = _throw_path(hand, flat * 2.2 + Vector3.UP * 0.6, 0.35, sink)
 	else:
 		var speed := lerpf(THROW_MIN, THROW_MAX, power)
-		path = _throw_path(hand, fwd * speed + Vector3.UP * (0.4 + power * 0.8), 3.2)
+		path = _throw_path(hand, fwd * speed + Vector3.UP * (0.4 + power * 0.8), 3.2, sink)
 		dur = (path.size() - 1) * THROW_STEP * 2.0
-	dive.request_throw(kind, path, maxf(dur, 0.2))
+	dive.request_throw(kind, path, maxf(dur, 0.2), payload)
 	if arms and fps_view:
 		arms.play_use("toss" if tap else "throw", 0.42 if tap else 0.55)
 	rig.throw_t = DiverRig.THROW_TIME
@@ -1523,7 +1592,7 @@ const THROW_STEP := 0.025
 ## Where a thrown item goes: water drag slows it fast and it sinks a little
 ## (in air it falls); it stops against rock, walls and props. Every second
 ## step is kept, so the points are THROW_STEP * 2 apart in time.
-func _throw_path(from: Vector3, vel: Vector3, max_t: float) -> PackedVector3Array:
+func _throw_path(from: Vector3, vel: Vector3, max_t: float, sink: bool = true) -> PackedVector3Array:
 	var pts := PackedVector3Array([from])
 	var p := from
 	var v := vel
@@ -1534,7 +1603,8 @@ func _throw_path(from: Vector3, vel: Vector3, max_t: float) -> PackedVector3Arra
 		var wet := p.y < 0.0 or _in_water_at(p)
 		if wet:
 			v *= exp(-1.7 * THROW_STEP)
-			v.y -= 1.6 * THROW_STEP
+			if sink:
+				v.y -= 1.6 * THROW_STEP
 		else:
 			v.y -= 9.8 * THROW_STEP
 		var nxt := p + v * THROW_STEP
@@ -1566,16 +1636,30 @@ func _in_water_at(p: Vector3) -> bool:
 	return (dv.zone as Zone).roof_height(p.x, p.z) != INF
 
 
-func _drop(kind: String) -> void:
+## Let go of an item: a short toss out of the hand (animated, seen by every
+## peer), then it sinks, hovers or drifts (Pickup.settle).
+func _drop(kind: String, payload: Array = []) -> void:
 	var dive := get_tree().get_first_node_in_group("dive")
-	if dive:
-		var fwd := -cam_yaw.global_transform.basis.z
-		dive.request_drop(kind, global_position + fwd * 0.9 + Vector3.UP * 0.2)
+	if dive == null:
+		return
+	var sink := str(Pickup.DEFS[kind].get("drift", "sink")) != "hover"
+	var flat := -cam_yaw.global_transform.basis.z
+	var hand := global_position + Vector3.UP * 0.35 + flat * 0.45
+	if is_local and camera:
+		hand = camera.global_position + (-camera.global_transform.basis.z) * 0.45 - camera.global_transform.basis.y * 0.15
+	var path := _throw_path(hand, flat * 2.0 + Vector3.UP * 0.5, 0.35, sink)
+	dive.request_throw(kind, path, 0.35, payload)
+	if arms and fps_view:
+		arms.play_use("toss", 0.42)
+	rig.throw_t = DiverRig.THROW_TIME * 0.6
 
 
 ## Valuables are only worth something once they are carried into a safe room.
 func _bank_valuables() -> void:
 	var total := 0
+	for k in bag:
+		total += int(Pickup.DEFS[str(k)].money)
+	bag = []
 	for i in SLOTS:
 		var sl := inventory[i]
 		if sl.kind != "" and Pickup.DEFS[sl.kind].has("money"):

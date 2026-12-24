@@ -21,13 +21,14 @@ const CHIPS := [
 	["warmth", Color(1.0, 0.68, 0.28), false],
 	["strain", Color(0.78, 0.55, 1.0), true],
 	["battery", Color(1.0, 0.92, 0.4), false],
+	["load", Color(0.85, 0.75, 0.6), true],
 ]
 
 var diver: Diver
 var _shown := {"o2": 100.0, "health": 100.0, "stamina": 100.0}
 var _rate := 0.0
 var _last_depth := 0.0
-var _chip_a := {"warmth": 0.0, "strain": 0.0, "battery": 0.0}
+var _chip_a := {"warmth": 0.0, "strain": 0.0, "battery": 0.0, "load": 0.0}
 
 
 func _ready() -> void:
@@ -60,6 +61,7 @@ func chip_shown(key: String) -> bool:
 		"warmth": return diver.warmth < 75.0
 		"strain": return diver.strain > 12.0
 		"battery": return (diver.flashlight_on and diver.battery < 100.0) or diver.battery < 30.0
+		"load": return diver.load_weight() > Diver.LOAD_FULL * 0.35
 	return false
 
 
@@ -68,6 +70,7 @@ func _value(key: String) -> float:
 		"warmth": return diver.warmth
 		"strain": return diver.strain
 		"battery": return diver.battery
+		"load": return diver.load_weight() / Diver.LOAD_FULL * 100.0
 	return 0.0
 
 
@@ -154,6 +157,7 @@ func _draw() -> void:
 			"warmth": _glyph_thermo(at, cc)
 			"strain": _glyph_pressure(at, cc)
 			"battery": _glyph_torch(at, cc)
+			"load": _glyph_weight(at, cc)
 		var bw := 38.0
 		draw_rect(Rect2(at + Vector2(14, -2.5), Vector2(bw, 5)), Color(1, 1, 1, 0.12 * a))
 		draw_rect(Rect2(at + Vector2(14, -2.5), Vector2(bw * v, 5)), cc)
@@ -187,6 +191,12 @@ func _glyph_pressure(c: Vector2, col: Color) -> void:
 	draw_arc(c, 6.5, PI * 0.8, PI * 2.2, 16, col, 2.0, true)
 	draw_line(c, c + Vector2(4.5, -3.5), col, 2.0, true)
 	draw_circle(c, 1.6, col)
+
+
+## A kettlebell: how heavy the diver's load is.
+func _glyph_weight(c: Vector2, col: Color) -> void:
+	draw_arc(c + Vector2(0, -3.5), 3.2, PI, TAU, 10, col, 2.0, true)
+	draw_colored_polygon(PackedVector2Array([c + Vector2(-5.5, -2), c + Vector2(5.5, -2), c + Vector2(6.5, 6), c + Vector2(-6.5, 6)]), col)
 
 
 func _glyph_torch(c: Vector2, col: Color) -> void:

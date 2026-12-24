@@ -3,22 +3,42 @@ extends Node3D
 ## A loot item lying in the level. Interact with E to collect.
 
 const DEFS := {
-	"oxygen": {"color": Color(0.3, 0.9, 1.0), "key": "item_oxygen"},
-	"battery": {"color": Color(1.0, 0.85, 0.15), "key": "item_battery"},
-	"warmth": {"color": Color(1.0, 0.42, 0.18), "key": "item_warmth"},
-	"medkit": {"color": Color(0.95, 0.95, 0.95), "key": "item_medkit"},
-	"cell": {"color": Color(0.3, 0.95, 1.0), "key": "item_cell"},
-	"flare": {"color": Color(1.0, 0.3, 0.2), "key": "item_flare"},
-	"pearl": {"color": Color(0.92, 0.92, 1.0), "key": "item_pearl", "money": 15},
-	"coin": {"color": Color(1.0, 0.8, 0.35), "key": "item_coin", "money": 25},
-	"relic": {"color": Color(1.0, 0.78, 0.25), "key": "item_relic", "money": 60, "stack": 1},
-	"scooter": {"color": Color(1.0, 0.62, 0.12), "key": "item_scooter", "stack": 1},
-	"chemlight": {"color": Color(0.55, 1.0, 0.3), "key": "item_chemlight"},
-	"stim": {"color": Color(1.0, 0.35, 0.55), "key": "item_stim"},
-	"seeker": {"color": Color(0.35, 0.8, 1.0), "key": "item_seeker"},
+	"oxygen": {"color": Color(0.3, 0.9, 1.0), "key": "item_oxygen", "weight": 3.0},
+	"battery": {"color": Color(1.0, 0.85, 0.15), "key": "item_battery", "weight": 1.0},
+	"warmth": {"color": Color(1.0, 0.42, 0.18), "key": "item_warmth", "weight": 0.6, "drift": "hover"},
+	"medkit": {"color": Color(0.95, 0.95, 0.95), "key": "item_medkit", "weight": 1.2, "drift": "hover"},
+	"cell": {"color": Color(0.3, 0.95, 1.0), "key": "item_cell", "weight": 2.5},
+	"flare": {"color": Color(1.0, 0.3, 0.2), "key": "item_flare", "weight": 0.6, "drift": "hover"},
+	"pearl": {"color": Color(0.92, 0.92, 1.0), "key": "item_pearl", "money": 15, "weight": 0.3},
+	"coin": {"color": Color(1.0, 0.8, 0.35), "key": "item_coin", "money": 25, "weight": 0.5},
+	"relic": {"color": Color(1.0, 0.78, 0.25), "key": "item_relic", "money": 60, "stack": 1, "weight": 2.0},
+	"scooter": {"color": Color(1.0, 0.62, 0.12), "key": "item_scooter", "stack": 1, "weight": 6.0, "drift": "hover"},
+	"chemlight": {"color": Color(0.55, 1.0, 0.3), "key": "item_chemlight", "weight": 0.2, "drift": "hover"},
+	"stim": {"color": Color(1.0, 0.35, 0.55), "key": "item_stim", "weight": 0.2},
+	"seeker": {"color": Color(0.35, 0.8, 1.0), "key": "item_seeker", "weight": 1.0},
+	# A sack for valuables: one waits on the boat and one in every safe
+	# room; it holds what is found (Diver.bag) and travels down with its diver.
+	"lootbag": {"color": Color(0.75, 0.6, 0.38), "key": "item_lootbag", "stack": 1, "weight": 0.8},
 }
+const BAG_CAP := 12  # valuables a loot bag holds
+
+
+## What goes in a loot bag.
+static func valuable(k: String) -> bool:
+	return DEFS.has(k) and DEFS[k].has("money")
+
+
+static func weight_of(k: String) -> float:
+	return float(DEFS[k].get("weight", 1.0)) if DEFS.has(k) else 1.0
+
 
 var kind := "oxygen"
+var payload: Array = []  # a loot bag's contents
+var _settling := false   # sinking / hovering / drifting after a drop
+var _vel := Vector3.ZERO
+var _rest_t := 0.0
+var _fall := 0.0
+var _hover_y := 0.0
 var _t := 0.0
 var _visual: Node3D
 var _rise := Vector3.ZERO  # visual offset while rising out of a crate
@@ -298,6 +318,27 @@ static func build_visual(k: String) -> Node3D:
 			var pm := pbr(Color.WHITE, 0.35)
 			pm.vertex_color_use_as_albedo = true
 			BuildKit.mesh(v, pen, Vector3.ZERO, pm, Vector3(0, 0, 1.15))
+		"lootbag":
+			# A canvas sack: a round belly, a cinched neck with a rope tie
+			# and a frilled mouth; a coin glints at the opening.
+			var sack := MeshLib.cached("lootbag", func() -> Mesh:
+				var st := MeshLib.begin()
+				var canvas := Color(0.62, 0.5, 0.33)
+				var dark := Color(0.42, 0.33, 0.22)
+				var pts := []
+				var radii := []
+				var prof := [[-0.15, 0.0], [-0.14, 0.09], [-0.1, 0.15], [-0.03, 0.17], [0.04, 0.155], [0.09, 0.11], [0.12, 0.055], [0.135, 0.045], [0.15, 0.06], [0.175, 0.075], [0.19, 0.07]]
+				for pr in prof:
+					pts.append(Vector3(0, pr[0], 0))
+					radii.append(pr[1])
+				MeshLib.tube_into(st, pts, radii, 18, dark, canvas, false)
+				MeshLib.tube_into(st, [Vector3(0.0, 0.128, 0.0), Vector3(0.0, 0.142, 0.0)], [0.054, 0.054], 14, Color(0.3, 0.22, 0.14))
+				MeshLib.tube_into(st, [Vector3(0.05, 0.135, 0.02), Vector3(0.09, 0.08, 0.05), Vector3(0.1, 0.02, 0.07)], [0.009, 0.009, 0.007], 6, Color(0.3, 0.22, 0.14))
+				return MeshLib.finish(st))
+			var cm := pbr(Color.WHITE, 0.9)
+			cm.vertex_color_use_as_albedo = true
+			BuildKit.mesh(v, sack, Vector3.ZERO, cm)
+			BuildKit.mesh(v, BuildKit.cylinder(0.035, 0.035, 0.008, 16), Vector3(0.015, 0.18, 0.0), pbr(Color(1.0, 0.76, 0.33), 0.28, 1.0), Vector3(0.4, 0, 0.9))
 		"seeker":
 			# A hand sonar: a dark puck with a glowing ring on its face and a
 			# grip with a trigger underneath.
@@ -324,7 +365,72 @@ static func build_visual(k: String) -> Node3D:
 	return v
 
 
+## Let go in the water: a heavy item sinks (slowed by the water) until it
+## rests on something, a light one hovers where it is, bobbing; currents
+## carry both along. Every peer runs the same steps from the same start, so
+## they agree on where it ends up (it can be taken wherever it is).
+func settle() -> void:
+	_settling = true
+	_vel = Vector3.ZERO
+	_rest_t = 0.0
+	_fall = 0.0
+	_hover_y = global_position.y
+
+
+func _settle_step(delta: float) -> void:
+	var dv := get_tree().get_first_node_in_group("dive")
+	var zone: Zone = dv.zone if dv else null
+	var p := global_position
+	var wet := zone == null or p.y < 0.0 or zone.roof_height(p.x, p.z) != INF
+	if zone and zone.pocket_at(p):
+		wet = false
+	var hover := str(DEFS[kind].get("drift", "sink")) == "hover"
+	var flow := zone.current_at(p) if zone else Vector3.ZERO
+	var acc := Vector3.ZERO
+	if not wet:
+		acc.y -= 9.8
+	elif hover:
+		acc.y += (_hover_y - p.y) * 2.0 - _vel.y * 1.5  # holds its depth
+		_hover_y += flow.y * delta * 0.5
+	else:
+		acc.y -= 2.2  # heavy: sinks, the water keeps it slow
+	acc += flow * 1.4
+	_vel += acc * delta
+	_vel *= exp(-(1.6 if wet else 0.1) * delta)
+	if wet and not hover:
+		_vel.y = maxf(_vel.y, -1.4)
+	var step := _vel * delta
+	if step.length_squared() < 1e-8:
+		_rest_t += delta
+	else:
+		var space := get_world_3d().direct_space_state
+		var q := PhysicsRayQueryParameters3D.create(p, p + step + step.normalized() * 0.12)
+		var ex: Array[RID] = []
+		for d in get_tree().get_nodes_in_group("divers"):
+			ex.append((d as CollisionObject3D).get_rid())
+		q.exclude = ex
+		var hit := space.intersect_ray(q)
+		if hit:
+			var n: Vector3 = hit.normal
+			global_position = (hit.position as Vector3) + n * 0.12
+			# Slide along what it hit; on a floor it comes to rest.
+			_vel -= n * _vel.dot(n)
+			_vel *= 0.5
+			if n.y > 0.5 and flow.length() < 0.05:
+				_rest_t += delta
+		else:
+			global_position = p + step
+			_fall += maxf(0.0, -step.y)
+			_rest_t = 0.0 if _vel.length() > 0.08 or flow.length() > 0.05 else _rest_t + delta
+	# At rest (and out of any current) for a moment: done. A long fall with
+	# nothing under it stops too (it never sinks out of the world).
+	if (_rest_t > 1.2 and flow.length() < 0.05) or _fall > 80.0:
+		_settling = false
+
+
 func _process(delta: float) -> void:
+	if _settling:
+		_settle_step(delta)
 	_t += delta
 	_visual.rotation.y += delta * _spin
 	var bob := 0.0 if _revealing else sin(_t * 2.0) * 0.08
@@ -365,7 +471,8 @@ func rise_from(from: Vector3, delay: float) -> void:
 		_visual.scale = Vector3.ONE, 0.0, 1.0, 0.9)
 	tw.tween_callback(func() -> void:
 		_revealing = false
-		_spin = 0.8)
+		_spin = 0.8
+		settle())
 
 
 func _reveal_flash() -> void:
@@ -461,7 +568,8 @@ func fly_along(path: PackedVector3Array, dur: float) -> void:
 		_rise = Vector3.ZERO
 		_visual.rotation.x = 0.0
 		trail.emitting = false
-		add_to_group("interactable"))
+		add_to_group("interactable")
+		settle())
 
 
 ## Collected: the look leaves the pickup (which is freed at once, so nobody
@@ -496,6 +604,8 @@ func fly_to(taker: Node3D) -> void:
 
 
 func get_prompt() -> String:
+	if kind == "lootbag" and not payload.is_empty():
+		return Loc.t("prompt_pickup", ["%s (%d)" % [Loc.t(DEFS[kind].key), payload.size()]])
 	return Loc.t("prompt_pickup", [Loc.t(DEFS[kind].key)])
 
 

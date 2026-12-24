@@ -356,6 +356,51 @@ func _run() -> void:
 		var bp: Vector3 = body_node.global_position
 		var push := Bodies.push_for(d, bp + Vector3(0.05, 0.05, 0.0), 1.0 / 60.0)
 		check(push.length() > 0.01, "a diver swimming into a creature is pushed off it (%.3f)" % push.length())
+	# Loot bag: valuables go in it, it weighs, it travels with the diver.
+	var bags := z.get_children().filter(func(n: Node) -> bool: return n is Pickup and (n as Pickup).kind == "lootbag")
+	check(bags.size() >= 2, "loot bags wait on the boat and in the safe room (%d)" % bags.size())
+	var inv_keep := d.inventory.duplicate(true)
+	for j in Diver.SLOTS:
+		d.inventory[j] = {"kind": "", "n": 0}
+	d.bag = []
+	var bag_w0 := d.load_weight()
+	d.receive_item("lootbag", ["coin", "pearl"])
+	d.add_item("relic")
+	check(d.has_bag() and d.bag.size() == 3 and d.item_count("relic") == 0, "valuables go into the loot bag (%d)" % d.bag.size())
+	check(not d.can_take("lootbag"), "one loot bag per diver")
+	check(d.load_weight() > bag_w0 + 2.5, "the bag and its contents weigh (%.1f)" % d.load_weight())
+	var cs := d.carry_state()
+	check((cs.bag as Array).size() == 3, "the bag goes down to the next zone with its diver")
+	# A heavy load tires a diver: stamina falls faster while sprinting.
+	for j in Diver.SLOTS:
+		if d.inventory[j].kind == "":
+			d.inventory[j] = {"kind": "oxygen", "n": 3}
+	var laden := clampf(d.load_weight() / Diver.LOAD_FULL, 0.0, 1.5)
+	check(laden > 1.0, "full slots and a bag make a heavy load (%.2f)" % laden)
+	for j in Diver.SLOTS:
+		d.inventory[j] = {"kind": "", "n": 0}
+	d.bag = []
+	for j in Diver.SLOTS:
+		d.inventory[j] = inv_keep[j]
+	check(z.get_children().filter(func(n: Node) -> bool: return n is LootCrate and (n as LootCrate).contents.filter(func(k: Variant) -> bool: return Pickup.valuable(str(k))).size() > Zone.MAX_VALUABLES).is_empty(),
+			"no crate holds more than %d valuables" % Zone.MAX_VALUABLES)
+	# A dropped heavy item sinks; a light one hovers.
+	var sinker := Pickup.new()
+	sinker.kind = "oxygen"
+	z.add_child(sinker)
+	var drop_at := d.global_position + Vector3(0, 2.5, 0)
+	sinker.global_position = drop_at
+	sinker.settle()
+	var hoverer := Pickup.new()
+	hoverer.kind = "flare"
+	z.add_child(hoverer)
+	hoverer.global_position = drop_at + Vector3(0.6, 0, 0)
+	hoverer.settle()
+	await wait(1.5)
+	check(sinker.global_position.y < drop_at.y - 0.5, "a dropped tank sinks (%.2f m)" % (drop_at.y - sinker.global_position.y))
+	check(absf(hoverer.global_position.y - drop_at.y) < 0.3, "a flare hovers where it was let go (%.2f m)" % (drop_at.y - hoverer.global_position.y))
+	sinker.queue_free()
+	hoverer.queue_free()
 	# Plants give way: the local diver's position is fed to the sway shader.
 	Plants.update(get_tree(), 0.5)
 	var slot := get_tree().get_nodes_in_group("divers").find(d)

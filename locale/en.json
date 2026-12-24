@@ -580,5 +580,9 @@
 	"log_air_station": "Air station",
 	"tip_station": "Air stations (green strobe) stand where air is far apart: stay beside one and your tank refills.",
 	"tip_seeker": "The hand sonar finds crates, power cells, treasure and air within 80 m, and gives mimics away.",
-	"tip_chemlight": "Drop light sticks to mark the way: they glow in your colour for the rest of the zone."
+	"tip_chemlight": "Drop light sticks to mark the way: they glow in your colour for the rest of the zone.",
+	"item_lootbag": "Loot bag",
+	"msg_bag": "Loot bag: %d/%d valuables",
+	"msg_heavy": "Heavy load: you tire faster",
+	"tip_lootbag": "Grab a loot bag (on the boat, in every safe room): coins, pearls and relics go into it instead of your slots."
 }

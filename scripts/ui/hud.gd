@@ -623,7 +623,10 @@ func _update_hotbar(delta: float) -> void:
 		if _slot_kinds[i] != sl.kind:
 			_slot_kinds[i] = sl.kind
 			ui.icon.texture = _icons.icon(sl.kind) if sl.kind != "" else null
-		ui.count.text = ("×%d" % sl.n) if int(sl.n) > 1 else ""
+		if sl.kind == "lootbag":
+			ui.count.text = "%d/%d" % [diver.bag.size(), Pickup.BAG_CAP] if not diver.bag.is_empty() else ""
+		else:
+			ui.count.text = ("×%d" % sl.n) if int(sl.n) > 1 else ""
 		# Bright: the item is out in the hand; faint: only selected.
 		var sel := i == diver.selected_slot and diver.held
 		var picked := i == diver.selected_slot
