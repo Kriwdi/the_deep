@@ -408,8 +408,14 @@ static func blade_mesh(h: float, w: float, col: Color) -> ArrayMesh:
 			var w1 := w * (1.0 - t1 * 0.8)
 			var c0 := col.darkened(0.3).lerp(col.lightened(0.15), t0)
 			var c1 := col.darkened(0.3).lerp(col.lightened(0.15), t1)
-			MeshLib._tri(st, Vector3(-w0, t0 * h, 0), Vector3(w0, t0 * h, 0), Vector3(-w1, t1 * h, 0), c0, c0, c1)
-			MeshLib._tri(st, Vector3(w0, t0 * h, 0), Vector3(w1, t1 * h, 0), Vector3(-w1, t1 * h, 0), c0, c1, c1)
+			# Two crossed, slightly curled planes: a blade never turns fully
+			# edge-on to the eye (a sliver that blinks in and out).
+			var b0 := t0 * t0 * h * 0.12
+			var b1 := t1 * t1 * h * 0.12
+			MeshLib._tri(st, Vector3(-w0, t0 * h, b0), Vector3(w0, t0 * h, b0), Vector3(-w1, t1 * h, b1), c0, c0, c1)
+			MeshLib._tri(st, Vector3(w0, t0 * h, b0), Vector3(w1, t1 * h, b1), Vector3(-w1, t1 * h, b1), c0, c1, c1)
+			MeshLib._tri(st, Vector3(b0, t0 * h, -w0), Vector3(b0, t0 * h, w0), Vector3(b1, t1 * h, -w1), c0, c0, c1)
+			MeshLib._tri(st, Vector3(b0, t0 * h, w0), Vector3(b1, t1 * h, w1), Vector3(b1, t1 * h, -w1), c0, c1, c1)
 		st.generate_normals()
 		return st.commit())
 

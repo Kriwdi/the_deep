@@ -57,9 +57,13 @@ func apply_quality() -> void:
 	var q := Options.quality()
 	var lvl := Options.QUALITY.find(q)   # 0 low .. 3 ultra
 	env.ssao_enabled = lvl >= 1
-	env.ssao_radius = 1.2
-	env.ssao_intensity = 1.6
-	env.ssil_enabled = lvl >= 2
+	env.ssao_radius = 1.0
+	env.ssao_intensity = 1.3
+	env.ssao_detail = 0.3   # the fine detail term blinks most on small movers
+	# Screen-space indirect light only on Ultra, at full resolution: the
+	# half-resolution pass made thin, moving things (fish, fronds) shimmer
+	# with light and dark halos from one frame to the next.
+	env.ssil_enabled = lvl >= 3
 	env.ssil_radius = 4.0
 	env.ssil_intensity = 0.8
 	env.ssr_enabled = false
@@ -70,11 +74,17 @@ func apply_quality() -> void:
 	sun.directional_shadow_mode = [DirectionalLight3D.SHADOW_ORTHOGONAL, DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS,
 			DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS, DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS][lvl]
 	sun.directional_shadow_max_distance = [50.0, 70.0, 100.0, 140.0][lvl]
+	# Blend the cascades and bias the shadow off the surfaces: no acne
+	# crawling over swaying fronds and banking fish, no seam where a
+	# cascade changes.
+	sun.directional_shadow_blend_splits = lvl >= 1
+	sun.shadow_bias = 0.06
+	sun.shadow_normal_bias = 2.0
+	sun.directional_shadow_fade_start = 0.75
 	# Screen-space effects at half resolution below Ultra; softer shadows above Low.
 	RenderingServer.environment_set_ssao_quality(RenderingServer.ENV_SSAO_QUALITY_MEDIUM if lvl < 3 else RenderingServer.ENV_SSAO_QUALITY_HIGH,
 			lvl < 3, 0.5, 2, 50, 300)
-	RenderingServer.environment_set_ssil_quality(RenderingServer.ENV_SSIL_QUALITY_MEDIUM if lvl < 3 else RenderingServer.ENV_SSIL_QUALITY_HIGH,
-			lvl < 3, 0.5, 4, 50, 300)
+	RenderingServer.environment_set_ssil_quality(RenderingServer.ENV_SSIL_QUALITY_HIGH, false, 0.5, 4, 50, 300)
 	RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_HARD if lvl == 0 else
 			(RenderingServer.SHADOW_QUALITY_SOFT_LOW if lvl < 3 else RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM))
 	RenderingServer.positional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_HARD if lvl == 0 else

@@ -22,12 +22,16 @@ void vertex() {
 
 void fragment() {
 	// COLOR.a: 1 = gonads / radial canals (opaque, coloured), 0 = clear jelly.
-	float rim = pow(1.0 - abs(dot(NORMAL, VIEW)), 2.5);
+	// Thin, translucent and pulsing: soften the rim and highlight where the
+	// surface turns faster than a pixel (far away, tentacles), no sparkle.
+	vec3 dn = fwidth(NORMAL);
+	float aa = max(clamp(dot(dn, dn) * 6.0, 0.0, 1.0), smoothstep(5.0, 25.0, length(VERTEX)) * 0.7);
+	float rim = pow(1.0 - abs(dot(NORMAL, VIEW)), 2.5) * (1.0 - aa * 0.6);
 	vec3 c = tint.rgb * COLOR.rgb;
 	float body = COLOR.a;
 	ALBEDO = mix(vec3(0.75, 0.82, 0.9), c, 0.35 + body * 0.65) * 0.45;
 	EMISSION = c * (0.05 + rim * 0.9 + body * 0.35);
 	ALPHA = clamp(0.06 + rim * 0.55 + body * 0.5, 0.0, 0.85);
-	ROUGHNESS = 0.2;
-	SPECULAR = 0.8;
+	ROUGHNESS = mix(0.2, 0.85, aa);
+	SPECULAR = mix(0.8, 0.3, aa);
 }

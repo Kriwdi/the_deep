@@ -16,6 +16,7 @@ var _mat: ShaderMaterial
 
 
 func _ready() -> void:
+	Bodies.add(self, 0.7)
 	Logbook.tag(self, "jelly")
 	_base = position
 	var mi := MeshInstance3D.new()

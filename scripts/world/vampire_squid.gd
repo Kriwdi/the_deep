@@ -24,6 +24,7 @@ var _calm := 0.0
 
 
 func _ready() -> void:
+	Bodies.add(self, 0.9)
 	Logbook.tag(self, "vampire_squid")
 	add_to_group("skittish")
 	_rng.seed = seed_value

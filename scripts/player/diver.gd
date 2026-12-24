@@ -428,7 +428,10 @@ func _unhandled_input(event: InputEvent) -> void:
 func _interact() -> void:
 	if focus and is_instance_valid(focus):
 		if arms:
-			arms.poke()
+			var at: Vector3 = (focus as Node3D).global_position if focus is Node3D else camera.global_position - camera.global_transform.basis.z
+			if focus is LootCrate:
+				at += Vector3.UP * 0.45
+			arms.reach(at)
 		focus.interact(self)
 	elif held:
 		begin_use(selected_slot)
@@ -613,6 +616,8 @@ func _physics_process(delta: float) -> void:
 			if is_on_floor() and Input.is_action_just_pressed("swim_up"):
 				velocity.y = 6.0
 	_tow_pull(delta)
+	# Bump off creatures and teammates (a soft push, never a collider).
+	velocity += Bodies.push_for(self, global_position + Vector3(0, 0.1, 0), delta)
 	move_and_slide()
 	var wants := in2.length() > 0.3 or move_override != Vector3.ZERO \
 			or absf(Input.get_axis("swim_down", "swim_up")) > 0.3

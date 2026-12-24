@@ -31,6 +31,7 @@ var _swish_cd := 0.0
 
 
 func _ready() -> void:
+	Bodies.add(self, 0.8)
 	Logbook.tag(self, "reef_shark")
 	add_to_group("predators")
 	set_meta("scare_reach", 9.0)

@@ -296,7 +296,7 @@ func scatter_decor() -> void:
 			var p: Vector3 = z._floor(c0 + Vector3(cos(a), 0, sin(a)) * rng.randf_range(0.0, 3.0)) - Vector3(0, 0.05, 0)
 			var col: Color = cols[rng.randi() % cols.size()]
 			if rng.randf() < 0.55:
-				var bl := place(SeaLife.blade_mesh(rng.randf_range(0.6, 1.4), 0.12, col), SeaLife.creature_mat(2, {"amp": 0.2, "speed": 1.1, "height": 1.2, "sheen": 0.15}), p, rng.randf_range(0.8, 1.4), 0.1, 60.0)
+				var bl := place(SeaLife.blade_mesh(rng.randf_range(0.6, 1.4), 0.12, col), SeaLife.creature_mat(2, {"amp": 0.2, "speed": 1.1, "height": 1.2, "sheen": 0.15, "widen": 0.05}), p, rng.randf_range(0.8, 1.4), 0.1, 60.0)
 				bl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			else:
 				place(SeaLife.tube_sponge_mesh(rng.randi() % 4, col), reef, p, rng.randf_range(0.6, 1.2), 0.1, 70.0)

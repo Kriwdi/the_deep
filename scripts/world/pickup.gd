@@ -22,6 +22,10 @@ var kind := "oxygen"
 var _t := 0.0
 var _visual: Node3D
 var _rise := Vector3.ZERO  # visual offset while rising out of a crate
+var _spin := 0.8           # turn speed (fast while bursting out of a crate)
+var _revealing := false
+var _glow: OmniLight3D
+var _glow_base := 0.8
 
 
 func _ready() -> void:
@@ -31,8 +35,10 @@ func _ready() -> void:
 	add_child(_visual)
 	# A soft glow keeps loot readable in murky water.
 	var glow := OmniLight3D.new()
+	_glow = glow
+	_glow_base = 0.8 if kind != "cell" else 2.4
 	glow.light_color = DEFS[kind].color
-	glow.light_energy = 0.8 if kind != "cell" else 2.4
+	glow.light_energy = _glow_base
 	glow.omni_range = 2.2 if kind != "cell" else 7.0
 	glow.shadow_enabled = false
 	add_child(glow)
@@ -320,17 +326,97 @@ static func build_visual(k: String) -> Node3D:
 
 func _process(delta: float) -> void:
 	_t += delta
-	_visual.rotation.y += delta * 0.8
-	_visual.position = _rise + Vector3(0, sin(_t * 2.0) * 0.08, 0)
+	_visual.rotation.y += delta * _spin
+	var bob := 0.0 if _revealing else sin(_t * 2.0) * 0.08
+	_visual.position = _rise + Vector3(0, bob, 0)
 
 
-## Float up out of a crate at `from` into place, after `delay` seconds.
+## Out of a crate: after `delay` the item bursts up out of the opening
+## (fast, spinning), overshoots above its spot, hangs for a beat and sinks
+## back into place while its spin winds down; a flash and a ring of sparks
+## mark the moment it comes out.
 func rise_from(from: Vector3, delay: float) -> void:
 	_rise = from - global_position
-	_visual.scale = Vector3.ONE * 0.25
-	var tw := create_tween().set_parallel(true)
-	tw.tween_property(self, "_rise", Vector3.ZERO, 1.1).set_delay(delay).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	tw.tween_property(_visual, "scale", Vector3.ONE, 0.7).set_delay(delay).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_visual.scale = Vector3.ONE * 0.05
+	_visual.visible = false
+	_revealing = true
+	var start := _rise
+	var peak := Vector3(0, 0.45, 0)
+	var tw := create_tween()
+	tw.tween_interval(delay)
+	tw.tween_callback(func() -> void:
+		_visual.visible = true
+		_reveal_flash())
+	tw.tween_method(func(k: float) -> void:
+		# A quick arc out of the crate up past the rest spot...
+		var e := 1.0 - pow(1.0 - k, 3.0)
+		var arc := start.lerp(peak, e)
+		arc.y += sin(k * PI) * 0.25
+		_rise = arc
+		_spin = lerpf(14.0, 4.0, k)
+		var sc := 1.0 + 0.3 * sin(minf(k * 1.4, 1.0) * PI)
+		_visual.scale = Vector3.ONE * lerpf(0.05, 1.0, minf(k * 1.8, 1.0)) * sc, 0.0, 1.0, 0.45)
+	tw.tween_method(func(k: float) -> void:
+		# ...then it settles: a soft sink with a small bob, the spin dying
+		# away to the idle turn.
+		var e := k * k * (3.0 - 2.0 * k)
+		_rise = peak.lerp(Vector3.ZERO, e) + Vector3(0, sin(k * PI * 2.0) * 0.04 * (1.0 - k), 0)
+		_spin = lerpf(4.0, 0.8, e)
+		_visual.scale = Vector3.ONE, 0.0, 1.0, 0.9)
+	tw.tween_callback(func() -> void:
+		_revealing = false
+		_spin = 0.8)
+
+
+func _reveal_flash() -> void:
+	var c: Color = DEFS[kind].color
+	Sfx.play_at("shimmer", global_position + _rise, -10.0, randf_range(1.2, 1.5), 3.0, 18.0)
+	if _glow:
+		var tw := _glow.create_tween()
+		_glow.light_energy = 3.5 if kind != "cell" else 6.0
+		tw.tween_property(_glow, "light_energy", _glow_base, 0.8).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
+	# A ring of sparks thrown out round the item.
+	var p := GPUParticles3D.new()
+	p.amount = 18
+	p.lifetime = 0.9
+	p.one_shot = true
+	p.explosiveness = 1.0
+	p.local_coords = false
+	var pm := ParticleProcessMaterial.new()
+	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
+	pm.emission_sphere_radius = 0.08
+	pm.direction = Vector3(0, 1, 0)
+	pm.spread = 180.0
+	pm.initial_velocity_min = 0.6
+	pm.initial_velocity_max = 1.4
+	pm.damping_min = 2.0
+	pm.damping_max = 3.0
+	pm.gravity = Vector3(0, 0.3, 0)
+	pm.scale_min = 0.5
+	pm.scale_max = 1.0
+	var ramp := Gradient.new()
+	ramp.set_color(0, Color(1, 1, 1, 1))
+	ramp.set_color(1, Color(1, 1, 1, 0))
+	var gt := GradientTexture1D.new()
+	gt.gradient = ramp
+	pm.color_ramp = gt
+	p.process_material = pm
+	var q := QuadMesh.new()
+	q.size = Vector2(0.035, 0.035)
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	m.vertex_color_use_as_albedo = true
+	m.albedo_color = c.lightened(0.4)
+	m.disable_fog = true
+	q.material = m
+	p.draw_pass_1 = q
+	p.position = _rise
+	add_child(p)
+	p.emitting = true
+	p.create_tween().tween_callback(p.queue_free).set_delay(1.5)
 
 
 ## Thrown: the look flies along the path (world points, evenly spaced in
@@ -397,6 +483,10 @@ func fly_to(taker: Node3D) -> void:
 		if not is_instance_valid(taker):
 			return
 		var to := taker.global_position + Vector3.UP * 0.35
+		# Into the reaching hand when it is the local diver's own.
+		var arms: FPArms = taker.get("arms") if taker is Diver else null
+		if arms and arms.visible:
+			to = arms.grip_point()
 		var lift := sin(k * PI) * 0.45  # an arc up and over into the hands
 		ghost.global_position = from.lerp(to, k * k * (3.0 - 2.0 * k)) + Vector3.UP * lift
 		ghost.rotation.y = spin0 + k * TAU * 1.5

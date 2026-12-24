@@ -37,6 +37,8 @@ func _ready() -> void:
 		_run_v29()
 	elif args.size() > 1 and args[1] == "v31":
 		_run_v31()
+	elif args.size() > 1 and args[1] == "v32":
+		_run_v32()
 	elif args.size() > 1 and args[1] == "v28":
 		_run_v28()
 	elif args.size() > 1 and args[1] == "team":
@@ -1569,6 +1571,88 @@ func _run_team() -> void:
 ## strip with the team) and the graphics options.
 ## v0.31: the new reef shark from three sides, and a throw (winding up,
 ## the item in flight, where it landed).
+func _run_v32() -> void:
+	await frames(10)
+	main._start_solo(false)
+	await frames(40)
+	var dv: Dive = main.dive
+	var d: Diver = dv.local_diver
+	var z := dv.zone
+	dv.hud._help.visible = false
+	_clear_murk(dv)
+	# A strong box bursting open in front of the diver, reached for by hand.
+	var p := z.route_point(0.08)
+	p.y = z.floor_height(p.x, p.z)
+	var ahead := z.route_point(0.11)
+	var fwd := Vector3(ahead.x - p.x, 0, ahead.z - p.z).normalized()
+	var cpos := p + fwd * 1.5
+	cpos.y = z.floor_height(cpos.x, cpos.z)
+	var crate := z.add_crate(cpos, LootCrate.STRONG, ["oxygen", "medkit", "flare"])
+	crate.look_at(cpos - fwd, Vector3.UP)
+	var eye := p + Vector3(0, 1.2, 0)
+	var yaw := atan2(-fwd.x, -fwd.z)
+	d.mode = Diver.Mode.SWIM
+	place(d, eye, yaw, -0.55)
+	await hold(d, eye, Vector3.ZERO, 40)
+	d.arms.reach(crate.global_position + Vector3.UP * 0.45)
+	crate.interact(d)
+	await hold(d, eye, Vector3.ZERO, 9)
+	await shot("C0_reach", 1)
+	var tm: Array = LootCrate.TIMING[LootCrate.STRONG]
+	await hold(d, eye, Vector3.ZERO, int((float(tm[0]) + float(tm[1])) * 60.0) - 9 + 8)
+	await shot("C1_lid_kick", 1)
+	await hold(d, eye, Vector3.ZERO, int(float(tm[2]) * 0.55 * 60.0) + 20)
+	await shot("C2_items_burst", 1)
+	await hold(d, eye, Vector3.ZERO, 70)
+	await shot("C3_settled", 1)
+	# A teammate swimming through kelp: the fronds bend away from them.
+	var mate := Diver.new()
+	mate.name = "D2"
+	mate.peer_id = 2
+	mate.display_name = "Reef"
+	mate.suit_color = Net.COLORS[1]
+	mate.zone = z
+	mate.set_multiplayer_authority(2)
+	dv.divers_root.add_child(mate)
+	mate.mode = Diver.Mode.SWIM
+	mate.underwater = true
+	var kp := z.route_point(0.2)
+	kp.y = z.floor_height(kp.x, kp.z)
+	var kelp_mat := SeaLife.creature_mat(2, {"amp": 0.05, "speed": 0.7, "height": 6.0, "sheen": 0.2})
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	for i in 40:
+		var a := rng.randf() * TAU
+		var r := sqrt(rng.randf()) * 3.2
+		var q := kp + Vector3(cos(a) * r, 0, sin(a) * r)
+		q.y = z.floor_height(q.x, q.z) - 0.1
+		var k := MeshInstance3D.new()
+		k.mesh = SeaLife.kelp_mesh(i % 4, 6.0)
+		k.material_override = kelp_mat
+		z.add_child(k)
+		k.global_position = q
+		k.rotation.y = rng.randf() * TAU
+	mate.global_position = kp + Vector3(0, 1.6, 0)
+	d.visible = false
+	d.process_mode = Node.PROCESS_MODE_DISABLED
+	var cam := Camera3D.new()
+	z.add_child(cam)
+	cam.current = true
+	cam.global_position = kp + Vector3(6.5, 2.6, 2.0)
+	cam.look_at(kp + Vector3(0, 1.8, 0))
+	for i in 60:
+		mate.global_position = kp + Vector3(0, 1.6, 0)
+		mate.velocity = Vector3.ZERO
+		await get_tree().process_frame
+	await shot("K0_kelp_gives_way", 1)
+	mate.global_position = kp + Vector3(0, 30, 0)
+	for i in 70:
+		mate.global_position = kp + Vector3(0, 30, 0)
+		await get_tree().process_frame
+	await shot("K1_kelp_at_rest", 1)
+	get_tree().quit()
+
+
 func _run_v31() -> void:
 	await frames(10)
 	main._start_solo(false)

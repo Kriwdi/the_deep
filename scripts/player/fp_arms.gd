@@ -50,6 +50,20 @@ var _pitch: Array[float] = [0.0, 0.0]
 var _point := 0.0  # index finger out (pressing, poking)
 var _wake: Array[GPUParticles3D] = []
 var _prev_hand: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
+var _hand_vel: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
+## Hands hang on springs (slightly under-damped, slowed by the water): they
+## lag behind a sudden move, overshoot a touch and settle.
+const SPRING := 110.0
+const SPRING_DAMP := 0.78  # share of critical damping
+var _sway := Vector3.ZERO      # look-turn lag (camera space)
+var _sway_vel := Vector3.ZERO
+var _last_basis := Basis.IDENTITY
+var _have_basis := false
+## Reaching for something: the right hand goes out to it, closes round it
+## and draws back. World point; `_reach_t` runs 0..1 over REACH_TIME.
+var _reach_at := Vector3.ZERO
+var _reach_t := -1.0
+const REACH_TIME := 0.62
 ## Forward surge of the head with the stroke (read by the diver's camera).
 var surge := 0.0
 var _screen: Label3D
@@ -254,6 +268,40 @@ func poke() -> void:
 	_poke = 0.35
 
 
+## Reach out and take hold of something at the world point `at` (a crate
+## lid, a lever, an item): the right hand opens, goes to it (no further
+## than the arm allows), grips and pulls back.
+func reach(at: Vector3) -> void:
+	_reach_at = at
+	_reach_t = 0.0
+
+
+## Where the right palm is, in world space (items fly into it).
+func grip_point() -> Vector3:
+	return _hand[1].global_transform * Vector3(0, -0.02, -0.06)
+
+
+func _reach_target(t: Vector3) -> Vector3:
+	var local := to_local(_reach_at)
+	var shoulder := Vector3(0.25, -0.38, 0.02)
+	var off := local - shoulder
+	# Keep it in front and within the arm's reach.
+	off.z = minf(off.z, -0.25)
+	off = off.limit_length(0.62)
+	var grab := shoulder + off
+	grab.x = clampf(grab.x, -0.1, 0.42)
+	grab.y = clampf(grab.y, -0.5, -0.05)
+	var r := _reach_t
+	if r < 0.42:
+		return t.lerp(grab, smoothstep(0.0, 1.0, r / 0.42))
+	elif r < 0.58:
+		# The grip: a small tug back as the fingers close.
+		var k := (r - 0.42) / 0.16
+		return grab + Vector3(0, -0.01, 0.025) * sin(k * PI * 0.5)
+	var k2 := smoothstep(0.0, 1.0, (r - 0.58) / 0.42)
+	return (grab + Vector3(0, -0.01, 0.025)).lerp(t, k2)
+
+
 ## Climbing out of the water: both palms slap down on the ledge ahead and
 ## press the body up over it.
 func climb() -> void:
@@ -443,6 +491,8 @@ func _target(i: int) -> Vector3:
 		else:
 			c = press.lerp(t, smoothstep(0.0, 1.0, (_climb - 0.75) / 0.25))
 		t = c
+	if i == 1 and _reach_t >= 0.0:
+		t = _reach_target(t)
 	if i == 1 and _poke > 0.0:
 		var k2 := sin(_poke / 0.35 * PI)
 		t = t.lerp(Vector3(0.08, -0.16, -0.62), k2)
@@ -475,6 +525,23 @@ func _process(delta: float) -> void:
 	elif _stroke > 0.64:
 		_stroke = 0.64
 	_poke = maxf(0.0, _poke - delta)
+	if _reach_t >= 0.0:
+		_reach_t += delta / REACH_TIME
+		if _reach_t >= 1.0:
+			_reach_t = -1.0
+	# Turning the head: the hands trail behind the look and swing back.
+	var gb := get_parent_node_3d().global_transform.basis if get_parent_node_3d() else Basis.IDENTITY
+	if _have_basis and delta > 0.0:
+		var rel := gb.inverse() * _last_basis  # the old view in the new one
+		var yaw_d := atan2(rel.z.x, rel.z.z)
+		var pitch_d := asin(clampf(-rel.z.y, -1.0, 1.0))
+		_sway_vel += Vector3(clampf(yaw_d, -0.2, 0.2) * 0.9, clampf(pitch_d, -0.2, 0.2) * -0.7, 0.0) / maxf(delta, 0.004) * 0.06
+	_last_basis = gb
+	_have_basis = true
+	var sk := 60.0
+	_sway_vel += (-_sway * sk - _sway_vel * 2.0 * sqrt(sk) * 0.7) * delta
+	_sway += _sway_vel * delta
+	_sway = _sway.limit_length(0.08)
 	if _climb >= 0.0:
 		_climb += delta / CLIMB_TIME
 		if _climb >= 1.0:
@@ -501,8 +568,19 @@ func _process(delta: float) -> void:
 	_point = move_toward(_point, 1.0 if _poke > 0.0 else 0.0, delta * 8.0)
 	for i in 2:
 		var side := float(i * 2 - 1)
-		var target := _target(i)
-		_hand_pos[i] = _hand_pos[i].lerp(target, 1.0 - exp(-8.0 * delta))
+		var target := _target(i) + _sway * (1.0 if i == 1 or not flashlight_on else 0.6)
+		# Spring towards the pose: weight and follow-through, sub-stepped so
+		# it stays stable at low frame rates.
+		var n := maxi(1, int(ceil(delta / 0.01)))
+		var hstep := delta / n
+		var stiff := SPRING * (1.6 if _reach_t >= 0.0 and i == 1 else 1.0)
+		for k in n:
+			var acc := (target - _hand_pos[i]) * stiff - _hand_vel[i] * 2.0 * sqrt(stiff) * SPRING_DAMP
+			_hand_vel[i] += acc * hstep
+			_hand_pos[i] += _hand_vel[i] * hstep
+		if _hand_pos[i].distance_to(target) > 0.6:
+			_hand_pos[i] = target  # a pose jump (teleport, mode change)
+			_hand_vel[i] = Vector3.ZERO
 		var torch_hold := 1.0 if i == 0 and flashlight_on else 0.0
 		var stroking := 1.0 - torch_hold
 		var s := Vector3(side * 0.25, -0.38 + 0.02 * pull_w * stroking, 0.02 + (0.03 * pull_w - 0.06 * reach_w) * stroking)
@@ -518,7 +596,17 @@ func _process(delta: float) -> void:
 		var kk := 1.0 - exp(-10.0 * delta)
 		_roll[i] = lerpf(_roll[i], pose.x, kk)
 		_pitch[i] = lerpf(_pitch[i], pose.y, kk)
-		_curl[i] = lerpf(_curl[i], 0.02 if _climb >= 0.0 else pose.z, kk)
+		var want_curl := 0.02 if _climb >= 0.0 else pose.z
+		if i == 1 and _reach_t >= 0.0:
+			# Open wide on the way out, close hard on the grip, relax back.
+			if _reach_t < 0.42:
+				want_curl = lerpf(want_curl, -0.15, smoothstep(0.0, 0.25, _reach_t))
+			elif _reach_t < 0.75:
+				want_curl = 1.1
+			else:
+				want_curl = lerpf(1.1, want_curl, smoothstep(0.75, 1.0, _reach_t))
+			kk = 1.0 - exp(-22.0 * delta)
+		_curl[i] = lerpf(_curl[i], want_curl, kk)
 		if _climb >= 0.0:
 			_pitch[i] = lerpf(_pitch[i], -1.2 if _climb < 0.75 else pose.y, kk)
 		var hb := _segment_basis(e, h, Vector3.UP)

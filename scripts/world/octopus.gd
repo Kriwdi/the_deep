@@ -30,6 +30,7 @@ var _camo := 0.0           # 0 its own colour .. 1 blended into the floor (resti
 
 
 func _ready() -> void:
+	Bodies.add(self, 0.9)
 	Logbook.tag(self, "octopus")
 	add_to_group("skittish")
 	_rng.seed = seed_value

@@ -42,6 +42,14 @@ var _glow: OmniLight3D
 var _open_t := -1.0  # seconds into the opening animation (-1 = not opening)
 var _phase := 0
 var _drop_vel := Vector3.ZERO
+var _lid_a := 0.0      # lid angle (opening, radians up) while the spring runs
+var _lid_v := 0.0      # and its angular speed
+var _spill: MeshInstance3D  # light pouring out of the open crate
+var _spill_e := 0.0
+
+## Colour of the light that spills out as the lid comes up.
+const SPILL := {WOOD: Color(1.0, 0.78, 0.45), RUST: Color(0.55, 0.95, 0.85), CASE: Color(0.6, 0.9, 1.0), STRONG: Color(1.0, 0.8, 0.35)}
+const SPILL_E := {WOOD: 0.35, RUST: 0.5, CASE: 0.6, STRONG: 1.3}
 
 
 ## When the host releases the contents: once the lid is well up.
@@ -266,8 +274,12 @@ func _process(delta: float) -> void:
 	if t < t_unlock:
 		# 1) The lock gives way; the crate shudders against the silt.
 		var u := t / t_unlock
-		var shake := (1.0 - u) * 0.012 * (2.0 if style == STRONG else 1.0)
+		# Pressure builds (the crate squats a touch and trembles harder),
+		# then the lock lets go.
+		var shake := (0.4 + u * 0.8) * 0.01 * (2.0 if style == STRONG else 1.0)
 		_body.position = Vector3(sin(t * 61.0) * shake, absf(sin(t * 37.0)) * shake, cos(t * 53.0) * shake)
+		var sq := smoothstep(0.2, 0.95, u) * 0.035
+		_body.scale = Vector3(1.0 + sq * 0.5, 1.0 - sq, 1.0 + sq * 0.5)
 		for l in _locks:
 			if style == STRONG:
 				# The padlock rattles, then the shackle pops.
@@ -278,6 +290,7 @@ func _process(delta: float) -> void:
 	if _phase == 0:
 		_phase = 1
 		_body.position = Vector3.ZERO
+		_body.scale = Vector3.ONE
 		Sfx.play("click", 0.7 if style == STRONG else 1.0, -2.0)
 		if style == STRONG and not _locks.is_empty():
 			_drop_vel = Vector3(0.3, 0.6, 0.5)
@@ -304,19 +317,78 @@ func _process(delta: float) -> void:
 		_puff(true)
 		if _air:
 			_air.emitting = false
-	# 3) It swings up past its stop and settles back against the hinge.
+		# The trapped air throws the lid up: a kick, then a damped spring
+		# (slowed by the water) carries it past its rest and back.
+		_lid_a = 0.12
+		_lid_v = angle * (3.6 if style != STRONG else 2.6)
+		_make_spill()
+	# 3) The lid swings up, hits its stop, bounces and settles.
 	var u3 := clampf((t - t_unlock - t_crack) / t_swing, 0.0, 1.0)
-	var e := 1.0 - pow(1.0 - u3, 3.0)
-	var settle := sin(u3 * PI) * 0.18 * (1.0 - u3)
-	_lid.rotation.x = -0.12 - (angle - 0.12) * e - settle
+	var stiff := 26.0 if style != STRONG else 18.0
+	var damp := 5.5
+	var steps := maxi(1, int(ceil(delta / 0.008)))
+	var h := delta / steps
+	for k in steps:
+		_lid_v += ((angle - _lid_a) * stiff - _lid_v * damp) * h
+		_lid_a += _lid_v * h
+		var stop := angle + 0.22
+		if _lid_a > stop:
+			# Against the hinge stop (or the strap): a knock and a rebound.
+			_lid_a = stop
+			if _lid_v > 1.0:
+				Sfx.play_at("click", global_position, -10.0, 0.6, 3.0, 20.0)
+				_body.position.y = -0.012
+			_lid_v = -absf(_lid_v) * 0.35
+	_lid.rotation.x = -_lid_a
+	_body.position = _body.position.lerp(Vector3.ZERO, 1.0 - exp(-14.0 * delta))
+	# Light pours out as it opens, then dims to a gleam.
+	var bloom := sin(minf(u3 * 1.6, 1.0) * PI * 0.5) * (1.0 - smoothstep(0.45, 1.0, u3) * 0.75)
 	if _glow:
-		var peak := 2.2 if style == STRONG else 0.9
-		_glow.light_energy = peak * sin(minf(u3 * 1.2, 1.0) * PI * 0.5) * (1.0 - smoothstep(0.6, 1.0, u3) * 0.6)
-	if u3 >= 1.0:
+		var peak := 2.6 if style == STRONG else 1.2
+		_glow.light_energy = peak * bloom
+	_set_spill(bloom)
+	if u3 >= 1.0 and absf(_lid_v) < 0.05 and absf(_lid_a - angle) < 0.02:
+		_lid.rotation.x = -angle
 		_open_t = INF
+		_body.position = Vector3.ZERO
+		var tw := create_tween().set_parallel(true)
 		if _glow:
-			var tw := create_tween()
 			tw.tween_property(_glow, "light_energy", 0.0, 4.0)
+		tw.tween_method(_set_spill, bloom, 0.0, 3.0)
+
+
+## A soft cone of light rising out of the opened crate (additive, not lit,
+## fogged so it never glares from afar).
+func _make_spill() -> void:
+	if _spill:
+		return
+	var s: Vector3 = SIZES.get(style, SIZES[WOOD])
+	var cm := CylinderMesh.new()
+	cm.top_radius = maxf(s.x, s.z) * 0.55
+	cm.bottom_radius = minf(s.x, s.z) * 0.38
+	cm.height = 1.6
+	cm.radial_segments = 16
+	cm.cap_top = false
+	cm.cap_bottom = false
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://shaders/crate_spill.gdshader")
+	m.set_shader_parameter("color", SPILL.get(style, Color.WHITE))
+	cm.material = m
+	_spill = MeshInstance3D.new()
+	_spill.mesh = cm
+	_spill.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_spill.position = Vector3(0, s.y * 0.75 + 0.8, 0)
+	add_child(_spill)
+
+
+func _set_spill(e: float) -> void:
+	_spill_e = e
+	if _spill == null:
+		return
+	var m := (_spill.mesh as CylinderMesh).material as ShaderMaterial
+	m.set_shader_parameter("energy", e * float(SPILL_E.get(style, 0.5)) * 0.55)
+	_spill.visible = e > 0.01
+	_spill.scale = Vector3(1.0, 0.6 + e * 0.4, 1.0)
 
 
 ## The mimic: the lid breathes while shut; opened, it gapes, chomps three
@@ -424,6 +496,36 @@ func _puff(big: bool) -> void:
 	silt.draw_pass_1 = q
 	add_child(silt)
 	silt.emitting = true
+	if big:
+		# A ring of silt rolling out over the floor round the crate.
+		var ring := GPUParticles3D.new()
+		ring.amount = 16
+		ring.lifetime = 3.0
+		ring.one_shot = true
+		ring.explosiveness = 0.95
+		ring.position = Vector3(0, 0.1, 0)
+		var rp := ParticleProcessMaterial.new()
+		rp.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_RING
+		rp.emission_ring_axis = Vector3.UP
+		rp.emission_ring_radius = maxf(s.x, s.z) * 0.55
+		rp.emission_ring_inner_radius = maxf(s.x, s.z) * 0.45
+		rp.emission_ring_height = 0.05
+		rp.radial_velocity_min = 0.6
+		rp.radial_velocity_max = 1.1
+		rp.direction = Vector3(0, 0.15, 0)
+		rp.spread = 10.0
+		rp.initial_velocity_min = 0.0
+		rp.initial_velocity_max = 0.1
+		rp.damping_min = 0.6
+		rp.damping_max = 0.9
+		rp.scale_min = 0.6
+		rp.scale_max = 1.1
+		rp.color_ramp = gt
+		ring.process_material = rp
+		ring.draw_pass_1 = q
+		add_child(ring)
+		ring.emitting = true
+		ring.create_tween().tween_callback(ring.queue_free).set_delay(4.0)
 	# Tweens on the effects themselves: they die with them if the zone is left.
 	p.create_tween().tween_callback(p.queue_free).set_delay(4.0)
 	silt.create_tween().tween_callback(silt.queue_free).set_delay(4.0)

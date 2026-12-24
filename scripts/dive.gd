@@ -168,6 +168,7 @@ func _process(delta: float) -> void:
 	if cam:
 		atmosphere.update_for(cam.global_position, zone, delta)
 	Sfx.update(view_diver(), delta)
+	Plants.update(get_tree(), delta)
 	if local_diver and local_diver.dead and not wiped:
 		if _spectate == null or not is_instance_valid(_spectate) or _spectate.dead:
 			_next_spectate()

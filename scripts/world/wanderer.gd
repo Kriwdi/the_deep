@@ -23,6 +23,7 @@ var _breathes := false        # a turtle under open sky goes up for air now and 
 
 
 func _ready() -> void:
+	Bodies.add(self, 0.85)
 	Logbook.tag(self, kind)
 	_anchor = position
 	if kind != "lure":

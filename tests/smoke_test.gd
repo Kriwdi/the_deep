@@ -342,6 +342,24 @@ func _run() -> void:
 	var drops_after := z.get_children().filter(func(n: Node) -> bool: return n is Pickup).size()
 	check(crate.opened and drops_after == drops_before + n_items, "opening a crate pops out its %d items" % n_items)
 	check(crate.get_prompt() == "" and not crate.is_in_group("interactable"), "an open crate is empty")
+	await wait(2.5)
+	check(crate._open_t == INF and absf(crate._lid.rotation.x + float(LootCrate.OPEN_ANGLE[crate.style])) < 0.05,
+			"the lid springs open and comes to rest (%.2f)" % crate._lid.rotation.x)
+	# Soft bodies: a diver inside a creature is pushed out of it.
+	var sh := z.find_children("*", "ReefShark", true, false)
+	var body_node: Node3D = sh[0] if not sh.is_empty() else null
+	if body_node == null:
+		for b in get_tree().get_nodes_in_group("bodies"):
+			body_node = b
+			break
+	if body_node:
+		var bp: Vector3 = body_node.global_position
+		var push := Bodies.push_for(d, bp + Vector3(0.05, 0.05, 0.0), 1.0 / 60.0)
+		check(push.length() > 0.01, "a diver swimming into a creature is pushed off it (%.3f)" % push.length())
+	# Plants give way: the local diver's position is fed to the sway shader.
+	Plants.update(get_tree(), 0.5)
+	var slot := get_tree().get_nodes_in_group("divers").find(d)
+	check(slot >= 0 and Plants._pos[slot].distance_to(d.global_position) < 2.0 and Plants._r[slot] > 0.1, "plants bend away from the diver")
 
 	# Pickup interaction (away from the crate's own drops).
 	d.global_position += crate.global_basis * Vector3(0, 1.5, 4.0)

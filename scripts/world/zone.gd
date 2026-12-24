@@ -1709,7 +1709,7 @@ func _scatter_decor() -> void:
 		var mmi := MultiMeshInstance3D.new()
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.mesh = SeaLife.blade_mesh(0.7, 0.025, Color(0.35, 0.65, 0.3))
+		mm.mesh = SeaLife.blade_mesh(0.7, 0.04, Color(0.35, 0.65, 0.3))
 		mm.instance_count = int(260 * Zone.DENSITY)
 		for i in mm.instance_count:
 			var a := _rng.randf() * TAU
@@ -1719,9 +1719,9 @@ func _scatter_decor() -> void:
 			var bs := Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3.ONE * _rng.randf_range(0.6, 1.4))
 			mm.set_instance_transform(i, Transform3D(bs, Vector3(x, floor_height(x, z) - 0.05, z)))
 		mmi.multimesh = mm
-		mmi.material_override = SeaLife.creature_mat(2, {"amp": 0.25, "speed": 1.4, "height": 0.7, "sheen": 0.15})
+		mmi.material_override = SeaLife.creature_mat(2, {"amp": 0.25, "speed": 1.4, "height": 0.7, "sheen": 0.15, "widen": 0.09})
 		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		mmi.visibility_range_end = 80.0
+		mmi.visibility_range_end = 60.0
 		decor.add_child(mmi)
 	# Kelp forests: thick in the kelp gorge and the hollow, a few elsewhere.
 	var kelp_mat := SeaLife.creature_mat(2, {"amp": 0.05, "speed": 0.7, "height": 9.0, "sheen": 0.2})
