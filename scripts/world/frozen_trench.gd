@@ -250,7 +250,7 @@ func _warm_seep(p: Vector3) -> void:
 
 func scatter_decor() -> void:
 	z.scatter_rocks(true)
-	var reef := SeaLife.reef_mat(0.4)
+	var reef := SeaLife.world_rock()
 	# Glass sponges, pale soft corals and white anemones: the polar floor.
 	var cols := [Color(0.92, 0.92, 0.88), Color(0.85, 0.8, 0.72), Color(0.95, 0.75, 0.7), Color(0.7, 0.8, 0.9)]
 	for g in int(60 * Zone.DENSITY):

@@ -142,6 +142,7 @@ func _build_all() -> void:
 	world = _make_world()
 	if world:
 		world.look()
+	Zone.terrain_world = biome
 	layout.generate(seed_value, zone_index, biome)
 	caves = Caves.new(seed_value)
 	for t in layout.tunnels:
@@ -515,23 +516,51 @@ func _refined_quad(q: Array, verts: PackedVector3Array, normals: PackedVector3Ar
 					faces.append_array([verts[base + tri[0]], verts[base + tri[1]], verts[base + tri[2]]])
 
 
-static var _terrain_mat: ShaderMaterial
 
 
 ## Scanned sand / gravel / rock / moss layers (shared by every zone).
+## Which world the terrain material is for; set at the start of a zone
+## build so static builders (roof, caves) get the same set.
+static var terrain_world := "reef"
+static var _terrain_mats := {}
+
+## Every world has its own scanned ground: replacements for the reef's
+## layers (sand, gravel, rock walls, moss), the sand brightening and a gain
+## that evens the set out against the world's tint.
+const TERRAIN_SETS := {
+	"kelp": {"gravel": "shell_floor_01", "rock": "aerial_rocks_02", "gain": 1.05},
+	"ice": {"sand": "snow_03", "gravel": "marble_cliff_05", "rock": "marble_cliff_05", "moss": "marble_cliff_05",
+			"bright": Vector3(1.05, 1.05, 1.08), "gain": 1.0},
+	"lumen": {"sand": "moon_dusted_02", "rock": "lichen_rock", "moss": "lichen_rock", "bright": Vector3(1.1, 1.1, 1.1), "gain": 1.3},
+	"rift": {"sand": "moon_dusted_02", "gravel": "terrain_red_01", "rock": "dark_rock_02", "moss": "dark_rock_02",
+			"bright": Vector3(0.9, 0.88, 0.86), "gain": 1.8},
+	"caldera": {"sand": "terrain_red_01", "gravel": "moon_dusted_02", "rock": "dark_rock_02", "moss": "dark_rock_02",
+			"bright": Vector3(1.0, 0.95, 0.9), "gain": 1.8},
+	"lake": {"sand": "brown_mud_03", "gravel": "brown_mud_03", "rock": "lichen_rock", "moss": "lichen_rock",
+			"bright": Vector3(1.1, 1.1, 1.05), "gain": 1.6},
+	"temple": {"sand": "sandstone_cracks", "bright": Vector3(1.0, 1.0, 1.0), "gain": 1.0},
+	"abyss": {"rock": "dark_rock_02", "moss": "dark_rock_02", "gain": 1.25},
+}
+
+
 static func terrain_material() -> ShaderMaterial:
-	if _terrain_mat:
-		return _terrain_mat
+	if _terrain_mats.has(terrain_world):
+		return _terrain_mats[terrain_world]
+	var set: Dictionary = TERRAIN_SETS.get(terrain_world, {})
 	var m := ShaderMaterial.new()
 	m.shader = preload("res://shaders/terrain.gdshader")
 	for layer in [["sand", "coast_sand_01"], ["gravel", "coral_gravel"], ["rock", "rock_face_03"], ["moss", "mossy_rock"], ["land", "aerial_grass_rock"]]:
-		m.set_shader_parameter(layer[0] + "_albedo", Assets.tex(layer[1], "diffuse"))
-		m.set_shader_parameter(layer[0] + "_normal", Assets.tex(layer[1], "nor_gl"))
-		m.set_shader_parameter(layer[0] + "_arm", Assets.tex(layer[1], "arm"))
+		var tex: String = set.get(layer[0], layer[1])
+		m.set_shader_parameter(layer[0] + "_albedo", Assets.tex(tex, "diffuse"))
+		m.set_shader_parameter(layer[0] + "_normal", Assets.tex(tex, "nor_gl"))
+		m.set_shader_parameter(layer[0] + "_arm", Assets.tex(tex, "arm"))
 	for layer in [["turf", "coast_sand_rocks_02"], ["dirt", "dry_ground_rocks"], ["crag", "rock_boulder_dry"]]:
 		m.set_shader_parameter(layer[0] + "_albedo", Assets.tex(layer[1], "diffuse"))
 		m.set_shader_parameter(layer[0] + "_normal", Assets.tex(layer[1], "nor_gl"))
-	_terrain_mat = m
+	if set.has("bright"):
+		m.set_shader_parameter("sand_bright", set.bright)
+	m.set_shader_parameter("world_gain", set.get("gain", 1.0))
+	_terrain_mats[terrain_world] = m
 	return m
 
 

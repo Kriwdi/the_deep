@@ -71,6 +71,15 @@
   "source": "https://polyhaven.com/a/aerial_grass_rock",
   "type": "texture"
  },
+ "aerial_rocks_02": {
+  "authors": [
+   "Rob Tuytel"
+  ],
+  "license": "CC0 1.0",
+  "name": "Aerial Rocks 02",
+  "source": "https://polyhaven.com/a/aerial_rocks_02",
+  "type": "texture"
+ },
  "anti_skid_tiles": {
   "authors": [
    "Amal Kumar"
@@ -115,6 +124,15 @@
   "name": "Bronze Whale Statue",
   "source": "https://polyhaven.com/a/bronze_whale_statue",
   "type": "model"
+ },
+ "brown_mud_03": {
+  "authors": [
+   "Rob Tuytel"
+  ],
+  "license": "CC0 1.0",
+  "name": "Brown Mud 03",
+  "source": "https://polyhaven.com/a/brown_mud_03",
+  "type": "texture"
  },
  "caged_hanging_light": {
   "authors": [
@@ -180,6 +198,15 @@
   "license": "CC0 1.0",
   "name": "Coral Gravel",
   "source": "https://polyhaven.com/a/coral_gravel",
+  "type": "texture"
+ },
+ "dark_rock_02": {
+  "authors": [
+   "Amal Kumar"
+  ],
+  "license": "CC0 1.0",
+  "name": "Dark Rock 02",
+  "source": "https://polyhaven.com/a/dark_rock_02",
   "type": "texture"
  },
  "dead_tree_trunk_02": {
@@ -307,6 +334,15 @@
   "source": "https://polyhaven.com/a/lateral_sea_marker",
   "type": "model"
  },
+ "lichen_rock": {
+  "authors": [
+   "Rico Cilliers"
+  ],
+  "license": "CC0 1.0",
+  "name": "Lichen Rock",
+  "source": "https://polyhaven.com/a/lichen_rock",
+  "type": "texture"
+ },
  "life_jacket": {
   "authors": [
    "PierreB3D"
@@ -324,6 +360,15 @@
   "name": "Lifebuoy",
   "source": "https://polyhaven.com/a/lifebuoy",
   "type": "model"
+ },
+ "marble_cliff_05": {
+  "authors": [
+   "Amal Kumar"
+  ],
+  "license": "CC0 1.0",
+  "name": "Marble Cliff 05",
+  "source": "https://polyhaven.com/a/marble_cliff_05",
+  "type": "texture"
  },
  "medical_box": {
   "authors": [
@@ -370,6 +415,17 @@
   "name": "Modular Industrial Pipes 01",
   "source": "https://polyhaven.com/a/modular_industrial_pipes_01",
   "type": "model"
+ },
+ "moon_dusted_02": {
+  "authors": [
+   "Greg Zaal",
+   "Jenelle van Heerden",
+   "Rico Cilliers"
+  ],
+  "license": "CC0 1.0",
+  "name": "Moon Dusted 02",
+  "source": "https://polyhaven.com/a/moon_dusted_02",
+  "type": "texture"
  },
  "mossy_rock": {
   "authors": [
@@ -576,6 +632,15 @@
   "source": "https://polyhaven.com/a/rusty_painted_metal",
   "type": "texture"
  },
+ "sandstone_cracks": {
+  "authors": [
+   "Rob Tuytel"
+  ],
+  "license": "CC0 1.0",
+  "name": "Sandstone Cracks",
+  "source": "https://polyhaven.com/a/sandstone_cracks",
+  "type": "texture"
+ },
  "scuba_suede": {
   "authors": [
    "Rico Cilliers",
@@ -593,6 +658,15 @@
   "license": "CC0 1.0",
   "name": "Seaworn Sandstone Brick",
   "source": "https://polyhaven.com/a/seaworn_sandstone_brick",
+  "type": "texture"
+ },
+ "shell_floor_01": {
+  "authors": [
+   "Rob Tuytel"
+  ],
+  "license": "CC0 1.0",
+  "name": "Shell Floor 01",
+  "source": "https://polyhaven.com/a/shell_floor_01",
   "type": "texture"
  },
  "shrub_02": {
@@ -622,6 +696,15 @@
   "source": "https://polyhaven.com/a/small_lpg_tank",
   "type": "model"
  },
+ "snow_03": {
+  "authors": [
+   "Rob Tuytel"
+  ],
+  "license": "CC0 1.0",
+  "name": "Snow 03",
+  "source": "https://polyhaven.com/a/snow_03",
+  "type": "texture"
+ },
  "steel_frame_shelves_01": {
   "authors": [
    "James Ray Cock"
@@ -640,6 +723,15 @@
   "name": "Stone 01",
   "source": "https://polyhaven.com/a/stone_01",
   "type": "model"
+ },
+ "terrain_red_01": {
+  "authors": [
+   "Rob Tuytel"
+  ],
+  "license": "CC0 1.0",
+  "name": "Terrain Red 01",
+  "source": "https://polyhaven.com/a/terrain_red_01",
+  "type": "texture"
  },
  "treasure_chest": {
   "authors": [

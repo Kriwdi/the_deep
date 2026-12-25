@@ -6,7 +6,7 @@ extends Node
 const LOOPS := ["amb_under", "amb_surface", "drone", "breath", "heartbeat", "motor", "tension"]
 const ONESHOTS := ["pickup", "coin", "hurt", "splash", "gasp", "click", "hiss", "hatch", "sonar", "bell",
 		"stroke", "creak", "growl", "snap", "crate", "alarm", "rocks", "zap", "step", "song", "drip",
-		"swish", "squirt", "shimmer", "flutter", "discover", "callout"]
+		"swish", "squirt", "shimmer", "flutter", "discover", "callout", "arrive"]
 
 var _loops := {}
 var _streams := {}
@@ -15,6 +15,10 @@ var _pool3d: Array[AudioStreamPlayer3D] = []
 var _music: Array[AudioStreamPlayer] = []  # two players for crossfades
 var _music_on := 0      # index of the player that is fading in / playing
 var _music_name := ""
+var _beds: Array[AudioStreamPlayer] = []  # the world's sound bed, crossfaded
+var _bed_on := 0
+var _bed_name := ""
+var _bed_level := -80.0
 var _amb_t := 8.0     # seconds to the next ambient one-shot (creaks, drips, song)
 var _alarm_t := 0.0
 var _lowpass: AudioEffectLowPassFilter
@@ -27,7 +31,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	# Effects go through the "Sfx" bus (muffled under water); the music has
 	# its own bus so it stays clear and has its own volume.
-	for bn in ["Sfx", "Music"]:
+	for bn in ["Sfx", "Music", "Bed"]:
 		if AudioServer.get_bus_index(bn) < 0:
 			AudioServer.add_bus()
 			var bi := AudioServer.bus_count - 1
@@ -72,6 +76,12 @@ func _ready() -> void:
 		mp.volume_db = -80.0
 		add_child(mp)
 		_music.append(mp)
+	for i in 2:
+		var bp := AudioStreamPlayer.new()
+		bp.bus = "Bed"
+		bp.volume_db = -80.0
+		add_child(bp)
+		_beds.append(bp)
 	for i in 14:
 		var p3 := AudioStreamPlayer3D.new()
 		p3.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
@@ -91,39 +101,75 @@ func apply_volume() -> void:
 		AudioServer.set_bus_volume_db(mb, linear_to_db(maxf(mv * 0.8, 0.0001)))
 
 
-## Crossfades to a music loop (assets/music/<name>.wav); "" fades out.
+## Crossfades to a music loop (assets/music/<name>.ogg); "" fades out.
 ## The music of a world: the first five keep their per-stage tracks.
 static func music_for(biome: String) -> String:
 	if Biome.OLD.has(biome):
 		return "music_z%d" % Biome.OLD[biome]
 	var n := "music_" + biome
-	return n if ResourceLoader.exists("res://assets/music/%s.wav" % n) else "music_z%d" % Biome.stage_of(biome)
+	return n if ResourceLoader.exists(music_path(n)) else "music_z%d" % Biome.stage_of(biome)
+
+
+## Music loops are stereo Ogg Vorbis (tools/gen_music.py).
+static func music_path(n: String) -> String:
+	return "res://assets/music/%s.ogg" % n
 
 
 func set_music(n: String) -> void:
 	if n == _music_name:
 		return
 	_music_name = n
-	var path := "res://assets/music/%s.wav" % n
+	var path := music_path(n)
 	_music_on = 1 - _music_on
 	var p := _music[_music_on]
 	if n == "" or not ResourceLoader.exists(path):
 		p.stop()
 		return
-	var src := load(path) as AudioStreamWAV
+	var src := load(path) as AudioStreamOggVorbis
 	if src == null:
 		p.stop()
 		return
-	var s := src.duplicate() as AudioStreamWAV
-	s.loop_mode = AudioStreamWAV.LOOP_FORWARD
-	s.loop_begin = 0
-	s.loop_end = int(s.get_length() * s.mix_rate)
+	var s := src.duplicate() as AudioStreamOggVorbis
+	s.loop = true
+	s.loop_offset = 0.0
 	p.stream = s
 	p.volume_db = -40.0
 	p.play()
 
 
+## The background bed of a world (assets/audio/bed_<world>.ogg, made by
+## tools/gen_ambience.py): surge and shrimp on the reef, groaning steel in
+## the wrecks, drips in the mine, the rumble of the rift...
+func set_bed(world: String) -> void:
+	if world == _bed_name:
+		return
+	_bed_name = world
+	_bed_on = 1 - _bed_on
+	var p := _beds[_bed_on]
+	var path := "res://assets/audio/bed_%s.ogg" % world
+	if world == "" or not ResourceLoader.exists(path):
+		p.stop()
+		return
+	var s := (load(path) as AudioStreamOggVorbis).duplicate() as AudioStreamOggVorbis
+	s.loop = true
+	p.stream = s
+	p.volume_db = -60.0
+	p.play()
+
+
+func has_bed() -> bool:
+	return _bed_name != "" and _beds[_bed_on].playing
+
+
 func _process(delta: float) -> void:
+	for i in _beds.size():
+		var bp := _beds[i]
+		if not bp.playing:
+			continue
+		var bt := _bed_level if i == _bed_on else -80.0
+		bp.volume_db = move_toward(bp.volume_db, bt, delta * (10.0 if bt > bp.volume_db else 20.0))
+		if bp.volume_db <= -79.0 and i != _bed_on:
+			bp.stop()
 	# Music crossfade: the current player rises, the other one fades away.
 	for i in _music.size():
 		var p := _music[i]
@@ -190,6 +236,10 @@ func stop_all() -> void:
 	for p in _loops.values():
 		p.stop()
 		p.volume_db = -80.0
+	for bp in _beds:
+		bp.stop()
+		bp.volume_db = -80.0
+	_bed_name = ""
 	_lowpass.cutoff_hz = 20000.0
 
 
@@ -211,8 +261,15 @@ func update(d: Diver, delta: float) -> void:
 			set_music(Sfx.music_for(d.zone.biome))
 	var under := d.underwater and not d.dead
 	var depth := d.depth()
+	set_bed("" if d.zone == null or d.zone.zone_index == 0 else d.zone.biome)
+	if under and d.current_pocket == null:
+		_bed_level = -3.0
+	elif d.current_pocket != null:
+		_bed_level = -30.0
+	else:
+		_bed_level = -80.0
 	var target := {
-		"amb_under": -6.0 if d.underwater else -80.0,
+		"amb_under": (-14.0 if has_bed() else -6.0) if d.underwater else -80.0,
 		"amb_surface": -8.0 if not d.underwater and d.current_pocket == null else (-26.0 if d.current_pocket else -80.0),
 		"drone": lerpf(-40.0, -8.0, clampf((depth - 15.0) / 45.0, 0.0, 1.0)) if d.underwater else -80.0,
 		"breath": -9.0 if under else -80.0,

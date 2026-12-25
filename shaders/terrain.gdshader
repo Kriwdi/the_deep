@@ -37,6 +37,9 @@ uniform float rock_tile = 7.0;
 uniform float moss_tile = 4.0;
 uniform float normal_strength = 1.2;
 uniform vec3 sand_bright = vec3(1.45, 1.38, 1.25);
+// Each world's own scanned set can be darker or lighter than the reef's;
+// this evens it out against the world's vertex tint (Zone.TERRAIN_SETS).
+uniform float world_gain = 1.0;
 global uniform float caustic_strength;
 
 varying vec3 wpos;
@@ -228,7 +231,7 @@ void fragment() {
 	alb *= mix(0.82, 1.12, big) * tint;
 	vec3 wn = normalize(nw);
 	NORMAL = normalize((VIEW_MATRIX * vec4(wn, 0.0)).xyz);
-	ALBEDO = alb;
+	ALBEDO = alb * world_gain;
 	ROUGHNESS = clamp(arm.g * 1.05, 0.3, 1.0);
 	AO = arm.r;
 	AO_LIGHT_AFFECT = 0.6;

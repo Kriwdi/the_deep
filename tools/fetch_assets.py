@@ -30,6 +30,17 @@ TEXTURES = [
     "hessian_230",        # the loot bag's sacking
     "rusty_painted_metal",  # flaking paint on wreck hulls and containers
     "rough_wood",         # old mine timbers
+    # Per-world terrain sets (Zone.terrain_material(world)).
+    "snow_03",            # frozen trench floor (frost grit)
+    "marble_cliff_05",    # frozen trench walls (grey-blue, cracked)
+    "dark_rock_02",       # basalt: ember rift, caldera, abyss walls
+    "terrain_red_01",     # caldera scree
+    "brown_mud_03",       # lake of the dead floor
+    "lichen_rock",        # lake and lantern garden walls
+    "moon_dusted_02",     # lantern garden dust, volcanic ash in the rift
+    "shell_floor_01",     # kelp forest shell grit
+    "aerial_rocks_02",    # kelp forest walls (mossy boulders)
+    "sandstone_cracks",   # drowned temple floor
     "aerial_grass_rock",  # dry grass and rock on the land above the sea
     "seaworn_sandstone_brick",  # the lost city's walls and buildings
     "large_sandstone_blocks",   # the lost city's plazas and steps

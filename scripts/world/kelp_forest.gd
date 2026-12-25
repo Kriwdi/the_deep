@@ -138,7 +138,7 @@ func _habitat() -> void:
 	MeshLib.sphere_into(st, Vector3(-1.2, 16.4, -3.8), Vector3.ONE * 0.45, band, 10, 6)
 	var mi := MeshInstance3D.new()
 	mi.mesh = MeshLib.finish(st, true)
-	mi.material_override = SeaLife.textured_mat("painted_metal_shutter", "", 0.5, 0.45, 0.4)
+	mi.material_override = SeaLife.textured_mat("painted_metal_shutter", "", 0.5, 0.45, 0.4, 0.55, 2.0)
 	root.add_child(mi)
 	for k in 5:
 		var w := MeshInstance3D.new()
@@ -246,7 +246,7 @@ func _kelp_height(q: Vector3, cap: float) -> float:
 
 func scatter_decor() -> void:
 	z.scatter_rocks(true)
-	var reef := SeaLife.reef_mat(0.4)
+	var reef := SeaLife.world_rock()
 	# The forest: groves along the whole route, taller in the cathedral
 	# valley, thinner in the surge channel and the barrens. Stalks are
 	# batched into MultiMeshes per 64 m cell and stalk shape.
@@ -398,7 +398,7 @@ func detail_scene(p: Vector3, along: Vector3, _side: float) -> void:
 			MeshLib.tube_into(st, [Vector3(0, 0.35, 0), Vector3(cos(a) * 0.7, rng.randf_range(0.0, 0.5), sin(a) * 0.7)], [0.08, 0.03], 4, brown.darkened(0.4))
 		var mi := MeshInstance3D.new()
 		mi.mesh = MeshLib.finish(st, true)
-		mi.material_override = SeaLife.reef_mat(0.3)
+		mi.material_override = SeaLife.world_rock()
 		mi.position = p
 		mi.visibility_range_end = 90.0
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

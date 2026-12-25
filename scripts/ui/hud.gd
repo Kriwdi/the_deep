@@ -251,7 +251,10 @@ func show_title(top: String, big: String, sub: String, delay: float = 0.0) -> vo
 			lw.tween_property(line, "custom_minimum_size:x", 420.0, 1.6).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	box.modulate.a = 0.0
 	var tw := create_tween()
-	tw.tween_interval(delay)
+	tw.tween_interval(maxf(delay - 1.8, 0.0))
+	# The swell peaks as the title lands.
+	tw.tween_callback(Sfx.play.bind("arrive", 1.0, -4.0))
+	tw.tween_interval(minf(delay, 1.8))
 	tw.tween_property(box, "modulate:a", 1.0, 1.2)
 	tw.tween_interval(3.5)
 	tw.tween_property(box, "modulate:a", 0.0, 1.5)

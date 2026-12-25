@@ -107,6 +107,14 @@ static func reef_mat(detail: float = 0.5) -> ShaderMaterial:
 	return m
 
 
+## Rocks and outcrops in the world being built: the reef's mossy rock, or
+## the world's own wall texture from Zone.TERRAIN_SETS (basalt in the rift,
+## grey-blue cliff in the trench...).
+static func world_rock() -> ShaderMaterial:
+	var set: Dictionary = Zone.TERRAIN_SETS.get(Zone.terrain_world, {})
+	return textured_mat(set.get("rock", "mossy_rock"), "", 0.8, 0.8, minf(0.8 * float(set.get("gain", 1.0)), 1.0))
+
+
 ## World shader with vertex colours plus scanned texture detail.
 static func textured_mat(paint: String, wood: String = "", tile: float = 1.5, roughness: float = 0.6, strength: float = 0.8,
 		rust: float = 0.0, rust_tile: float = 2.5) -> ShaderMaterial:

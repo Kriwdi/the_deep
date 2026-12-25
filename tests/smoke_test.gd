@@ -407,6 +407,11 @@ func _run() -> void:
 	# v0.36: wreck steel carries rust streaks; coins are struck.
 	check(float(Wrecks.material().get_shader_parameter("streaks")) > 0.0, "wreck steel has rust streaks")
 	check(Pickup.coin_material().normal_texture != null, "coins have a struck relief")
+	# v0.37: stereo Ogg music and a sound bed for every world; per-world ground.
+	for w in ["reef", "wrecks", "mine", "abyss", "city", "kelp", "ice", "lumen", "rift", "caldera", "lake", "temple"]:
+		check(ResourceLoader.exists("res://assets/audio/bed_%s.ogg" % w), "sound bed for " + w)
+	check(ResourceLoader.exists(Sfx.music_path("music_temple")), "music is Ogg")
+	check(Zone.TERRAIN_SETS.has("ice") and Zone.TERRAIN_SETS.has("rift"), "worlds have their own ground")
 	# A dropped heavy item sinks; a light one hovers.
 	var sinker := Pickup.new()
 	sinker.kind = "oxygen"

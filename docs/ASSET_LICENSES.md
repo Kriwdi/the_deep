@@ -75,6 +75,16 @@ Downloaded by `tools/fetch_assets.py` (1k textures, glTF models, one 2k HDRI); t
 | Hessian 230 (`hessian_230`, texture) | [Poly Haven](https://polyhaven.com/a/hessian_230) – Rico Cilliers, colormass | CC0 1.0 |
 | Rusty Painted Metal (`rusty_painted_metal`, texture) | [Poly Haven](https://polyhaven.com/a/rusty_painted_metal) – Amal Kumar | CC0 1.0 |
 | Rough Wood (`rough_wood`, texture) | [Poly Haven](https://polyhaven.com/a/rough_wood) – Rob Tuytel | CC0 1.0 |
+| Snow 03 (`snow_03`, texture) | [Poly Haven](https://polyhaven.com/a/snow_03) – Rob Tuytel | CC0 1.0 |
+| Marble Cliff 05 (`marble_cliff_05`, texture) | [Poly Haven](https://polyhaven.com/a/marble_cliff_05) – Amal Kumar | CC0 1.0 |
+| Dark Rock 02 (`dark_rock_02`, texture) | [Poly Haven](https://polyhaven.com/a/dark_rock_02) – Amal Kumar | CC0 1.0 |
+| Terrain Red 01 (`terrain_red_01`, texture) | [Poly Haven](https://polyhaven.com/a/terrain_red_01) – Rob Tuytel | CC0 1.0 |
+| Brown Mud 03 (`brown_mud_03`, texture) | [Poly Haven](https://polyhaven.com/a/brown_mud_03) – Rob Tuytel | CC0 1.0 |
+| Lichen Rock (`lichen_rock`, texture) | [Poly Haven](https://polyhaven.com/a/lichen_rock) – Rico Cilliers | CC0 1.0 |
+| Moon Dusted 02 (`moon_dusted_02`, texture) | [Poly Haven](https://polyhaven.com/a/moon_dusted_02) – Greg Zaal, Jenelle van Heerden, Rico Cilliers | CC0 1.0 |
+| Shell Floor 01 (`shell_floor_01`, texture) | [Poly Haven](https://polyhaven.com/a/shell_floor_01) – Rob Tuytel | CC0 1.0 |
+| Aerial Rocks 02 (`aerial_rocks_02`, texture) | [Poly Haven](https://polyhaven.com/a/aerial_rocks_02) – Rob Tuytel | CC0 1.0 |
+| Sandstone Cracks (`sandstone_cracks`, texture) | [Poly Haven](https://polyhaven.com/a/sandstone_cracks) – Rob Tuytel | CC0 1.0 |
 | Sofa 01 (`Sofa_01`, model) | [Poly Haven](https://polyhaven.com/a/Sofa_01) – Kirill Sannikov | CC0 1.0 |
 | Arm Chair 01 (`ArmChair_01`, model) | [Poly Haven](https://polyhaven.com/a/ArmChair_01) – Kirill Sannikov | CC0 1.0 |
 | Coffee Table 01 (`CoffeeTable_01`, model) | [Poly Haven](https://polyhaven.com/a/CoffeeTable_01) – Fernando Quinn | CC0 1.0 |

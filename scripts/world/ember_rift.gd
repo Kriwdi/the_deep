@@ -144,7 +144,7 @@ func _magma_lake() -> void:
 	MeshLib.tube_into(st, [Vector3(0.6, 1.0, 1.9), Vector3(1.4, 1.0, 1.9)], [0.25, 0.25], 6, Color(0.3, 0.3, 0.28), Color(0.3, 0.3, 0.28), true)
 	var mi := MeshInstance3D.new()
 	mi.mesh = MeshLib.finish(st, true)
-	mi.material_override = SeaLife.textured_mat("painted_metal_shutter", "", 0.5, 0.45, 0.4)
+	mi.material_override = SeaLife.textured_mat("painted_metal_shutter", "", 0.5, 0.45, 0.4, 0.55, 2.0)
 	root.add_child(mi)
 	var body := StaticBody3D.new()
 	var cs := CollisionShape3D.new()
@@ -233,7 +233,7 @@ func basalt_columns(p: Vector3, n: int, hmax: float) -> void:
 		MeshLib.tube_into(st, [q, q + Vector3(0, h, 0)], [0.42, 0.42], 6, col.darkened(0.2), col, true)
 	var mi := MeshInstance3D.new()
 	mi.mesh = MeshLib.finish(st, false)
-	mi.material_override = SeaLife.reef_mat(0.4)
+	mi.material_override = SeaLife.world_rock()
 	mi.position = p
 	mi.visibility_range_end = 120.0
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -248,7 +248,7 @@ func scatter_decor() -> void:
 			continue
 		basalt_columns(p, rng.randi_range(6, 14), 3.5)
 	# Pale vent life: tube worm tufts and shrimp swarms near the heat.
-	var reef := SeaLife.reef_mat(0.4)
+	var reef := SeaLife.world_rock()
 	for g in int(40 * Zone.DENSITY):
 		var c0: Vector3 = z._random_floor_point(0.0, 1.0, 0.8)
 		for i in rng.randi_range(3, 7):

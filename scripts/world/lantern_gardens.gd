@@ -350,7 +350,7 @@ func scatter_decor() -> void:
 			continue
 		place(tower_mesh(rng.randi() % 3, rng.randi() % HUES.size()), mat, p - Vector3(0, 0.1, 0), rng.randf_range(0.8, 1.1), 0.05, 240.0)
 	# Pale sponges and soft fans between them.
-	var reef := SeaLife.reef_mat(0.4)
+	var reef := SeaLife.world_rock()
 	for g in int(36 * Zone.DENSITY):
 		var p: Vector3 = z._random_floor_point(0.0, 1.0, 0.9)
 		if rng.randf() < 0.5:

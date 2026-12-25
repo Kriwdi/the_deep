@@ -106,7 +106,7 @@ func _the_lake() -> void:
 			bone(st, q + Vector3(0, 0.05, 0), Vector3(rng.randf_range(-1, 1), 0.1, rng.randf_range(-1, 1)).normalized(), rng.randf_range(0.3, 0.9))
 	var mi := MeshInstance3D.new()
 	mi.mesh = MeshLib.finish(st, true)
-	mi.material_override = SeaLife.reef_mat(0.3)
+	mi.material_override = SeaLife.world_rock()
 	mi.visibility_range_end = 110.0
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	z._decor.add_child(mi)
@@ -161,7 +161,7 @@ func _whale_fall() -> void:
 				Vector3(0.05, 0.12, 0.05), Color(0.85, 0.2, 0.2), 4, 2)
 	var mi := MeshInstance3D.new()
 	mi.mesh = MeshLib.finish(st, true)
-	mi.material_override = SeaLife.reef_mat(0.4)
+	mi.material_override = SeaLife.world_rock()
 	mi.visibility_range_end = 160.0
 	root.add_child(mi)
 	var body := StaticBody3D.new()
@@ -229,7 +229,7 @@ func _stone_circle() -> void:
 		bone(hs, q2 + Vector3(0.5, 0.05, 0.2), Vector3(1, 0, 0.4).normalized(), 0.6)
 	var mi := MeshInstance3D.new()
 	mi.mesh = MeshLib.finish(hs, true)
-	mi.material_override = SeaLife.reef_mat(0.6)
+	mi.material_override = SeaLife.world_rock()
 	mi.position = ctr
 	mi.visibility_range_end = 90.0
 	z._decor.add_child(mi)
@@ -289,7 +289,7 @@ func dead_tree(p: Vector3, h: float) -> void:
 		MeshLib.tube_into(st, [Vector3(0, 0.2, 0), d3 * h * 0.08 + Vector3(0, 0.05, 0), e], [r0 * 0.6, r0 * 0.35, 0.03], 5, bark.darkened(0.2))
 	var mi := MeshInstance3D.new()
 	mi.mesh = MeshLib.finish(st, true)
-	mi.material_override = SeaLife.textured_mat("rock_face_03", "", 0.6, 0.85, 0.55)
+	mi.material_override = SeaLife.textured_mat("rough_wood", "", 0.9, 0.85, 0.6)
 	mi.position = p
 	mi.visibility_range_end = 150.0
 	z._decor.add_child(mi)
@@ -367,7 +367,7 @@ func scatter_decor() -> void:
 			bone(st, q + Vector3(0, 0.05, 0), Vector3(rng.randf_range(-1, 1), rng.randf_range(0.0, 0.3), rng.randf_range(-1, 1)).normalized(), rng.randf_range(0.3, 1.2))
 	var mi := MeshInstance3D.new()
 	mi.mesh = MeshLib.finish(st, true)
-	mi.material_override = SeaLife.reef_mat(0.3)
+	mi.material_override = SeaLife.world_rock()
 	mi.visibility_range_end = 80.0
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	z._decor.add_child(mi)
@@ -426,7 +426,7 @@ func detail_scene(p: Vector3, along: Vector3, side: float) -> void:
 		_helmet(st, Vector3(0, z.floor_height(p.x, p.z) - p.y + 0.25, 0), rng.randf() * TAU)
 		var mi := MeshInstance3D.new()
 		mi.mesh = MeshLib.finish(st, true)
-		mi.material_override = SeaLife.reef_mat(0.4)
+		mi.material_override = SeaLife.world_rock()
 		mi.position = p
 		mi.visibility_range_end = 70.0
 		z._decor.add_child(mi)
