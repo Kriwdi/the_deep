@@ -89,6 +89,15 @@
   "source": "https://polyhaven.com/a/barrel_03",
   "type": "model"
  },
+ "blue_metal_plate": {
+  "authors": [
+   "Rob Tuytel"
+  ],
+  "license": "CC0 1.0",
+  "name": "Blue Metal Plate",
+  "source": "https://polyhaven.com/a/blue_metal_plate",
+  "type": "texture"
+ },
  "boulder_01": {
   "authors": [
    "Rico Cilliers"
@@ -221,6 +230,25 @@
   "name": "Fern 02",
   "source": "https://polyhaven.com/a/fern_02",
   "type": "model"
+ },
+ "herringbone_parquet": {
+  "authors": [
+   "Jenelle van Heerden",
+   "Sergej Majboroda"
+  ],
+  "license": "CC0 1.0",
+  "name": "Herringbone Parquet",
+  "source": "https://polyhaven.com/a/herringbone_parquet",
+  "type": "texture"
+ },
+ "interior_tiles": {
+  "authors": [
+   "Charlotte Baglioni"
+  ],
+  "license": "CC0 1.0",
+  "name": "Interior Tiles",
+  "source": "https://polyhaven.com/a/interior_tiles",
+  "type": "texture"
  },
  "kloofendal_48d_partly_cloudy_puresky": {
   "authors": [
@@ -518,6 +546,16 @@
   "license": "CC0 1.0",
   "name": "Rusty Metal 02",
   "source": "https://polyhaven.com/a/rusty_metal_02",
+  "type": "texture"
+ },
+ "scuba_suede": {
+  "authors": [
+   "Rico Cilliers",
+   "colormass"
+  ],
+  "license": "CC0 1.0",
+  "name": "Scuba Suede",
+  "source": "https://polyhaven.com/a/scuba_suede",
   "type": "texture"
  },
  "seaworn_sandstone_brick": {

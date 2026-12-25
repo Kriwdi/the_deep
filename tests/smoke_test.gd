@@ -398,6 +398,12 @@ func _run() -> void:
 	check(Options.hud_style() == keep_style, "vitals display cycles back")
 	if z.boat_node:
 		check(z.boat_node.get_children().filter(func(n: Node) -> bool: return n is MeshInstance3D).size() >= 4, "the dive boat carries its dressing")
+	# v0.35: schools wear scales; suits are neoprene with colour panels.
+	var skin_schools := z.find_children("*", "FishSchool", true, false)
+	if not skin_schools.is_empty():
+		var sm := (skin_schools[0] as GeometryInstance3D).material_override as ShaderMaterial
+		check(sm != null and int(sm.get_shader_parameter("skin")) == 1, "fish schools have scaled skin")
+	check(DiverParts._neo(Color(1, 0.4, 0.1)).get_luminance() < 0.25, "wetsuits are mostly dark neoprene")
 	# A dropped heavy item sinks; a light one hovers.
 	var sinker := Pickup.new()
 	sinker.kind = "oxygen"

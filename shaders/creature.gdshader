@@ -24,6 +24,12 @@ uniform bool use_custom = false;
 uniform bool custom_beat = false;
 uniform float clock = -1.0;
 uniform float bend = 0.0;
+// Skin relief, in the creature's own (rest) space: 0 none, 1 overlapping
+// fish scales, 2 fine shark skin with mottling, 3 warty skin, 4 plated
+// (turtle scutes, eel's leathery folds). skin_scale is a cell in metres.
+uniform int skin = 0;
+uniform float skin_scale = 0.012;
+uniform float skin_bump = 1.0;
 global uniform float caustic_strength;
 // Divers pushing through plants (Plants.update): xyz centre, w radius.
 global uniform vec4 push0;
@@ -54,8 +60,41 @@ vec3 plant_push(vec3 wp) {
 }
 
 varying float v_tip;
+varying vec3 v_opos;
+
+float c_hash(vec3 p) {
+	p = fract(p * 0.3183099 + 0.1);
+	p *= 17.0;
+	return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+}
+
+float c_noise(vec3 x) {
+	vec3 i = floor(x);
+	vec3 f = fract(x);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(mix(c_hash(i), c_hash(i + vec3(1, 0, 0)), f.x),
+			mix(c_hash(i + vec3(0, 1, 0)), c_hash(i + vec3(1, 1, 0)), f.x), f.y),
+			mix(mix(c_hash(i + vec3(0, 0, 1)), c_hash(i + vec3(1, 0, 1)), f.x),
+			mix(c_hash(i + vec3(0, 1, 1)), c_hash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
+}
+
+// Distance to the nearest of a jittered grid of points (warts, scutes).
+float c_cells(vec3 p) {
+	vec3 i = floor(p);
+	vec3 f = fract(p);
+	float d = 8.0;
+	for (int z = -1; z <= 1; z++)
+	for (int y = -1; y <= 1; y++)
+	for (int x = -1; x <= 1; x++) {
+		vec3 g = vec3(float(x), float(y), float(z));
+		vec3 o = vec3(c_hash(i + g), c_hash(i + g + 17.3), c_hash(i + g + 41.7));
+		d = min(d, length(g + o - f));
+	}
+	return d;
+}
 
 void vertex() {
+	v_opos = VERTEX;
 	float ph = phase;
 	float sp = speed;
 	if (use_custom) {
@@ -106,6 +145,52 @@ void fragment() {
 		vec3 up_v = (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz;
 		NORMAL = normalize(mix(NORMAL, up_v, 0.55));
 		BACKLIGHT = COLOR.rgb * 0.6;
+	}
+	// Skin relief: a height field from the rest-space position turned into
+	// a normal tilt (surface gradient), plus a little shading in the dips.
+	// It fades out with distance, where it would only shimmer.
+	if (skin > 0 && COLOR.a > 0.5) {
+		float fade = 1.0 - smoothstep(6.0, 18.0, length(VERTEX));
+		if (fade > 0.01) {
+			vec3 p = v_opos / skin_scale;
+			float h = 0.0;
+			float shade = 1.0;
+			if (skin == 1) {
+				// Rows of scales along the body, every other row offset;
+				// each rises towards its free edge (towards the tail).
+				vec2 uv = vec2(p.z, p.y * 1.25 + abs(p.x) * 0.6);
+				float row = floor(uv.y);
+				uv.x += mod(row, 2.0) * 0.5;
+				vec2 c = fract(uv) - vec2(0.5);
+				float r = length(c * vec2(1.0, 1.15));
+				h = clamp(0.55 - r, 0.0, 1.0) * (0.6 + fract(uv.x) * 0.8);
+				shade = mix(0.93, 1.03, smoothstep(0.38, 0.5, 0.5 - r + 0.12));
+			} else if (skin == 2) {
+				h = c_noise(p) * 0.55 + c_noise(p * 2.7 + 3.0) * 0.3;
+				float mott = c_noise(v_opos * 9.0 + 5.0);
+				shade = mix(0.9, 1.07, mott);
+			} else if (skin == 3) {
+				float d = c_cells(p);
+				h = 1.0 - smoothstep(0.0, 0.55, d);
+				float spots = smoothstep(0.55, 0.75, c_noise(v_opos * 14.0));
+				shade = mix(1.0, 0.78, spots) * mix(0.92, 1.05, h);
+			} else {
+				float d = c_cells(p * vec3(1.0, 0.8, 1.0));
+				h = smoothstep(0.08, 0.35, d);
+				shade = mix(0.8, 1.0, h) * mix(0.94, 1.05, c_noise(p * 0.5));
+			}
+			float hb = h * skin_scale * 0.6 * skin_bump * fade;
+			vec3 dpdx = dFdx(VERTEX);
+			vec3 dpdy = dFdy(VERTEX);
+			vec3 r1 = cross(dpdy, NORMAL);
+			vec3 r2 = cross(NORMAL, dpdx);
+			float det = dot(dpdx, r1);
+			if (abs(det) > 1e-12) {
+				vec3 grad = sign(det) * (dFdx(hb) * r1 + dFdy(hb) * r2);
+				NORMAL = normalize(abs(det) * NORMAL - grad);
+			}
+			ALBEDO *= mix(1.0, shade, fade);
+		}
 	}
 	// Specular anti-aliasing: where the normal turns faster than a pixel
 	// can show (small, far or quickly banking bodies), widen the highlight

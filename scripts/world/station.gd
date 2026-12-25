@@ -131,7 +131,7 @@ static func dress_safe_room(pk: Node3D, size: Vector3, fy: float, floor_z1: floa
 	var mi := MeshInstance3D.new()
 	mi.name = "StationDressing"
 	mi.mesh = mesh
-	mi.material_override = SeaLife.textured_mat("metal_plate", "", 1.5, 0.55)
+	mi.material_override = SeaLife.textured_mat("blue_metal_plate", "", 1.2, 0.5, 0.7)
 	pk.add_child(mi)
 	# Crates (solid) stacked in the corner.
 	for c in [[Vector3(hx - 1.0, fy, 1.2), 0.5, 0.1], [Vector3(hx - 1.2, fy, 2.3), 0.45, -0.2],
@@ -353,7 +353,9 @@ static func _habitat(pk: Node3D, size: Vector3, fy: float, floor_z1: float) -> v
 	var bz := -hz
 	var hull := pk.get_node_or_null("Hull") as MeshInstance3D
 	if hull:
-		var paint := Assets.surface("metal_plate", 1.6, Color(0.88, 0.86, 0.8)).duplicate() as StandardMaterial3D
+		# Painted steel panels with seams and rivet lines (scanned, brightened
+		# to a pale sea-blue: the old diamond plate read as a dark grid).
+		var paint := Assets.surface("blue_metal_plate", 2.2, Color(1.75, 1.8, 1.7)).duplicate() as StandardMaterial3D
 		paint.cull_mode = BaseMaterial3D.CULL_DISABLED
 		hull.material_override = paint
 	var ribs := pk.get_node_or_null("Ribs") as MeshInstance3D
@@ -394,7 +396,7 @@ static func _habitat(pk: Node3D, size: Vector3, fy: float, floor_z1: float) -> v
 			z += 0.2
 	var gm := MeshInstance3D.new()
 	gm.mesh = MeshLib.finish(g, false)
-	gm.material_override = SeaLife.textured_mat("metal_plate", "", 1.0, 0.4, 0.4)
+	gm.material_override = SeaLife.textured_mat("blue_metal_plate", "", 0.9, 0.4, 0.5)
 	pk.add_child(gm)
 	var lm := MeshInstance3D.new()
 	lm.mesh = MeshLib.finish(leaf, true)

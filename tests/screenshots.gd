@@ -398,7 +398,7 @@ func _run_creatures() -> void:
 		var f: Dictionary = SeaLife.FISH[kind]
 		var fm := MeshInstance3D.new()
 		fm.mesh = SeaLife.fish_mesh(kind)
-		fm.material_override = SeaLife.creature_mat(0, {"length": float(f.len), "amp": 0.2, "speed": 6.0, "sheen": 0.55})
+		fm.material_override = SeaLife.creature_mat(0, {"length": float(f.len), "amp": 0.2, "speed": 6.0, "sheen": 0.55, "skin": 1, "skin_scale": snappedf(float(f.len) * 0.045, 0.001)})
 		var s := 0.5 / float(f.len)  # all shown at the same size
 		fm.scale = Vector3.ONE * s
 		fm.rotation.y = PI / 2

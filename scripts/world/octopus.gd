@@ -40,6 +40,7 @@ func _ready() -> void:
 	_mat.vertex_color_use_as_albedo = true
 	_mat.roughness = 0.55
 	_mat.albedo_color = _rest_col
+	SeaLife.warty(_mat, 2.2, 7.0)
 	_mantle = Node3D.new()
 	add_child(_mantle)
 	var st := MeshLib.begin()

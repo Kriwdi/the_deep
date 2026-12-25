@@ -42,7 +42,7 @@ func _ready() -> void:
 		"manta":
 			var mi := MeshInstance3D.new()
 			mi.mesh = SeaLife.manta_mesh()
-			mi.material_override = _own(SeaLife.creature_mat(1, {"amp": 0.22, "speed": 1.6, "sheen": 0.3}), 1.6)
+			mi.material_override = _own(SeaLife.creature_mat(1, {"amp": 0.22, "speed": 1.6, "sheen": 0.3, "skin": 2, "skin_scale": 0.03}), 1.6)
 			add_child(mi)
 		"lure":
 			_build_lure()
@@ -50,7 +50,7 @@ func _ready() -> void:
 			var mi := MeshInstance3D.new()
 			mi.mesh = SeaLife.fish_mesh(kind)
 			var L: float = SeaLife.FISH[kind].len
-			mi.material_override = _own(SeaLife.creature_mat(0, {"length": L, "amp": 0.3, "speed": 5.0, "sheen": 0.45}), 5.0)
+			mi.material_override = _own(SeaLife.creature_mat(0, {"length": L, "amp": 0.3, "speed": 5.0, "sheen": 0.45, "skin": 1, "skin_scale": snappedf(L * 0.04, 0.001)}), 5.0)
 			add_child(mi)
 	_last = position
 
@@ -67,7 +67,7 @@ func _own(m: ShaderMaterial, rate: float) -> ShaderMaterial:
 func _build_lure() -> void:
 	var mi := MeshInstance3D.new()
 	mi.mesh = SeaLife.fish_mesh("lure")
-	mi.material_override = _own(SeaLife.creature_mat(0, {"length": 0.7, "amp": 0.18, "speed": 2.2, "sheen": 0.1}), 2.2)
+	mi.material_override = _own(SeaLife.creature_mat(0, {"length": 0.7, "amp": 0.18, "speed": 2.2, "sheen": 0.1, "skin": 3, "skin_scale": 0.02}), 2.2)
 	add_child(mi)
 	var stalk := MeshInstance3D.new()
 	stalk.mesh = MeshLib.cached("lure_stalk", func() -> Mesh:

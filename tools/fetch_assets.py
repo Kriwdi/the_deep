@@ -38,6 +38,11 @@ TEXTURES = [
     "dry_ground_rocks",     # dry ground with grass between stones (shore, close up)
     "coast_sand_rocks_02",  # stony beach along the waterline
     "rock_boulder_dry",     # sun-dried cliff rock above the sea
+    # v0.35: suits, the station and the safe rooms.
+    "scuba_suede",          # neoprene-like suit fabric
+    "blue_metal_plate",     # painted steel panels, lockers, cabinets
+    "herringbone_parquet",  # the lobby lounge floor
+    "interior_tiles",       # the lobby hall floor
 ]
 
 # Models (glTF, 1k textures).

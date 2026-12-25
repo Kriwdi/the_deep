@@ -45,7 +45,7 @@ func setup(rng: RandomNumberGenerator, buoy_spots: Array) -> void:
 	for i in DOLPHINS:
 		var d := MeshInstance3D.new()
 		d.mesh = dolphin_mesh()
-		d.material_override = SeaLife.creature_mat(0, {"length": 2.1, "amp": 0.12, "speed": 3.0, "sheen": 0.6})
+		d.material_override = SeaLife.creature_mat(0, {"length": 2.1, "amp": 0.12, "speed": 3.0, "sheen": 0.6, "skin": 2, "skin_scale": 0.04, "skin_bump": 0.4})
 		d.scale = Vector3.ONE * rng.randf_range(0.85, 1.05)
 		_pod_root.add_child(d)
 		if i == 0:

@@ -37,7 +37,7 @@ func _ready() -> void:
 	set_meta("scare_reach", 9.0)
 	var mi := MeshInstance3D.new()
 	mi.mesh = MeshLib.cached("reef_shark", _build)
-	_mat = SeaLife.creature_mat(0, {"length": LEN, "amp": 0.22, "speed": 2.0, "sheen": 0.14}).duplicate()
+	_mat = SeaLife.creature_mat(0, {"length": LEN, "amp": 0.22, "speed": 2.0, "sheen": 0.14, "skin": 2, "skin_scale": 0.018}).duplicate()
 	mi.material_override = _mat
 	mi.visibility_range_end = 120.0
 	add_child(mi)

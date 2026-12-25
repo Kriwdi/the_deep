@@ -2,6 +2,13 @@
 
 What exists in the game today, mapped to the GDD. Update this file with every feature.
 
+## v0.35 – skins, suits, a textured station
+
+- **Creature skins** (`creature.gdshader`, `skin` / `skin_scale` / `skin_bump`): a relief worked out in each creature's own rest space, so it moves and bends with the body and fades out with distance (no shimmer): overlapping rows of **scales** on every fish (schools and single fish), fine **shark skin** with mottling on the reef shark, manta and dolphins, **plated, leathery folds** on the moray and the leviathan, **warts** on the lure fish. The octopus has a warty normal map and mottled spots (`SeaLife.warty`).
+- **Wetsuits**: most of the suit is now black neoprene with a scanned suede nap (`scuba_suede`); the diver's colour is on the side, chest and shoulder yoke and limb panels, the vest piping and the hood crest, like a real suit, so teammates still read by colour.
+- **Dive Station**: scanned glazed floor tiles in the hall, a herringbone parquet under the lounge, painted steel (with seams and rivet lines) on the gear wall lockers and racks.
+- **Safe rooms**: the shell is painted steel panels in pale sea-blue instead of a dark diamond-plate grid; the fittings and the small greenhouse frames use the same painted steel.
+
 ## v0.34 – a proper boat, a real coast, textures, six vitals displays
 
 - **Dive boat** (`Vessels._boat_dressing`): navy rub rails, a bow pulpit with anchor and chain, cleats, fenders on lines, dive benches with cushions and upright yellow and silver tanks in holders, two wetsuits on a rail under the roof overhang, fins and masks on the deck, a coiled line, a cooler, a cabin door, framed windows, a radar dome, searchlight and horn on a white roof, an orange dinghy with an outboard, the dive flag on the mast, port/starboard/mast lights and a work light over the dive deck, the name on the transom. The hull and cabin are moulded paint with a faint mottle instead of ribbed shutter metal. All dressing is visual only (the colliders are unchanged).

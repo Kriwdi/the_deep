@@ -231,9 +231,8 @@ func _refresh_labels() -> void:
 
 func _build_hall() -> void:
 	var tiles := tile_mat()
-	var floor_m := tile_mat(Color(0.8, 0.82, 0.8), 0.6)  # big pale tiles, dry: no caustics
-	floor_m.set_shader_parameter("caustics", 0.0)
-	floor_m.set_shader_parameter("grout", 0.025)
+	# Scanned glazed floor tiles set on the diagonal (dry deck: no caustics).
+	var floor_m := Assets.surface("interior_tiles", 1.8, Color(1.08, 1.08, 1.06))
 	var wall_m := Assets.surface("painted_plaster_wall", 4.0, Color(0.95, 0.92, 0.86))
 	var steel := tex_mat("metal_plate", Color(0.36, 0.4, 0.44), 1.2, 0.5, 0.6)
 	var paint := Assets.surface("white_planks_clean", 1.6, Color(0.78, 0.62, 0.45))
@@ -821,7 +820,7 @@ func _build_gear_wall() -> void:
 				MeshLib.box_into(st, Vector3(c.x + s2, c.y + 0.05, fz), Vector3(0.08, 0.012, 0.32), fc, Basis(Vector3.UP, _rng.randf_range(-0.2, 0.2)))
 	var mi := MeshInstance3D.new()
 	mi.mesh = MeshLib.finish(st, false)
-	mi.material_override = tex_mat("metal_plate", Color.WHITE, 0.7, 0.45, 0.35)
+	mi.material_override = tex_mat("blue_metal_plate", Color.WHITE, 0.9, 0.45, 0.6)
 	_decor.add_child(mi)
 	_label(Vector3(X_MAX - 0.08, DECK_Y + 3.0, -10.0), -PI * 0.5, "lobby_sign_gear", [], 110, 0.008, Color(0.95, 0.85, 0.6))
 
@@ -1146,6 +1145,14 @@ func _build_lounge() -> void:
 	rug.position = Vector3(cx, DECK_Y + 0.012, cz)
 	rug.material_override = Assets.surface("denim_fabric", 1.2, Color(0.25, 0.48, 0.55))
 	_decor.add_child(rug)
+	# A parquet floor under the lounge, a step warmer than the tiled hall.
+	var parquet := MeshInstance3D.new()
+	var pq_mesh := PlaneMesh.new()
+	pq_mesh.size = Vector2(11.0, 9.0)
+	parquet.mesh = pq_mesh
+	parquet.position = Vector3(cx, DECK_Y + 0.006, cz)
+	parquet.material_override = Assets.surface("herringbone_parquet", 1.4, Color(1.0, 0.95, 0.9))
+	_decor.add_child(parquet)
 	var rim := MeshInstance3D.new()
 	var tm := TorusMesh.new()
 	tm.inner_radius = 0.96

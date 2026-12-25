@@ -32,7 +32,7 @@ func _ready() -> void:
 	mm.instance_count = count
 	multimesh = mm
 	var L: float = SeaLife.FISH[kind].len
-	material_override = SeaLife.creature_mat(0, {"length": L, "amp": 0.35, "speed": 9.0, "use_custom": true, "custom_beat": true, "sheen": 0.55})
+	material_override = SeaLife.creature_mat(0, {"length": L, "amp": 0.35, "speed": 9.0, "use_custom": true, "custom_beat": true, "sheen": 0.55, "skin": 1, "skin_scale": snappedf(L * 0.045, 0.001)})
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for i in count:
 		_offsets.append(Vector3(rng.randf_range(-1.4, 1.4), rng.randf_range(-1.0, 1.0), rng.randf_range(-1.5, 1.5)))

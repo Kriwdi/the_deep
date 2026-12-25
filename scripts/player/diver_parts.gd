@@ -16,8 +16,14 @@ const UP := Basis(Vector3.RIGHT, -PI / 2)
 
 
 static func material() -> ShaderMaterial:
-	# Fabric weave (scanned, CC0) gives the suits a real neoprene-like surface.
-	return SeaLife.textured_mat("denim_fabric", "", 0.09, 0.55, 0.35)
+	# Scanned scuba suede (CC0): a fine neoprene nap on the suits.
+	return SeaLife.textured_mat("scuba_suede", "", 0.22, 0.62, 0.5)
+
+
+## Most of a real wetsuit is black neoprene; the diver's colour goes on
+## the side, shoulder and limb panels (and the vest piping, hood crest).
+static func _neo(suit: Color) -> Color:
+	return Color(0.07, 0.075, 0.085).lerp(suit, 0.16)
 
 
 static func _key(name: String, c: Color, extra: Variant = 0) -> String:
@@ -29,16 +35,19 @@ static func _key(name: String, c: Color, extra: Variant = 0) -> String:
 static func torso(suit: Color) -> Mesh:
 	return MeshLib.cached(_key("torso", suit), func() -> Mesh:
 		var st := MeshLib.begin()
-		var dark := suit.darkened(0.45)
+		var dark := suit  # colour panels
+		var base := _neo(suit)  # charcoal neoprene, a hint of the colour
 		var secs := [[-0.36, 0.0, 0.14, 0.11], [-0.3, 0.0, 0.2, 0.15], [-0.15, 0.0, 0.215, 0.16],
 				[0.0, 0.0, 0.2, 0.15], [0.15, 0.01, 0.23, 0.16], [0.3, 0.01, 0.255, 0.165],
 				[0.42, 0.0, 0.245, 0.15], [0.49, 0.0, 0.16, 0.115], [0.56, 0.0, 0.075, 0.07]]
 		MeshLib.loft_into(st, secs, 20, func(t: float, a: float, _p: Vector3) -> Color:
-			var c := suit
+			var c := base
 			if absf(cos(a)) > 0.86:  # side panels
 				c = dark
-			if t < 0.14:  # seat panel
+			if t > 0.66 and t < 0.76:  # chest and shoulder yoke in colour
 				c = dark
+			if t < 0.14:  # seat panel
+				c = base.darkened(0.3)
 			if t > 0.86:  # collar
 				c = BLACK
 			if sin(a) > 0.985 and t > 0.35:  # front zip
@@ -58,7 +67,7 @@ static func vest(suit: Color) -> Mesh:
 			if t < 0.15 or t > 0.9:
 				return suit  # piping
 			if sin(a) > 0.82:  # open front shows the suit
-				return suit.darkened(0.1)
+				return _neo(suit)
 			return BLACK, Transform3D(UP, Vector3.ZERO))
 		# Side pockets with flaps and buckles.
 		for sx in [-1.0, 1.0]:
@@ -196,7 +205,8 @@ static func thigh(suit: Color, side: float) -> Mesh:
 	return MeshLib.cached(_key("thigh", suit, side), func() -> Mesh:
 		var st := MeshLib.begin()
 		var hd := MeshLib.begin()
-		var dark := suit.darkened(0.45)
+		var dark := suit  # colour panels
+		var base := _neo(suit)  # charcoal neoprene, a hint of the colour
 		_limb(st, [[-0.04, 0.0, 0.09, 0.09], [0.02, 0.0, 0.11, 0.115], [0.14, 0.0, 0.112, 0.115],
 				[0.3, 0.0, 0.088, 0.093], [0.42, 0.0, 0.074, 0.078]], 14,
 				func(t: float, a: float, _p: Vector3) -> Color:
@@ -206,8 +216,8 @@ static func thigh(suit: Color, side: float) -> Mesh:
 					if absf(ca - 0.8) < 0.07 or absf(cos(a + 0.4)) < 0.05:
 						return suit.darkened(0.6)  # stitched seams
 					if t > 0.82 and sin(a) < -0.3:
-						return suit.lightened(0.08)  # knee flex zone
-					return suit)
+						return base.lightened(0.08)  # knee flex zone
+					return base)
 		# Thigh pocket on the outer left leg.
 		if side < 0.0:
 			MeshLib.box_into(hd, Vector3(-0.112, -0.16, 0.0), Vector3(0.012, 0.07, 0.05), dark)
@@ -225,7 +235,8 @@ static func thigh(suit: Color, side: float) -> Mesh:
 static func shin(suit: Color) -> Mesh:
 	return MeshLib.cached(_key("shin", suit), func() -> Mesh:
 		var st := MeshLib.begin()
-		var dark := suit.darkened(0.45)
+		var dark := suit  # colour panels
+		var base := _neo(suit)  # charcoal neoprene, a hint of the colour
 		_limb(st, [[-0.05, 0.0, 0.075, 0.075], [0.0, 0.0, 0.085, 0.09], [0.07, 0.015, 0.086, 0.1],
 				[0.22, 0.01, 0.07, 0.08], [0.34, 0.0, 0.056, 0.06], [0.38, 0.0, 0.052, 0.055]], 14,
 				func(t: float, a: float, _p: Vector3) -> Color:
@@ -237,7 +248,7 @@ static func shin(suit: Color) -> Mesh:
 						return suit.darkened(0.6)  # side seam
 					if t > 0.85:
 						return dark
-					return suit)
+					return base)
 		return MeshLib.finish(st))
 
 
@@ -275,20 +286,22 @@ static func fin(suit: Color) -> Mesh:
 static func upper_arm(suit: Color, side: float) -> Mesh:
 	return MeshLib.cached(_key("uarm", suit, side), func() -> Mesh:
 		var st := MeshLib.begin()
-		var dark := suit.darkened(0.45)
+		var dark := suit  # colour panels
+		var base := _neo(suit)  # charcoal neoprene, a hint of the colour
 		_limb(st, [[-0.06, 0.0, 0.07, 0.07], [0.0, 0.0, 0.088, 0.088], [0.08, 0.0, 0.082, 0.08],
 				[0.24, 0.0, 0.068, 0.066], [0.31, 0.0, 0.062, 0.06]], 14,
 				func(_t: float, a: float, _p: Vector3) -> Color:
 					if cos(a) * side > 0.8:
 						return dark
-					return suit)
+					return base)
 		return MeshLib.finish(st))
 
 
 static func forearm(suit: Color, side: float, gear: bool, hand := true) -> Mesh:
 	return MeshLib.cached(_key("farm", suit, "%s%s%s" % [side, gear, hand]), func() -> Mesh:
 		var st := MeshLib.begin()
-		var dark := suit.darkened(0.45)
+		var dark := suit  # colour panels
+		var base := _neo(suit)  # charcoal neoprene, a hint of the colour
 		_limb(st, [[-0.04, 0.0, 0.058, 0.058], [0.02, 0.0, 0.064, 0.062], [0.1, 0.0, 0.064, 0.058],
 				[0.22, 0.0, 0.05, 0.046], [0.27, 0.0, 0.046, 0.042]], 14,
 				func(t: float, a: float, _p: Vector3) -> Color:
@@ -296,7 +309,7 @@ static func forearm(suit: Color, side: float, gear: bool, hand := true) -> Mesh:
 						return dark  # cuff seal
 					if cos(a) * side > 0.8:
 						return dark
-					return suit)
+					return base)
 		if hand:
 			glove_into(st, Vector3(0, -0.29, 0), side, suit)
 		if gear:  # dive computer strap on the wrist
@@ -364,7 +377,8 @@ static func glove(suit: Color, side: float) -> Mesh:
 static func fp_segment(suit: Color, length: float, r0: float, r1: float, cuff: bool) -> Mesh:
 	return MeshLib.cached(_key("fpseg", suit, "%s%s" % [length, cuff]), func() -> Mesh:
 		var st := MeshLib.begin()
-		var dark := suit.darkened(0.45)
+		var dark := suit  # colour panels
+		var base := _neo(suit)  # charcoal neoprene, a hint of the colour
 		var h := length * 0.5
 		var secs := [[-0.04, 0.0, r0 * 0.8, r0 * 0.8], [0.0, 0.0, r0, r0], [length * 0.35, 0.0, lerpf(r0, r1, 0.3) * 1.04, lerpf(r0, r1, 0.3)],
 				[length, 0.0, r1, r1], [length + 0.03, 0.0, r1 * 0.9, r1 * 0.9]]
@@ -373,5 +387,5 @@ static func fp_segment(suit: Color, length: float, r0: float, r1: float, cuff: b
 				return dark
 			if absf(cos(a)) > 0.85:
 				return dark  # side seam panels
-			return suit, Transform3D(DOWN, Vector3(0, h, 0)))
+			return base, Transform3D(DOWN, Vector3(0, h, 0)))
 		return MeshLib.finish(st))

@@ -46,6 +46,50 @@ static func creature_mat(mode: int, params: Dictionary = {}) -> ShaderMaterial:
 	return m
 
 
+static var _wart_tex: NoiseTexture2D
+static var _spot_tex: NoiseTexture2D
+
+
+## Warty, bumpy skin on a StandardMaterial3D (octopus, squid): a cellular
+## noise normal map, projected on all sides in the object's own space.
+static func warty(m: StandardMaterial3D, strength: float = 1.0, uv_scale: float = 9.0) -> void:
+	if _wart_tex == null:
+		var n := FastNoiseLite.new()
+		n.noise_type = FastNoiseLite.TYPE_CELLULAR
+		n.frequency = 0.06
+		n.cellular_return_type = FastNoiseLite.RETURN_DISTANCE
+		_wart_tex = NoiseTexture2D.new()
+		_wart_tex.width = 256
+		_wart_tex.height = 256
+		_wart_tex.seamless = true
+		_wart_tex.as_normal_map = true
+		_wart_tex.bump_strength = 6.0
+		_wart_tex.noise = n
+	if _spot_tex == null:
+		# Mottled spots in the skin colour (multiplied in, 0.7–1.05).
+		var sn := FastNoiseLite.new()
+		sn.noise_type = FastNoiseLite.TYPE_CELLULAR
+		sn.frequency = 0.03
+		sn.cellular_return_type = FastNoiseLite.RETURN_CELL_VALUE
+		var ramp := Gradient.new()
+		ramp.set_color(0, Color(0.68, 0.64, 0.62))
+		ramp.set_color(1, Color(1.05, 1.03, 1.0))
+		_spot_tex = NoiseTexture2D.new()
+		_spot_tex.width = 256
+		_spot_tex.height = 256
+		_spot_tex.seamless = true
+		_spot_tex.color_ramp = ramp
+		_spot_tex.noise = sn
+	m.detail_enabled = true
+	m.detail_blend_mode = BaseMaterial3D.BLEND_MODE_MUL
+	m.detail_albedo = _spot_tex
+	m.normal_enabled = true
+	m.normal_texture = _wart_tex
+	m.normal_scale = strength
+	m.uv1_triplanar = true
+	m.uv1_scale = Vector3.ONE * uv_scale
+
+
 ## World shader with vertex colours: reef growth gets caustics and detail.
 static func reef_mat(detail: float = 0.5) -> ShaderMaterial:
 	if detail >= 0.3:
@@ -161,7 +205,10 @@ static func fish_mesh(kind: String) -> ArrayMesh:
 			MeshLib.sphere_into(st, Vector3(sx * ew, eh, ez), Vector3.ONE * er, Color(0.85, 0.65, 0.2), 8, 5)
 			MeshLib.sphere_into(st, Vector3(sx * (ew + er * 0.45), eh, ez - er * 0.1), Vector3.ONE * er * 0.62, Color(0.01, 0.01, 0.01), 7, 4)
 		var mesh := MeshLib.finish(st, true)
-		# Fins: a separate flat-shaded surface (double sided).
+		# Fins: a separate flat-shaded surface (double sided). Alpha 0 in
+		# their vertex colour tells the creature shader to leave the scale
+		# relief off them.
+		fin.a = 0.0
 		var fs := MeshLib.begin()
 		var zt: float = -L * 0.5 + body_len
 		var th: float = f.h * 1.1

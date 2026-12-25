@@ -27,7 +27,7 @@ func _ready() -> void:
 	_body = MeshInstance3D.new()
 	_body.mesh = MeshLib.cached("leviathan3", _build.bind(length))
 	# Its own copy: the body curves into its endless circle.
-	_body.material_override = SeaLife.creature_mat(0, {"length": length, "amp": 1.2, "speed": 0.7, "sheen": 0.14, "glow": 2.4}).duplicate()
+	_body.material_override = SeaLife.creature_mat(0, {"length": length, "amp": 1.2, "speed": 0.7, "sheen": 0.14, "glow": 2.4, "skin": 4, "skin_scale": 0.3}).duplicate()
 	(_body.material_override as ShaderMaterial).set_shader_parameter("bend", 0.12)
 	_body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_body)

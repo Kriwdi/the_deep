@@ -28,8 +28,8 @@ func _ready() -> void:
 	_build_lair()
 	_eel = Node3D.new()
 	add_child(_eel)
-	var body_mat := SeaLife.creature_mat(0, {"length": BODY_LEN, "amp": 0.05, "speed": 2.2, "sheen": 0.45})
-	var head_mat := SeaLife.creature_mat(0, {"length": BODY_LEN, "amp": 0.0, "sheen": 0.45})
+	var body_mat := SeaLife.creature_mat(0, {"length": BODY_LEN, "amp": 0.05, "speed": 2.2, "sheen": 0.45, "skin": 4, "skin_scale": 0.03, "skin_bump": 0.6})
+	var head_mat := SeaLife.creature_mat(0, {"length": BODY_LEN, "amp": 0.0, "sheen": 0.45, "skin": 4, "skin_scale": 0.03, "skin_bump": 0.6})
 	var body := MeshInstance3D.new()
 	body.mesh = MeshLib.cached("moray5_body", _build_body)
 	body.material_override = body_mat

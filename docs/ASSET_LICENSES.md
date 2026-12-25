@@ -68,6 +68,10 @@ Downloaded by `tools/fetch_assets.py` (1k textures, glTF models, one 2k HDRI); t
 | Dry Ground Rocks (`dry_ground_rocks`, texture) | [Poly Haven](https://polyhaven.com/a/dry_ground_rocks) – Rob Tuytel | CC0 1.0 |
 | Coast Sand Rocks 02 (`coast_sand_rocks_02`, texture) | [Poly Haven](https://polyhaven.com/a/coast_sand_rocks_02) – Rob Tuytel | CC0 1.0 |
 | Rock Boulder Dry (`rock_boulder_dry`, texture) | [Poly Haven](https://polyhaven.com/a/rock_boulder_dry) – Dimitrios Savva, Rico Cilliers | CC0 1.0 |
+| Scuba Suede (`scuba_suede`, texture) | [Poly Haven](https://polyhaven.com/a/scuba_suede) – Rico Cilliers, colormass | CC0 1.0 |
+| Blue Metal Plate (`blue_metal_plate`, texture) | [Poly Haven](https://polyhaven.com/a/blue_metal_plate) – Rob Tuytel | CC0 1.0 |
+| Herringbone Parquet (`herringbone_parquet`, texture) | [Poly Haven](https://polyhaven.com/a/herringbone_parquet) – Jenelle van Heerden, Sergej Majboroda | CC0 1.0 |
+| Interior Tiles (`interior_tiles`, texture) | [Poly Haven](https://polyhaven.com/a/interior_tiles) – Charlotte Baglioni | CC0 1.0 |
 | Sofa 01 (`Sofa_01`, model) | [Poly Haven](https://polyhaven.com/a/Sofa_01) – Kirill Sannikov | CC0 1.0 |
 | Arm Chair 01 (`ArmChair_01`, model) | [Poly Haven](https://polyhaven.com/a/ArmChair_01) – Kirill Sannikov | CC0 1.0 |
 | Coffee Table 01 (`CoffeeTable_01`, model) | [Poly Haven](https://polyhaven.com/a/CoffeeTable_01) – Fernando Quinn | CC0 1.0 |
