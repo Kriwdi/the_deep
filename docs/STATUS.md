@@ -2,6 +2,12 @@
 
 What exists in the game today, mapped to the GDD. Update this file with every feature.
 
+## v0.36 – rust, timber and better kit
+
+- **Rust that runs** (`world.gdshader` `streaks`, `SeaLife.textured_mat(..., rust, rust_tile)`): the dark drips of a scanned rust-streaked plate run down the side faces of painted steel and turn the paint rust brown, heavier in big patches; tops stay clean. On the wreck hulls, the containers, the deep cargo, the abyss landers and rigs, the mine gear, the zone 2 pipeline and the zone detail scrap. Never on wood.
+- **Mine timbers** use a scanned weathered rough wood instead of deck planks.
+- **Items**: the gold coins are struck — a raised rim, a ring of beads, a wave crest and three stars in relief (normal map drawn in code), a reeded edge, worn smooth in places. The loot bag is real hessian sacking. The dive scooter has tail fins, a chrome lamp bezel, rubber grips and flank chevrons. The sonar seeker has a rubber bumper, a back screen with a sweep line and a lanyard loop. The oxygen bottle is a deeper yellow with a visible green band.
+
 ## v0.35 – skins, suits, a textured station
 
 - **Creature skins** (`creature.gdshader`, `skin` / `skin_scale` / `skin_bump`): a relief worked out in each creature's own rest space, so it moves and bends with the body and fades out with distance (no shimmer): overlapping rows of **scales** on every fish (schools and single fish), fine **shark skin** with mottling on the reef shark, manta and dolphins, **plated, leathery folds** on the moray and the leviathan, **warts** on the lure fish. The octopus has a warty normal map and mottled spots (`SeaLife.warty`).

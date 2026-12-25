@@ -75,6 +75,8 @@ func _ready() -> void:
 		_run_hatch()
 	elif args.size() > 1 and args[1] == "bubbles":
 		_run_bubbles()
+	elif args.size() > 2 and args[1] == "v36":
+		_run_v36(args[2])
 	elif args.size() > 2 and args[1] == "world":
 		_run_world(args[2])
 	else:
@@ -2141,4 +2143,114 @@ func _run_world(w: String) -> void:
 			(target as FlashAnemone)._charge = 0.9
 		await frames(2)
 		await shot("W3_%s_%s" % [w, e[0]], 1)
+	get_tree().quit()
+
+
+## v0.36 review: the items in daylight on the boat, or close-ups of the
+## textured structures of a classic zone (stage 2-5), lit by a work lamp.
+func _run_v36(what: String) -> void:
+	await frames(10)
+	if what != "items":
+		var stage := int(what)
+		GameState.settings["start_zone"] = stage
+		GameState.settings["route_picks"] = {str(stage): Biome.CLASSIC.get(stage, "city")}
+	main._start_solo(false)
+	GameState.settings["start_zone"] = 1
+	GameState.settings["route_picks"] = {}
+	await frames(40)
+	var dv: Dive = main.dive
+	var d: Diver = dv.local_diver
+	var z := dv.zone
+	_clear_murk(dv)
+	dv.hud._help.visible = false
+	var cam := Camera3D.new()
+	cam.far = 400.0
+	cam.fov = 50.0
+	z.add_child(cam)
+	cam.current = true
+	if what == "items":
+		var boat := z.boat_node
+		d.global_position = boat.to_global(Vector3(0, 2, -3))
+		# A clean backdrop: in the air off the side of the boat, looking out
+		# to sea, the items floating in two rows in front of the lens.
+		cam.global_position = boat.to_global(Vector3(9.0, 3.0, 0.0))
+		cam.look_at(boat.to_global(Vector3(30.0, 2.0, 0.0)), Vector3.UP)
+		var cb := cam.global_transform.basis
+		var kinds := Pickup.DEFS.keys()
+		var shelf := Node3D.new()
+		z.add_child(shelf)
+		for k in kinds.size():
+			var v := Pickup.build_visual(kinds[k])
+			shelf.add_child(v)
+			var row := k / 7
+			v.global_position = cam.global_position + cb * Vector3(-1.05 + (k % 7) * 0.35, 0.2 - row * 0.42, -2.3)
+			v.scale = Vector3.ONE * 0.6
+			v.rotation = Vector3(0.35, 0.5 + k * 0.7, 0.1)
+		await frames(30)
+		await shot("I0_all_items", 1)
+		var home := cam.global_transform
+		for k in ["coin", "lootbag", "scooter", "seeker", "oxygen", "cell"]:
+			var v: Node3D = shelf.get_child(kinds.find(k))
+			cam.global_transform = home
+			cam.global_position = v.global_position + cb * Vector3(0.0, 0.08, 0.5 if k != "coin" else 0.22)
+			await frames(8)
+			await shot("I1_" + k, 1)
+		get_tree().quit()
+		return
+	d.set_flashlight(true)
+	var lamp := OmniLight3D.new()
+	lamp.omni_range = 30.0
+	lamp.light_energy = 1.4
+	lamp.position = Vector3(1.5, 1.0, 0)
+	cam.add_child(lamp)
+	var picks := []
+	for n in z.find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		var sm := mi.material_override as ShaderMaterial
+		if sm == null or not sm.get_shader_parameter("use_tex"):
+			continue
+		var stv: Variant = sm.get_shader_parameter("streaks")
+		if stv == null or float(stv) <= 0.0:
+			continue
+		# Single objects (containers, rigs, wreck halves), not merged sets.
+		if mi.mesh.get_aabb().size.length() > 60.0:
+			continue
+		picks.append(mi)
+	print("textured structures: ", picks.size())
+	# Biggest first: hulls and rigs before scraps.
+	picks.sort_custom(func(a: MeshInstance3D, b: MeshInstance3D) -> bool:
+		return a.mesh.get_aabb().size.length() > b.mesh.get_aabb().size.length())
+	var shots := 0
+	var seen := {}
+	for i in picks.size():
+		var mi: MeshInstance3D = picks[i]
+		if seen.has(mi.mesh):
+			continue
+		seen[mi.mesh] = true
+		var bb := mi.global_transform * mi.mesh.get_aabb()
+		var c := bb.get_center()
+		var r := clampf(bb.size.length() * 0.5, 4.0, 18.0)
+		var best := Vector3.INF
+		for rr: float in [r, r * 0.6, 4.0, 2.5]:
+			for hy: float in [rr * 0.25, 1.0, 0.0]:
+				for k in 12:
+					var a := TAU * k / 12.0
+					var q := c + Vector3(cos(a) * rr, hy, sin(a) * rr)
+					if q.y > z.floor_height(q.x, q.z) + 0.6 and q.y < z.roof_height(q.x, q.z) - 0.6:
+						best = q
+						break
+				if best != Vector3.INF:
+					break
+			if best != Vector3.INF:
+				break
+		if best == Vector3.INF:
+			continue
+		cam.global_position = best
+		cam.look_at(c, Vector3.UP)
+		d.global_position = best + Vector3(0, -1.5, 0)
+		await frames(12)
+		await shot("Z%s_%d" % [what, shots], 1)
+		shots += 1
+		if shots >= 6:
+			break
 	get_tree().quit()

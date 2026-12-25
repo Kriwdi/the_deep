@@ -27,6 +27,9 @@ TEXTURES = [
     "painted_metal_shutter",  # boat hull and cabin
     "concrete_wall_008",  # station structure
     "denim_fabric",       # weave detail on the dive suits
+    "hessian_230",        # the loot bag's sacking
+    "rusty_painted_metal",  # flaking paint on wreck hulls and containers
+    "rough_wood",         # old mine timbers
     "aerial_grass_rock",  # dry grass and rock on the land above the sea
     "seaworn_sandstone_brick",  # the lost city's walls and buildings
     "large_sandstone_blocks",   # the lost city's plazas and steps

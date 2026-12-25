@@ -404,6 +404,9 @@ func _run() -> void:
 		var sm := (skin_schools[0] as GeometryInstance3D).material_override as ShaderMaterial
 		check(sm != null and int(sm.get_shader_parameter("skin")) == 1, "fish schools have scaled skin")
 	check(DiverParts._neo(Color(1, 0.4, 0.1)).get_luminance() < 0.25, "wetsuits are mostly dark neoprene")
+	# v0.36: wreck steel carries rust streaks; coins are struck.
+	check(float(Wrecks.material().get_shader_parameter("streaks")) > 0.0, "wreck steel has rust streaks")
+	check(Pickup.coin_material().normal_texture != null, "coins have a struck relief")
 	# A dropped heavy item sinks; a light one hovers.
 	var sinker := Pickup.new()
 	sinker.kind = "oxygen"

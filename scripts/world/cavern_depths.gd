@@ -47,7 +47,7 @@ func _ceil(x: float, zz: float) -> float:
 
 
 static func timber_mat() -> Material:
-	return SeaLife.textured_mat("rusty_metal_02", "wood_floor_deck", 0.6, 0.75, 0.85)
+	return SeaLife.textured_mat("rusty_metal_02", "rough_wood", 0.6, 0.75, 0.85, 0.6, 1.8)
 
 
 func _add_mesh(st: SurfaceTool, mat: Material, range_end: float = 0.0, parent: Node = null) -> MeshInstance3D:
@@ -242,7 +242,7 @@ func _ore_cart(p: Vector3, yaw: float, tipped: bool, items: Array = []) -> void:
 					Vector3.ONE * rng.randf_range(0.14, 0.24), Color(0.3, 0.28, 0.27), 5, 3)
 	var mi := MeshInstance3D.new()
 	mi.mesh = MeshLib.finish(st, false)
-	mi.material_override = SeaLife.textured_mat("rusty_metal_02", "", 0.5, 0.6, 0.9)
+	mi.material_override = SeaLife.textured_mat("rusty_metal_02", "", 0.5, 0.6, 0.9, 0.7, 1.8)
 	mi.visibility_range_end = 90.0
 	root.add_child(mi)
 	var body := StaticBody3D.new()

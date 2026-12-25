@@ -108,8 +108,9 @@ static func reef_mat(detail: float = 0.5) -> ShaderMaterial:
 
 
 ## World shader with vertex colours plus scanned texture detail.
-static func textured_mat(paint: String, wood: String = "", tile: float = 1.5, roughness: float = 0.6, strength: float = 0.8) -> ShaderMaterial:
-	var key := "tex|%s|%s|%s|%s|%s" % [paint, wood, tile, roughness, strength]
+static func textured_mat(paint: String, wood: String = "", tile: float = 1.5, roughness: float = 0.6, strength: float = 0.8,
+		rust: float = 0.0, rust_tile: float = 2.5) -> ShaderMaterial:
+	var key := "tex|%s|%s|%s|%s|%s|%s|%s" % [paint, wood, tile, roughness, strength, rust, rust_tile]
 	if _mats.has(key):
 		return _mats[key]
 	var m := ShaderMaterial.new()
@@ -123,6 +124,10 @@ static func textured_mat(paint: String, wood: String = "", tile: float = 1.5, ro
 	m.set_shader_parameter("tex_n", Assets.tex(paint, "nor_gl"))
 	m.set_shader_parameter("tex_tile", tile)
 	m.set_shader_parameter("tex_strength", strength)
+	if rust > 0.0:
+		m.set_shader_parameter("streaks", rust)
+		m.set_shader_parameter("streak_tile", rust_tile)
+		m.set_shader_parameter("streak_a", Assets.tex("rusty_painted_metal", "diffuse"))
 	if wood != "":
 		m.set_shader_parameter("wood_by_color", true)
 		m.set_shader_parameter("wood_a", Assets.tex(wood, "diffuse"))

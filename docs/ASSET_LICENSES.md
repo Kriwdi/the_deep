@@ -72,6 +72,9 @@ Downloaded by `tools/fetch_assets.py` (1k textures, glTF models, one 2k HDRI); t
 | Blue Metal Plate (`blue_metal_plate`, texture) | [Poly Haven](https://polyhaven.com/a/blue_metal_plate) – Rob Tuytel | CC0 1.0 |
 | Herringbone Parquet (`herringbone_parquet`, texture) | [Poly Haven](https://polyhaven.com/a/herringbone_parquet) – Jenelle van Heerden, Sergej Majboroda | CC0 1.0 |
 | Interior Tiles (`interior_tiles`, texture) | [Poly Haven](https://polyhaven.com/a/interior_tiles) – Charlotte Baglioni | CC0 1.0 |
+| Hessian 230 (`hessian_230`, texture) | [Poly Haven](https://polyhaven.com/a/hessian_230) – Rico Cilliers, colormass | CC0 1.0 |
+| Rusty Painted Metal (`rusty_painted_metal`, texture) | [Poly Haven](https://polyhaven.com/a/rusty_painted_metal) – Amal Kumar | CC0 1.0 |
+| Rough Wood (`rough_wood`, texture) | [Poly Haven](https://polyhaven.com/a/rough_wood) – Rob Tuytel | CC0 1.0 |
 | Sofa 01 (`Sofa_01`, model) | [Poly Haven](https://polyhaven.com/a/Sofa_01) – Kirill Sannikov | CC0 1.0 |
 | Arm Chair 01 (`ArmChair_01`, model) | [Poly Haven](https://polyhaven.com/a/ArmChair_01) – Kirill Sannikov | CC0 1.0 |
 | Coffee Table 01 (`CoffeeTable_01`, model) | [Poly Haven](https://polyhaven.com/a/CoffeeTable_01) – Fernando Quinn | CC0 1.0 |

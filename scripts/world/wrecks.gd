@@ -11,7 +11,7 @@ const PAINTS := [Color(0.62, 0.2, 0.16), Color(0.2, 0.3, 0.45), Color(0.22, 0.38
 
 
 static func material() -> ShaderMaterial:
-	return SeaLife.textured_mat("rusty_metal_02", "", 0.45, 0.6, 0.85)
+	return SeaLife.textured_mat("rusty_metal_02", "", 0.45, 0.6, 0.85, 0.9, 3.2)
 
 
 static func _noise(seed_value: int, freq: float) -> FastNoiseLite:
@@ -342,7 +342,7 @@ static func container(paint: Color, open: bool) -> StaticBody3D:
 	body.set_meta("container", true)
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
-	mi.material_override = SeaLife.textured_mat("painted_metal_shutter", "", 0.9, 0.6, 0.75)
+	mi.material_override = SeaLife.textured_mat("painted_metal_shutter", "", 0.9, 0.6, 0.75, 0.8, 2.0)
 	mi.visibility_range_end = 160.0
 	body.add_child(mi)
 	var cs := CollisionShape3D.new()

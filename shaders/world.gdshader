@@ -27,6 +27,12 @@ uniform sampler2D grime_a : source_color, filter_linear_mipmap_anisotropic, repe
 uniform sampler2D grime_n : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D grime_r : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float tex_strength = 0.8;
+// Rust runs over any paint (wrecks, containers, mine gear): the dark drips
+// of a scanned rust-streaked plate, on side faces only, darkening the paint
+// to rust brown wherever the scan is dark.
+uniform float streaks = 0.0;
+uniform float streak_tile = 2.5;
+uniform sampler2D streak_a : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 global uniform float caustic_strength;
 varying vec3 opos;
 varying vec3 onorm;
@@ -144,20 +150,35 @@ void fragment() {
 	vec3 grad = sign(det) * (dFdx(hb) * r1 + dFdy(hb) * r2);
 	NORMAL = normalize(abs(det) * NORMAL - grad);
 
+	float rough = roughness;
 	if (use_tex) {
 		vec3 on = normalize(onorm);
 		vec4 d = tri_detail(tex_a, tex_n, opos, on);
+		bool is_wood = false;
 		if (wood_by_color && base.r > base.b * 1.35 && base.r > 0.25) {
 			vec4 dw = tri_detail(wood_a, wood_n, opos * vec3(1.0, 1.0, 0.35), on);
 			col = base * mix(1.0, dw.x * 2.0, tex_strength);
 			d.yzw = dw.yzw;
+			is_wood = true;
 		} else {
 			col = base * mix(1.0, d.x * 1.9, tex_strength * 0.6);
+		}
+		if (streaks > 0.0 && !is_wood) {
+			vec3 sp = opos / streak_tile;
+			vec2 sw = abs(on.xz) + 1e-4;
+			sw /= (sw.x + sw.y);
+			float sr = texture(streak_a, sp.zy).r * sw.x + texture(streak_a, sp.xy).r * sw.y;
+			float side = 1.0 - smoothstep(0.55, 0.85, abs(on.y));
+			// Big patches decide where the paint has given up.
+			float patch = smoothstep(0.32, 0.62, fbm(wpos * 0.18 + 3.0));
+			float m = smoothstep(0.15, 0.04, sr) * side * mix(0.45, 1.0, patch) * streaks;
+			vec3 rust = vec3(0.3, 0.15, 0.07) * (0.55 + sr * 3.0);
+			col = mix(col, rust, clamp(m, 0.0, 1.0));
+			rough = mix(rough, 0.95, m);
 		}
 		vec3 wn = normalize((MODEL_MATRIX * vec4(d.yzw, 0.0)).xyz);
 		NORMAL = normalize((VIEW_MATRIX * vec4(wn, 0.0)).xyz);
 	}
-	float rough = roughness;
 	if (grime > 0.0 && !use_tex) {
 		vec3 gw = pow(abs(wnorm), vec3(4.0));
 		gw /= (gw.x + gw.y + gw.z);

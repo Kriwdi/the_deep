@@ -100,7 +100,7 @@ func _descent_sphere() -> void:
 	if rf < INF:
 		top = rf - fl.y + 2.0
 	MeshLib.tube_into(st, [ctr + Vector3(0.6, 1.5, 0.4), Vector3(0.6, top, 0.4)], [0.04, 0.04], 4, Color(0.2, 0.2, 0.2))
-	_add_mesh(st, SeaLife.textured_mat("painted_metal_shutter", "", 0.5, 0.4, 0.4), 0.0, root)
+	_add_mesh(st, SeaLife.textured_mat("painted_metal_shutter", "", 0.5, 0.4, 0.4, 0.55, 2.2), 0.0, root)
 	var body := StaticBody3D.new()
 	var cs := CollisionShape3D.new()
 	var sph := SphereShape3D.new()
@@ -188,7 +188,7 @@ func _lost_submersible() -> void:
 	for sx: float in [-1.0, 1.0]:
 		MeshLib.tube_into(st, [Vector3(sx * 0.9, -1.4, -2.4), Vector3(sx * 0.9, -1.4, 2.4)], [0.1, 0.1], 6, Color(0.3, 0.3, 0.32))
 	MeshLib.tube_into(st, [Vector3(0, 0, 3.1), Vector3(0, 0, 3.7)], [0.45, 0.3], 10, Color(0.3, 0.3, 0.32))
-	_add_mesh(st, SeaLife.textured_mat("painted_metal_shutter", "", 0.5, 0.4, 0.45), 0.0, root)
+	_add_mesh(st, SeaLife.textured_mat("painted_metal_shutter", "", 0.5, 0.4, 0.45, 0.55, 2.2), 0.0, root)
 	var body := StaticBody3D.new()
 	var cs := CollisionShape3D.new()
 	var cap := CapsuleShape3D.new()

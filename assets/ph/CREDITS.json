@@ -241,6 +241,16 @@
   "source": "https://polyhaven.com/a/herringbone_parquet",
   "type": "texture"
  },
+ "hessian_230": {
+  "authors": [
+   "Rico Cilliers",
+   "colormass"
+  ],
+  "license": "CC0 1.0",
+  "name": "Hessian 230",
+  "source": "https://polyhaven.com/a/hessian_230",
+  "type": "texture"
+ },
  "interior_tiles": {
   "authors": [
    "Charlotte Baglioni"
@@ -530,6 +540,15 @@
   "source": "https://polyhaven.com/a/rock_moss_set_02",
   "type": "model"
  },
+ "rough_wood": {
+  "authors": [
+   "Rob Tuytel"
+  ],
+  "license": "CC0 1.0",
+  "name": "Rough Wood",
+  "source": "https://polyhaven.com/a/rough_wood",
+  "type": "texture"
+ },
  "rubber_duck_toy": {
   "authors": [
    "Plat251"
@@ -546,6 +565,15 @@
   "license": "CC0 1.0",
   "name": "Rusty Metal 02",
   "source": "https://polyhaven.com/a/rusty_metal_02",
+  "type": "texture"
+ },
+ "rusty_painted_metal": {
+  "authors": [
+   "Amal Kumar"
+  ],
+  "license": "CC0 1.0",
+  "name": "Rusty Painted Metal",
+  "source": "https://polyhaven.com/a/rusty_painted_metal",
   "type": "texture"
  },
  "scuba_suede": {

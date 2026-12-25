@@ -262,7 +262,7 @@ func _wall_glow() -> void:
 
 ## Zone 1: a lost anchor with its chain, or a pair of old fish traps.
 func _reef_scene(p: Vector3, along: Vector3, side: float) -> void:
-	var rust := SeaLife.textured_mat("rusty_metal_02", "", 0.6, 0.7, 0.8)
+	var rust := SeaLife.textured_mat("rusty_metal_02", "", 0.6, 0.7, 0.8, 0.6, 2.0)
 	var st := MeshLib.begin()
 	var yaw := rng.randf() * TAU
 	var b := Basis(Vector3.UP, yaw)

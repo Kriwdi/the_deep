@@ -183,7 +183,7 @@ func _wrecks() -> void:
 func _flush_wrecks(growth: SurfaceTool, fins: SurfaceTool, cargo: SurfaceTool) -> void:
 	_add(growth, SeaLife.reef_mat(0.35), 80.0)
 	_add(fins, SeaLife.reef_mat(0.2), 60.0)
-	_add(cargo, SeaLife.textured_mat("painted_metal_shutter", "", 0.6, 0.65, 0.6), 70.0)
+	_add(cargo, SeaLife.textured_mat("painted_metal_shutter", "", 0.6, 0.65, 0.6, 0.75, 2.0), 70.0)
 
 
 ## An oil drum, upright, lying or crushed, with rust.

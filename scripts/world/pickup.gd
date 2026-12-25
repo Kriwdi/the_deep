@@ -126,6 +126,115 @@ static func _wear(m: StandardMaterial3D, metal: float) -> void:
 	m.albedo_color = Color(m.albedo_color.r * 1.22, m.albedo_color.g * 1.22, m.albedo_color.b * 1.22, m.albedo_color.a)
 
 
+static var _coin_mat: StandardMaterial3D
+static var _sack_mat: StandardMaterial3D
+
+
+## An old gold coin: a raised rim, a ring of beads and a wave crest with
+## three stars struck in the middle, worn smooth in places. The relief is a
+## normal map drawn once from a height field; the edge is reeded.
+static func coin_material() -> StandardMaterial3D:
+	if _coin_mat:
+		return _coin_mat
+	var n := 192
+	var img := Image.create(n, n, false, Image.FORMAT_RF)
+	var wear := FastNoiseLite.new()
+	wear.seed = 7
+	wear.frequency = 0.04
+	for y in n:
+		for x in n:
+			var u := (x + 0.5) / n * 2.0 - 1.0
+			var w := (y + 0.5) / n * 2.0 - 1.0
+			var r := sqrt(u * u + w * w)
+			var h := 0.0
+			if r > 1.0:
+				h = 0.5  # the edge band's corner of the texture (flat)
+			else:
+				h = smoothstep(0.84, 0.9, r)  # rim
+				var ang := atan2(w, u)
+				var bead := absf(r - 0.76) < 0.035 and cos(ang * 36.0) > 0.2
+				if bead:
+					h = maxf(h, 0.55)
+				# Wave crest across the middle and three stars above it.
+				var wave := w - 0.18 * sin(u * 5.5) + 0.05
+				if absf(wave) < 0.07 and r < 0.66:
+					h = maxf(h, 0.6)
+				if absf(wave - 0.22) < 0.045 and r < 0.6:
+					h = maxf(h, 0.45)
+				for sx in [-0.28, 0.0, 0.28]:
+					var du: float = u - sx
+					var dw := w + 0.38
+					var sr := sqrt(du * du + dw * dw)
+					var sa := atan2(dw, du)
+					if sr < 0.09 * (0.55 + 0.45 * cos(sa * 5.0)):
+						h = maxf(h, 0.6)
+				h -= (wear.get_noise_2d(x, y) * 0.5 + 0.5) * 0.12
+			img.set_pixel(x, y, Color(h, 0, 0))
+	img.convert(Image.FORMAT_RGBA8)
+	img.bump_map_to_normal_map(6.0)
+	img.generate_mipmaps()
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(1.0, 0.76, 0.33)
+	m.metallic = 1.0
+	m.roughness = 0.3
+	m.normal_enabled = true
+	m.normal_texture = ImageTexture.create_from_image(img)
+	m.normal_scale = 1.2
+	_coin_mat = m
+	return m
+
+
+## A coin disc with planar UVs on both faces (for the struck relief).
+static func coin_mesh() -> Mesh:
+	return MeshLib.cached("coin_struck", func() -> Mesh:
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var r := 0.07
+		var hh := 0.007
+		var seg := 32
+		for i in seg:
+			var a0 := TAU * i / seg
+			var a1 := TAU * (i + 1) / seg
+			var p0 := Vector2(cos(a0), sin(a0))
+			var p1 := Vector2(cos(a1), sin(a1))
+			for face in [1.0, -1.0]:
+				var y: float = hh * face
+				var pts := [Vector2.ZERO, p0, p1] if face < 0.0 else [Vector2.ZERO, p1, p0]
+				for q: Vector2 in pts:
+					st.set_normal(Vector3(0, face, 0))
+					st.set_uv(Vector2(q.x * face * 0.5 + 0.5, q.y * 0.5 + 0.5))
+					st.add_vertex(Vector3(q.x * r, y, q.y * r))
+			# Reeded edge: the normals ripple round the rim.
+			for q in [[p0, hh, a0], [p1, hh, a1], [p1, -hh, a1], [p0, hh, a0], [p1, -hh, a1], [p0, -hh, a0]]:
+				var pq: Vector2 = q[0]
+				var ripple := sin(float(q[2]) * 60.0) * 0.35
+				var nn := Vector3(pq.x, 0, pq.y) + Vector3(-pq.y, 0, pq.x) * ripple
+				st.set_normal(nn.normalized())
+				st.set_uv(Vector2(0.995, 0.995))
+				st.add_vertex(Vector3(pq.x * r, q[1], pq.y * r))
+		st.generate_tangents()
+		return st.commit())
+
+
+## Coarse sacking for the loot bag: scanned hessian over the vertex colours.
+static func sacking() -> StandardMaterial3D:
+	if _sack_mat:
+		return _sack_mat
+	var m := StandardMaterial3D.new()
+	m.vertex_color_use_as_albedo = true
+	m.albedo_texture = Assets.tex("hessian_230", "diffuse")
+	m.albedo_color = Color(1.5, 1.45, 1.4)
+	m.normal_enabled = true
+	m.normal_texture = Assets.tex("hessian_230", "nor_gl")
+	m.normal_scale = 1.4
+	m.roughness = 0.95
+	m.uv1_triplanar = true
+	m.uv1_triplanar_sharpness = 2.0
+	m.uv1_scale = Vector3.ONE * 3.0
+	_sack_mat = m
+	return m
+
+
 ## The item's 3D look, centred on the origin and about 0.4-0.6 m across.
 ## Used for loot in the level and for the inventory icons.
 static func build_visual(k: String) -> Node3D:
@@ -147,8 +256,8 @@ static func build_visual(k: String) -> Node3D:
 			# lathe, a green oxygen band, a chrome valve with a hand wheel.
 			var tank := MeshLib.cached("o2_bottle", func() -> Mesh:
 				var st := MeshLib.begin()
-				var ys := [-0.21, -0.205, -0.19, -0.16, 0.1, 0.13, 0.155, 0.17, 0.18]
-				var rs := [0.0, 0.05, 0.075, 0.085, 0.085, 0.078, 0.055, 0.03, 0.026]
+				var ys := [-0.21, -0.205, -0.19, -0.17, -0.165, -0.16, 0.0, 0.03, 0.036, 0.084, 0.09, 0.1, 0.13, 0.155, 0.17, 0.18]
+				var rs := [0.0, 0.05, 0.075, 0.084, 0.0852, 0.085, 0.085, 0.085, 0.0855, 0.0855, 0.085, 0.085, 0.078, 0.055, 0.03, 0.026]
 				var pts := []
 				for y in ys:
 					pts.append(Vector3(0, y, 0))
@@ -159,20 +268,21 @@ static func build_visual(k: String) -> Node3D:
 				cs.resize(vs.size())
 				for vi in vs.size():
 					var y: float = vs[vi].y
-					var col := Color(1.0, 0.78, 0.12)
-					if y > 0.1:
+					var col := Color(0.92, 0.6, 0.04)
+					if y > 0.12:
 						col = Color(0.95, 0.95, 0.93)   # white shoulder
-					elif absf(y - 0.06) < 0.025:
-						col = Color(0.15, 0.6, 0.3)     # oxygen band
-					elif y < -0.17:
+					elif y > 0.033 and y < 0.087:
+						col = Color(0.1, 0.5, 0.24)     # oxygen band
+					elif y < -0.168:
 						col = Color(0.2, 0.2, 0.22)     # rubber boot
 					cs[vi] = col
 				arr[Mesh.ARRAY_COLOR] = cs
 				var out := ArrayMesh.new()
 				out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 				return out)
-			var paint := pbr(Color.WHITE, 0.32, 0.15)
+			var paint := pbr(Color.WHITE, 0.38, 0.05)
 			paint.vertex_color_use_as_albedo = true
+			paint.albedo_color = Color(0.85, 0.85, 0.85)
 			BuildKit.mesh(v, tank, Vector3.ZERO, paint)
 			var chrome := pbr(Color(0.82, 0.84, 0.86), 0.15, 1.0)
 			BuildKit.mesh(v, BuildKit.cylinder(0.022, 0.022, 0.07, 12), Vector3(0, 0.21, 0), chrome)
@@ -198,6 +308,19 @@ static func build_visual(k: String) -> Node3D:
 							if absf(t - 0.55) < 0.04 or t > 0.85:
 								return dk
 							return y.darkened(0.15) if sin(a) < -0.6 else y)
+				# Four stabiliser fins round the tail, a chrome lamp bezel and
+				# a grip on each side of the handle.
+				for fi in 4:
+					var fa := TAU * fi / 4.0 + PI * 0.25
+					var fd := Vector3(cos(fa), sin(fa), 0)
+					MeshLib.fin_into(st, [fd * 0.11 + Vector3(0, 0, 0.16), fd * 0.165 + Vector3(0, 0, 0.25), fd * 0.165 + Vector3(0, 0, 0.29),
+							fd * 0.08 + Vector3(0, 0, 0.28)], y.darkened(0.3), y.darkened(0.3))
+				MeshLib.tube_into(st, [Vector3(0, 0, -0.335), Vector3(0, 0, -0.315)], [0.108, 0.108], 18, Color(0.85, 0.86, 0.88), Color(0.85, 0.86, 0.88), true)
+				for gx in [-1.0, 1.0]:
+					MeshLib.tube_into(st, [Vector3(gx * 0.04, 0.22, 0.12), Vector3(gx * 0.11, 0.22, 0.12)], [0.024, 0.024], 8, Color(0.05, 0.05, 0.05), Color(0.05, 0.05, 0.05), true)
+				# Warning chevrons on the flanks.
+				for cx in [-1.0, 1.0]:
+					MeshLib.fin_into(st, [Vector3(cx * 0.147, 0.02, -0.05), Vector3(cx * 0.147, 0.06, 0.0), Vector3(cx * 0.147, 0.02, 0.05)], dk, dk)
 				# Prop guard ring and the handle bar.
 				MeshLib.tube_into(st, [Vector3(0, 0.0, 0.3), Vector3(0, 0.0, 0.38)], [0.17, 0.17], 18, dk, dk, true)
 				MeshLib.tube_into(st, [Vector3(-0.12, 0.13, 0.05), Vector3(-0.12, 0.22, 0.12), Vector3(0.12, 0.22, 0.12), Vector3(0.12, 0.13, 0.05)],
@@ -362,9 +485,7 @@ static func build_visual(k: String) -> Node3D:
 				MeshLib.tube_into(st, [Vector3(0.0, 0.128, 0.0), Vector3(0.0, 0.142, 0.0)], [0.054, 0.054], 14, Color(0.3, 0.22, 0.14))
 				MeshLib.tube_into(st, [Vector3(0.05, 0.135, 0.02), Vector3(0.09, 0.08, 0.05), Vector3(0.1, 0.02, 0.07)], [0.009, 0.009, 0.007], 6, Color(0.3, 0.22, 0.14))
 				return MeshLib.finish(st))
-			var cm := pbr(Color.WHITE, 0.9)
-			cm.vertex_color_use_as_albedo = true
-			BuildKit.mesh(v, sack, Vector3.ZERO, cm)
+			BuildKit.mesh(v, sack, Vector3.ZERO, sacking())
 			BuildKit.mesh(v, BuildKit.cylinder(0.035, 0.035, 0.008, 16), Vector3(0.015, 0.18, 0.0), pbr(Color(1.0, 0.76, 0.33), 0.28, 1.0), Vector3(0.4, 0, 0.9))
 		"seeker":
 			# A hand sonar: a dark puck with a glowing ring on its face and a
@@ -380,9 +501,29 @@ static func build_visual(k: String) -> Node3D:
 			BuildKit.mesh(v, BuildKit.cylinder(0.035, 0.035, 0.012, 16), Vector3(0, 0, 0.028), pbr(Color(0.2, 0.5, 0.7), 0.1, 0.0, 1.5), Vector3(PI * 0.5, 0, 0))
 			BuildKit.mesh(v, BuildKit.cylinder(0.025, 0.028, 0.12, 10), Vector3(0, -0.1, -0.01), shell, Vector3(0.25, 0, 0))
 			BuildKit.mesh(v, BuildKit.cylinder(0.008, 0.008, 0.04, 6), Vector3(0, -0.07, 0.03), pbr(Color(0.9, 0.5, 0.1), 0.4), Vector3(0.9, 0, 0))
+			# Rubber bumper round the rim, a small screen on the back with a
+			# sweep line, and a lanyard loop.
+			var bump := TorusMesh.new()
+			bump.inner_radius = 0.1
+			bump.outer_radius = 0.118
+			bump.rings = 28
+			bump.ring_segments = 8
+			BuildKit.mesh(v, bump, Vector3.ZERO, pbr(Color(0.06, 0.06, 0.07), 0.8), Vector3(PI * 0.5, 0, 0))
+			var scr := BoxMesh.new()
+			scr.size = Vector3(0.1, 0.07, 0.006)
+			BuildKit.mesh(v, scr, Vector3(0, 0.01, -0.027), pbr(Color(0.1, 0.35, 0.3), 0.1, 0.0, 1.2))
+			var sweep := BoxMesh.new()
+			sweep.size = Vector3(0.045, 0.004, 0.004)
+			BuildKit.mesh(v, sweep, Vector3(0.015, 0.02, -0.031), pbr(Color(0.5, 1.0, 0.8), 0.2, 0.0, 4.0), Vector3(0, 0, 0.6))
+			var loop := TorusMesh.new()
+			loop.inner_radius = 0.012
+			loop.outer_radius = 0.02
+			loop.rings = 10
+			loop.ring_segments = 6
+			BuildKit.mesh(v, loop, Vector3(0, -0.17, -0.03), pbr(Color(0.1, 0.1, 0.1), 0.5), Vector3(0, PI * 0.5, 0))
 		"coin":
-			var gold := pbr(Color(1.0, 0.76, 0.33), 0.28, 1.0)
-			var coin := BuildKit.cylinder(0.07, 0.07, 0.014, 24)
+			var gold := coin_material()
+			var coin := coin_mesh()
 			var spots := [[Vector3(0, -0.04, 0), Vector3(0, 0, 0)], [Vector3(0.05, -0.025, 0.03), Vector3(0.2, 0, 0.1)],
 					[Vector3(-0.05, -0.02, -0.02), Vector3(-0.15, 0, 0.3)], [Vector3(0.0, 0.03, 0.0), Vector3(1.2, 0.3, 0)]]
 			for sp2 in spots:

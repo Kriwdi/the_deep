@@ -594,7 +594,7 @@ func _build_caves() -> void:
 		var ttint := tint
 		if zone_index == 2 and ti == 1:
 			# Zone 2: the short tunnel is a broken old pipeline.
-			tm = SeaLife.textured_mat("rusty_metal_02", "", 0.35, 0.55, 0.9)
+			tm = SeaLife.textured_mat("rusty_metal_02", "", 0.35, 0.55, 0.9, 0.6, 2.5)
 			ttint = func(v: Vector3) -> Color:
 				var n := _noise.get_noise_3dv(v * 0.6)
 				return Color(0.55, 0.52, 0.5).lerp(Color(0.62, 0.42, 0.3), smoothstep(-0.2, 0.5, n))
