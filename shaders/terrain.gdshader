@@ -20,6 +20,16 @@ uniform sampler2D moss_arm : hint_default_white, filter_linear_mipmap_anisotropi
 uniform sampler2D land_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D land_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D land_arm : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
+// The land up close: grass between stones, dry earth, sun-bleached cliff.
+uniform sampler2D turf_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D turf_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D dirt_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D dirt_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D crag_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D crag_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform float turf_tile = 3.2;
+uniform float dirt_tile = 2.6;
+uniform float crag_tile = 6.0;
 uniform float sand_tile = 3.0;
 uniform float land_tile = 11.0;
 uniform float gravel_tile = 2.5;
@@ -152,17 +162,65 @@ void fragment() {
 	// scrub on the flats (the moss scan, bleached and yellowed in patches),
 	// bare rock on the cliffs.
 	float land = smoothstep(0.9, 3.2, wpos.y + (big - 0.5) * 2.5) * smoothstep(0.55, 0.8, up + (mid - 0.5) * 0.2);
+	float dist = length(wpos - CAMERA_POSITION_WORLD);
 	if (land > 0.001) {
-		// Two lookups at different scales and angles hide the tiling.
+		// Far away: the aerial scan, two lookups at different scales and
+		// angles to hide the tiling. Up close: grass between stones, with
+		// bare dry earth in patches and on the dry rises.
 		vec2 ul = wpos.xz / land_tile + 0.13;
 		vec2 ul2 = mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)) * wpos.xz / (land_tile * 2.9) + 0.71;
 		float mx2 = smoothstep(0.3, 0.7, vnoise(wpos * 0.06 + 11.0));
 		vec3 g = mix(texture(land_albedo, ul).rgb, texture(land_albedo, ul2).rgb, mx2);
 		float dry = smoothstep(0.35, 0.7, big + (mid - 0.5) * 0.5);
-		vec3 grass = g * mix(vec3(0.95, 1.05, 0.8), vec3(1.2, 1.08, 0.8), dry);
+		// Far off, a much larger third lookup and broad colour fields (olive
+		// scrub, ochre dry grass, grey stone) so hillsides never show a grid.
+		float far = smoothstep(60.0, 220.0, dist);
+		if (far > 0.001) {
+			vec2 ul3 = mat2(vec2(0.6, -0.8), vec2(0.8, 0.6)) * wpos.xz / (land_tile * 9.0) + 0.29;
+			g = mix(g, texture(land_albedo, ul3).rgb, far * 0.6);
+		}
+		float fieldA = vnoise(wpos * 0.012 + 40.0);
+		float fieldB = vnoise(wpos * 0.027 + 17.0);
+		vec3 field = mix(vec3(0.78, 0.9, 0.62), vec3(1.12, 0.98, 0.7), smoothstep(0.35, 0.65, fieldA));
+		field = mix(field, vec3(0.92, 0.9, 0.86), smoothstep(0.62, 0.8, fieldB) * 0.7);
+		vec3 grass = g * mix(vec3(0.95, 1.05, 0.8), vec3(1.2, 1.08, 0.8), dry) * mix(vec3(1.0), field, 0.25 + far * 0.55) * 0.88;
+		vec3 garm = mix(texture(land_arm, ul).rgb, texture(land_arm, ul2).rgb, mx2);
+		vec3 gn = top_n(unpack_n(texture(land_normal, ul)), n);
+		float near = 1.0 - smoothstep(28.0, 70.0, dist);
+		if (near > 0.001) {
+			vec2 ut = mat2(vec2(0.94, 0.34), vec2(-0.34, 0.94)) * wpos.xz / turf_tile;
+			vec2 ud = wpos.xz / dirt_tile + 0.41;
+			float bare = smoothstep(0.72, 0.95, dry * 0.5 + vnoise(wpos * 0.17 + 3.0) * 0.55);
+			vec3 turf = texture(turf_albedo, ut).rgb * vec3(1.05, 1.0, 0.82);
+			vec3 dirt = texture(dirt_albedo, ud).rgb * 0.95;
+			vec3 close = mix(turf, dirt, bare);
+			// Keep the far colour's brightness so the two blend without a seam.
+			close *= mix(vec3(1.0), grass / max(dot(close, vec3(0.333)), 0.05) * 0.33, 0.35);
+			vec3 cn = mix(top_n(unpack_n(texture(turf_normal, ut)), n), top_n(unpack_n(texture(dirt_normal, ud)), n), bare);
+			grass = mix(grass, close, near);
+			garm = mix(garm, vec3(1.0, 0.92, 0.0), near);
+			gn = normalize(mix(gn, cn, near));
+		}
 		alb = mix(alb, grass, land);
-		arm = mix(arm, mix(texture(land_arm, ul).rgb, texture(land_arm, ul2).rgb, mx2), land);
-		nw = mix(nw, top_n(unpack_n(texture(land_normal, ul)), n), land);
+		arm = mix(arm, garm, land);
+		nw = mix(nw, gn, land);
+	}
+	// Cliffs and banks above the sea: dry, pale crag instead of the reef rock.
+	float crag = smoothstep(0.6, 2.2, wpos.y) * (1.0 - land) * wall_w;
+	if (crag > 0.001) {
+		// Far cliffs use a much larger scale too (no repeating pattern on
+		// a hillside), with broad light and dark bands of strata.
+		float cf = smoothstep(40.0, 200.0, dist);
+		float ct = crag_tile * mix(1.0, 7.0, cf);
+		vec2 cx = wpos.zy / ct;
+		vec2 cy = wpos.xz / ct + 0.37;
+		vec2 cz = wpos.xy / ct + 0.71;
+		vec3 ca = texture(crag_albedo, cx).rgb * w.x + texture(crag_albedo, cy).rgb * w.y + texture(crag_albedo, cz).rgb * w.z;
+		ca *= mix(1.0, 0.85 + 0.3 * vnoise(vec3(wpos.x * 0.01, wpos.y * 0.12, wpos.z * 0.01)), cf);
+		vec3 cnn = tri_n(unpack_n(texture(crag_normal, cx)), unpack_n(texture(crag_normal, cy)), unpack_n(texture(crag_normal, cz)), n, w);
+		alb = mix(alb, ca * vec3(0.84, 0.79, 0.7), crag);
+		arm = mix(arm, vec3(1.0, 0.85, 0.0), crag);
+		nw = mix(nw, cnn, crag);
 	}
 	float wet = smoothstep(-0.8, -0.2, wpos.y) * (1.0 - smoothstep(0.3, 1.1, wpos.y + (mid - 0.5) * 0.4));
 	alb *= 1.0 - wet * 0.38;

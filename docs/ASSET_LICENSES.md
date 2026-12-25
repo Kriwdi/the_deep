@@ -65,6 +65,9 @@ Downloaded by `tools/fetch_assets.py` (1k textures, glTF models, one 2k HDRI); t
 | White Planks Clean (`white_planks_clean`, texture) | [Poly Haven](https://polyhaven.com/a/white_planks_clean) – Rob Tuytel | CC0 1.0 |
 | Painted Plaster Wall (`painted_plaster_wall`, texture) | [Poly Haven](https://polyhaven.com/a/painted_plaster_wall) – Amal Kumar | CC0 1.0 |
 | Anti Skid Tiles (`anti_skid_tiles`, texture) | [Poly Haven](https://polyhaven.com/a/anti_skid_tiles) – Amal Kumar | CC0 1.0 |
+| Dry Ground Rocks (`dry_ground_rocks`, texture) | [Poly Haven](https://polyhaven.com/a/dry_ground_rocks) – Rob Tuytel | CC0 1.0 |
+| Coast Sand Rocks 02 (`coast_sand_rocks_02`, texture) | [Poly Haven](https://polyhaven.com/a/coast_sand_rocks_02) – Rob Tuytel | CC0 1.0 |
+| Rock Boulder Dry (`rock_boulder_dry`, texture) | [Poly Haven](https://polyhaven.com/a/rock_boulder_dry) – Dimitrios Savva, Rico Cilliers | CC0 1.0 |
 | Sofa 01 (`Sofa_01`, model) | [Poly Haven](https://polyhaven.com/a/Sofa_01) – Kirill Sannikov | CC0 1.0 |
 | Arm Chair 01 (`ArmChair_01`, model) | [Poly Haven](https://polyhaven.com/a/ArmChair_01) – Kirill Sannikov | CC0 1.0 |
 | Coffee Table 01 (`CoffeeTable_01`, model) | [Poly Haven](https://polyhaven.com/a/CoffeeTable_01) – Fernando Quinn | CC0 1.0 |

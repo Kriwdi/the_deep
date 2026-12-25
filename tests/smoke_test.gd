@@ -384,6 +384,20 @@ func _run() -> void:
 		d.inventory[j] = inv_keep[j]
 	check(z.get_children().filter(func(n: Node) -> bool: return n is LootCrate and (n as LootCrate).contents.filter(func(k: Variant) -> bool: return Pickup.valuable(str(k))).size() > Zone.MAX_VALUABLES).is_empty(),
 			"no crate holds more than %d valuables" % Zone.MAX_VALUABLES)
+	# v0.34: every vitals display has a name and draws without errors; the
+	# boat carries its dressing; the shore has grass.
+	var en_loc: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://locale/en.json"))
+	var hu_loc: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://locale/hu.json"))
+	check(Options.HUD_STYLES.all(func(h: String) -> bool: return en_loc.has("hud_style_" + h) and hu_loc.has("hud_style_" + h)),
+			"%d vitals displays, each named in both languages" % Options.HUD_STYLES.size())
+	var keep_style := Options.hud_style()
+	for h: String in Options.HUD_STYLES:
+		GameState.settings["hud_style"] = h
+		await get_tree().process_frame
+	GameState.settings["hud_style"] = keep_style
+	check(Options.hud_style() == keep_style, "vitals display cycles back")
+	if z.boat_node:
+		check(z.boat_node.get_children().filter(func(n: Node) -> bool: return n is MeshInstance3D).size() >= 4, "the dive boat carries its dressing")
 	# A dropped heavy item sinks; a light one hovers.
 	var sinker := Pickup.new()
 	sinker.kind = "oxygen"

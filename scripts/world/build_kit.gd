@@ -18,6 +18,10 @@ static func mat(color: Color, emission: float = 0.0, alpha: float = 1.0, detail:
 		sm.set_shader_parameter("albedo", color)
 		sm.set_shader_parameter("detail", detail)
 		sm.set_shader_parameter("bump", detail)
+		sm.set_shader_parameter("grime", 0.35 + detail * 0.5)
+		sm.set_shader_parameter("grime_a", Assets.tex("concrete_wall_008", "diffuse"))
+		sm.set_shader_parameter("grime_n", Assets.tex("concrete_wall_008", "nor_gl"))
+		sm.set_shader_parameter("grime_r", Assets.tex("concrete_wall_008", "arm"))
 		out = sm
 	else:
 		var m := StandardMaterial3D.new()

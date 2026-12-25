@@ -528,6 +528,9 @@ static func terrain_material() -> ShaderMaterial:
 		m.set_shader_parameter(layer[0] + "_albedo", Assets.tex(layer[1], "diffuse"))
 		m.set_shader_parameter(layer[0] + "_normal", Assets.tex(layer[1], "nor_gl"))
 		m.set_shader_parameter(layer[0] + "_arm", Assets.tex(layer[1], "arm"))
+	for layer in [["turf", "coast_sand_rocks_02"], ["dirt", "dry_ground_rocks"], ["crag", "rock_boulder_dry"]]:
+		m.set_shader_parameter(layer[0] + "_albedo", Assets.tex(layer[1], "diffuse"))
+		m.set_shader_parameter(layer[0] + "_normal", Assets.tex(layer[1], "nor_gl"))
 	_terrain_mat = m
 	return m
 

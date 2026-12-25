@@ -34,6 +34,10 @@ TEXTURES = [
     "white_planks_clean",   # lounge floor, wainscot
     "painted_plaster_wall", # lobby walls
     "anti_skid_tiles",      # safe room deck
+    # The land above the sea up close, and worn gear.
+    "dry_ground_rocks",     # dry ground with grass between stones (shore, close up)
+    "coast_sand_rocks_02",  # stony beach along the waterline
+    "rock_boulder_dry",     # sun-dried cliff rock above the sea
 ]
 
 # Models (glTF, 1k textures).

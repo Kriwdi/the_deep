@@ -145,6 +145,15 @@
   "source": "https://polyhaven.com/a/coast_sand_01",
   "type": "texture"
  },
+ "coast_sand_rocks_02": {
+  "authors": [
+   "Rob Tuytel"
+  ],
+  "license": "CC0 1.0",
+  "name": "Coast Sand Rocks 02",
+  "source": "https://polyhaven.com/a/coast_sand_rocks_02",
+  "type": "texture"
+ },
  "concrete_wall_008": {
   "authors": [
    "Charlotte Baglioni",
@@ -181,6 +190,15 @@
   "license": "CC0 1.0",
   "name": "Denim Fabric",
   "source": "https://polyhaven.com/a/denim_fabric",
+  "type": "texture"
+ },
+ "dry_ground_rocks": {
+  "authors": [
+   "Rob Tuytel"
+  ],
+  "license": "CC0 1.0",
+  "name": "Dry Ground Rocks",
+  "source": "https://polyhaven.com/a/dry_ground_rocks",
   "type": "texture"
  },
  "dutch_ship_large_01": {
@@ -373,7 +391,7 @@
  },
  "old_military_crate": {
   "authors": [
-   "Jack Mava"
+   "Jack Mavar"
   ],
   "license": "CC0 1.0",
   "name": "Old Military Crate",
@@ -445,6 +463,16 @@
   "name": "Rock 07",
   "source": "https://polyhaven.com/a/rock_07",
   "type": "model"
+ },
+ "rock_boulder_dry": {
+  "authors": [
+   "Dimitrios Savva",
+   "Rico Cilliers"
+  ],
+  "license": "CC0 1.0",
+  "name": "Rock Boulder Dry",
+  "source": "https://polyhaven.com/a/rock_boulder_dry",
+  "type": "texture"
  },
  "rock_face_03": {
   "authors": [

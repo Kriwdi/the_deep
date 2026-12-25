@@ -96,7 +96,34 @@ static func pbr(color: Color, rough: float, metal: float = 0.0, glow: float = 0.
 		m.emission_enabled = true
 		m.emission = color
 		m.emission_energy_multiplier = glow
+	elif rough > 0.08:
+		_wear(m, metal)
 	return m
+
+
+## Real surface on the kit: a scanned micro-bump normal, roughness that
+## varies with scuffs (scratched and spotted on metal, pitted on paint and
+## rubber) and faint grime, projected on all sides in the item's own space
+## so it moves with the item and never stretches.
+static func _wear(m: StandardMaterial3D, metal: float) -> void:
+	var src := "rusty_metal_02" if metal > 0.5 else "concrete_wall_008"
+	m.uv1_triplanar = true
+	m.uv1_triplanar_sharpness = 3.0
+	m.uv1_scale = Vector3.ONE * (5.0 if metal > 0.5 else 3.5)
+	m.normal_enabled = true
+	m.normal_texture = Assets.tex(src, "nor_gl")
+	m.normal_scale = 0.3 if metal > 0.5 else 0.45
+	m.roughness_texture = Assets.tex(src, "arm")
+	m.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_GREEN
+	m.roughness = clampf(m.roughness * 1.25, 0.1, 1.0)
+	m.ao_enabled = true
+	m.ao_texture = Assets.tex(src, "arm")
+	m.ao_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
+	m.ao_light_affect = 0.3
+	m.detail_enabled = true
+	m.detail_blend_mode = BaseMaterial3D.BLEND_MODE_MUL
+	m.detail_albedo = Assets.tex("painted_plaster_wall", "diffuse")
+	m.albedo_color = Color(m.albedo_color.r * 1.22, m.albedo_color.g * 1.22, m.albedo_color.b * 1.22, m.albedo_color.a)
 
 
 ## The item's 3D look, centred on the origin and about 0.4-0.6 m across.

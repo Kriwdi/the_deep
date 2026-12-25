@@ -4,7 +4,9 @@ extends RefCounted
 ## is a button that shows its value and steps to the next one when pressed.
 ## Values live in GameState.settings and are saved at once.
 
-const IDS := ["volume", "music", "sensitivity", "fov", "invert_y", "head_motion", "window", "vsync", "graphics", "render_scale", "max_fps", "show_fps"]
+const IDS := ["volume", "music", "sensitivity", "fov", "invert_y", "head_motion", "window", "vsync", "graphics", "render_scale", "max_fps", "show_fps", "hud_style"]
+## Vital-sign displays (DiveComputer.STYLES); names are hud_style_<id>.
+const HUD_STYLES := ["dial", "strata", "vials", "gauges", "pips", "halo"]
 const QUALITY := ["low", "medium", "high", "ultra"]
 const SCALES := [1.0, 0.85, 0.75, 0.6]   # 3D resolution, upscaled with FSR below 1
 const FPS_CAPS := [0, 30, 60, 90, 120, 144]
@@ -40,7 +42,14 @@ static func text(id: String) -> String:
 			return Loc.t("opt_max_fps", [Loc.t("opt_unlimited") if cap == 0 else str(cap)])
 		"show_fps":
 			return Loc.t("opt_show_fps", [_on_off(bool(s.get("show_fps", false)))])
+		"hud_style":
+			return Loc.t("opt_hud_style", [Loc.t("hud_style_" + hud_style())])
 	return id
+
+
+static func hud_style() -> String:
+	var h := str(GameState.settings.get("hud_style", "dial"))
+	return h if h in HUD_STYLES else "dial"
 
 
 ## The graphics preset (old saves had only low / high).
@@ -79,6 +88,8 @@ static func cycle(id: String) -> void:
 			s["max_fps"] = FPS_CAPS[(FPS_CAPS.find(int(s.get("max_fps", 0))) + 1) % FPS_CAPS.size()]
 		"show_fps":
 			s["show_fps"] = not bool(s.get("show_fps", false))
+		"hud_style":
+			s["hud_style"] = HUD_STYLES[(HUD_STYLES.find(hud_style()) + 1) % HUD_STYLES.size()]
 	GameState.save_settings()
 	apply()
 	if id == "volume":

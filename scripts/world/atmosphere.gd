@@ -176,6 +176,8 @@ func update_for(cam_pos: Vector3, zone: Zone, delta: float) -> void:
 	_snow.global_position = cam_pos
 	_snow.visible = under
 	env.volumetric_fog_enabled = under and bool(env.get_meta("allow_volumetric", true))
+	env.fog_aerial_perspective = 0.0
+	env.tonemap_exposure = 1.1
 
 	if under:
 		var shallow := zone.water_shallow
@@ -226,8 +228,12 @@ func update_for(cam_pos: Vector3, zone: Zone, delta: float) -> void:
 		sun.light_energy = 0.0
 	else:
 		env.background_mode = Environment.BG_SKY
-		env.fog_density = 0.002
+		# Thin haze that takes the sky's own colour (aerial perspective), so
+		# far hills fade into the horizon instead of glowing white over it.
+		env.fog_density = 0.0011
 		env.fog_light_color = horizon
+		env.fog_aerial_perspective = 0.9
+		env.tonemap_exposure = 0.88  # bright sun and sky: keep the land from bleaching
 		env.fog_sky_affect = 0.0
 		env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 		env.ambient_light_sky_contribution = 1.0

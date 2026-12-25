@@ -26,6 +26,7 @@ func build() -> void:
 	_vegetation()
 	_driftwood()
 	_lighthouse()
+	_grass()
 
 
 # ---------------------------------------------------------------- helpers
@@ -238,3 +239,101 @@ func _lighthouse() -> void:
 	lh.rotation.y = atan2(boat.x - base.x, boat.z - base.z)
 	root.add_child(lh)
 	zone.blocked.append(Vector3(best.x, best.y, 4.0))
+
+
+## Dry grass tufts, a few wild flowers and pebbles over the land: swaying
+## multimesh patches (bent aside by divers like the seagrass), each only
+## drawn up close. Their own RNG, so they never move layout or loot.
+func _grass() -> void:
+	var r := RandomNumberGenerator.new()
+	r.seed = zone.seed_value * 31 + 5
+	var x0 := ZoneLayout.X_MIN - Zone.BAND + 3.0
+	var x1 := ZoneLayout.X_MAX + Zone.BAND - 3.0
+	var z0 := ZoneLayout.Z_MIN - Zone.BAND + 3.0
+	var z1 := ZoneLayout.Z_MAX + Zone.BAND - 3.0
+	var kinds := [
+		[SeaLife.blade_mesh(0.55, 0.03, Color(0.4, 0.37, 0.2)), 520, {"amp": 0.18, "speed": 1.1, "height": 0.55, "sheen": 0.0, "widen": 0.06}, 70.0],
+		[SeaLife.blade_mesh(0.35, 0.035, Color(0.2, 0.3, 0.12)), 420, {"amp": 0.12, "speed": 1.3, "height": 0.35, "sheen": 0.0, "widen": 0.06}, 55.0],
+		[_flower_mesh(), 60, {"amp": 0.12, "speed": 1.0, "height": 0.45, "sheen": 0.05}, 45.0],
+	]
+	var patches := 0
+	for attempt in 2600:
+		if patches >= int(140 * Zone.DENSITY):
+			break
+		var c := Vector2(r.randf_range(x0, x1), r.randf_range(z0, z1))
+		var h := _h(c.x, c.y)
+		if h < 1.3 or _slope(c.x, c.y) > 0.6:
+			continue
+		patches += 1
+		var cx := c.x
+		var cz := c.y
+		for kd: Array in kinds:
+			var mm := MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.mesh = kd[0]
+			var want := int(kd[1] * Zone.DENSITY * r.randf_range(0.5, 1.0))
+			var xf: Array[Transform3D] = []
+			for i in want:
+				var a := r.randf() * TAU
+				var rad := sqrt(r.randf()) * 7.0
+				var x := cx + cos(a) * rad
+				var z := cz + sin(a) * rad
+				var y := _h(x, z)
+				if y < 1.0 or _slope(x, z) > 0.75:
+					continue
+				var bs := Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3.ONE * r.randf_range(0.6, 1.5))
+				xf.append(Transform3D(bs, Vector3(x, y - 0.04, z)))
+			if xf.is_empty():
+				continue
+			mm.instance_count = xf.size()
+			for i in xf.size():
+				mm.set_instance_transform(i, xf[i])
+			var mmi := MultiMeshInstance3D.new()
+			mmi.multimesh = mm
+			mmi.material_override = SeaLife.creature_mat(2, kd[2])
+			mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			mmi.visibility_range_end = kd[3]
+			mmi.set_meta("keep_range", true)
+			root.add_child(mmi)
+	# Pebbles and small stones on the beaches and the dry flats.
+	var stones := MultiMesh.new()
+	stones.transform_format = MultiMesh.TRANSFORM_3D
+	stones.use_colors = true
+	stones.mesh = BuildKit.low_poly_sphere(0.5)
+	var sx: Array[Transform3D] = []
+	var sc: Array[Color] = []
+	for i in int(2600 * Zone.DENSITY):
+		var p := Vector2(r.randf_range(x0, x1), r.randf_range(z0, z1))
+		var y := _h(p.x, p.y)
+		if y < 0.1 or y > 9.0:
+			continue
+		var s := r.randf_range(0.06, 0.28) * (1.6 if y < 1.2 else 1.0)
+		var b := Basis(Vector3(r.randf(), r.randf(), r.randf()).normalized(), r.randf() * TAU).scaled(Vector3(s, s * r.randf_range(0.45, 0.8), s * r.randf_range(0.8, 1.2)))
+		sx.append(Transform3D(b, Vector3(p.x, y - s * 0.12, p.y)))
+		var v := r.randf_range(0.55, 0.9)
+		sc.append(Color(v, v * 0.96, v * 0.9))
+	stones.instance_count = sx.size()
+	for i in sx.size():
+		stones.set_instance_transform(i, sx[i])
+		stones.set_instance_color(i, sc[i])
+	var smi := MultiMeshInstance3D.new()
+	smi.multimesh = stones
+	var sm := SeaLife.textured_mat("rock_boulder_dry", "", 0.8, 0.85, 0.9)
+	smi.material_override = sm
+	smi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	smi.visibility_range_end = 60.0
+	root.add_child(smi)
+
+
+## A wild flower: a thin stem with a small yellow or white head.
+static func _flower_mesh() -> ArrayMesh:
+	return MeshLib.cached("shore_flower", func() -> ArrayMesh:
+		var st := MeshLib.begin()
+		for k in 3:
+			var a := TAU * k / 3.0
+			var top := Vector3(cos(a) * 0.08, 0.38 + k * 0.05, sin(a) * 0.08)
+			MeshLib.tube_into(st, [Vector3(cos(a) * 0.02, 0, sin(a) * 0.02), top], [0.006, 0.004], 4, Color(0.35, 0.48, 0.22))
+			var head := Color(1.0, 0.85, 0.2) if k != 1 else Color(0.96, 0.95, 0.9)
+			MeshLib.sphere_into(st, top, Vector3(0.035, 0.015, 0.035), head, 6, 3)
+			MeshLib.sphere_into(st, top + Vector3(0, 0.01, 0), Vector3(0.012, 0.01, 0.012), Color(0.85, 0.55, 0.1), 5, 3)
+		return MeshLib.finish(st))

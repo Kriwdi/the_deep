@@ -41,6 +41,8 @@ func _ready() -> void:
 		_run_v32()
 	elif args.size() > 1 and args[1] == "v33":
 		_run_v33()
+	elif args.size() > 1 and args[1] == "v34":
+		_run_v34()
 	elif args.size() > 1 and args[1] == "v28":
 		_run_v28()
 	elif args.size() > 1 and args[1] == "team":
@@ -1573,6 +1575,106 @@ func _run_team() -> void:
 ## strip with the team) and the graphics options.
 ## v0.31: the new reef shark from three sides, and a throw (winding up,
 ## the item in flight, where it landed).
+func _look(d: Diver, eye: Vector3, at: Vector3) -> void:
+	var dir := at - eye
+	place(d, eye, atan2(-dir.x, -dir.z), atan2(dir.y, Vector2(dir.x, dir.z).length()))
+
+
+func _run_v34() -> void:
+	await frames(10)
+	main._start_solo(false)
+	await frames(40)
+	var dv: Dive = main.dive
+	var d: Diver = dv.local_diver
+	var z := dv.zone
+	dv.hud._help.visible = false
+	var boat := z.boat_node
+	d.mode = Diver.Mode.LAND
+	# The spawn: standing on the dive deck, looking forward.
+	var eye := boat.to_global(Vector3(0.6, 2.4, 4.3))
+	_look(d, eye, boat.to_global(Vector3(-0.3, 1.4, -1.0)))
+	await hold(d, eye, Vector3.ZERO, 40)
+	await shot("S0_deck_spawn", 1)
+	eye = boat.to_global(Vector3(-0.9, 2.3, -3.6))
+	_look(d, eye, boat.to_global(Vector3(0.2, 1.0, 3.5)))
+	await hold(d, eye, Vector3.ZERO, 20)
+	await shot("S1_deck_aft", 1)
+	# The boat from the water.
+	d.mode = Diver.Mode.SWIM
+	eye = boat.to_global(Vector3(7.5, 1.6, 7.0))
+	_look(d, eye, boat.to_global(Vector3(0, 1.2, 0)))
+	await hold(d, eye, Vector3.ZERO, 30)
+	await shot("S2_boat_outside", 1)
+	# The shore up close: a dry rise near the boat.
+	var bp := boat.global_position
+	var best := Vector3.INF
+	for i in 4000:
+		var a := i * 2.399
+		var rr := 20.0 + i * 0.05
+		var x := bp.x + cos(a) * rr
+		var zz := bp.z + sin(a) * rr
+		var h := z.ground_height(x, zz)
+		if h > 2.5 and h < 7.0:
+			best = Vector3(x, h, zz)
+			break
+	if best != Vector3.INF:
+		d.mode = Diver.Mode.LAND
+		var e2 := best + Vector3(0, 1.7, 0)
+		var away := Vector3(best.x - bp.x, 0, best.z - bp.z).normalized()
+		_look(d, e2, e2 + away * 10.0 + Vector3(0, -1.6, 0))
+		await hold(d, e2, Vector3.ZERO, 30)
+		await shot("S3_shore_close", 1)
+		_look(d, e2, Vector3(bp.x, 0.5, bp.z))
+		await hold(d, e2, Vector3.ZERO, 20)
+		await shot("S4_shore_to_bay", 1)
+	# Kit laid out in the air in front of the camera (lit by the sun).
+	d.mode = Diver.Mode.LAND
+	eye = boat.to_global(Vector3(0.0, 2.2, 3.0))
+	_look(d, eye, boat.to_global(Vector3(0.0, 2.0, 1.6)))
+	var kinds := ["oxygen", "medkit", "flare", "scooter", "warmth", "torch", "cell", "lootbag"]
+	var shelf := Node3D.new()
+	z.add_child(shelf)
+	for k in kinds.size():
+		if not Pickup.DEFS.has(kinds[k]):
+			continue
+		var v := Pickup.build_visual(kinds[k])
+		shelf.add_child(v)
+		v.global_position = boat.to_global(Vector3(-0.75 + (k % 4) * 0.5, 2.35 - (k / 4) * 0.42, 1.8))
+		v.scale = Vector3.ONE * 0.55
+		v.rotation = Vector3(0.3, 0.6 + k, 0)
+	await hold(d, eye, Vector3.ZERO, 20)
+	await shot("S5_kit", 1)
+	shelf.queue_free()
+	# Plain painted props with the scanned grime: the safe room.
+	var bags := z.get_children().filter(func(n: Node) -> bool: return n is Pickup and (n as Pickup).kind == "lootbag")
+	if bags.size() > 1:
+		var sp: Vector3 = (bags[1] as Node3D).global_position
+		var e3 := sp + Vector3(2.6, 1.3, 2.2)
+		_look(d, e3, sp + Vector3(-1.0, 0.3, -1.0))
+		await hold(d, e3, Vector3.ZERO, 40)
+		await shot("S6_safe_room", 1)
+	# Every vitals display, with the diver a bit worn and loaded.
+	var p := z.route_point(0.08) + Vector3(0, 2.5, 0)
+	var ahead := z.route_point(0.11)
+	d.mode = Diver.Mode.SWIM
+	_look(d, p, ahead + Vector3(0, 1.5, 0))
+	for k in 4:
+		d.add_item("oxygen")
+	for style: String in Options.HUD_STYLES:
+		GameState.settings["hud_style"] = style
+		d.oxygen = 58.0
+		d.health = 41.0
+		d.stamina = 63.0
+		d.warmth = 60.0
+		await hold(d, p, Vector3(0, -0.6, 0), 30)
+		d.oxygen = 58.0
+		d.health = 41.0
+		d.stamina = 63.0
+		await shot("H_" + style, 1)
+	GameState.settings["hud_style"] = "dial"
+	get_tree().quit()
+
+
 func _run_v33() -> void:
 	await frames(10)
 	main._start_solo(false)

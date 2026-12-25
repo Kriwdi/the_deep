@@ -19,6 +19,13 @@ uniform sampler2D tex_n : hint_normal, filter_linear_mipmap_anisotropic, repeat_
 uniform sampler2D wood_a : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D wood_n : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float tex_tile = 1.5;
+// Scanned grime on plain painted surfaces (BuildKit.mat): pits, stains and
+// a little roughness variation, so nothing reads as flat plastic.
+uniform float grime = 0.0;
+uniform float grime_tile = 1.6;
+uniform sampler2D grime_a : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D grime_n : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D grime_r : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float tex_strength = 0.8;
 global uniform float caustic_strength;
 varying vec3 opos;
@@ -150,8 +157,29 @@ void fragment() {
 		vec3 wn = normalize((MODEL_MATRIX * vec4(d.yzw, 0.0)).xyz);
 		NORMAL = normalize((VIEW_MATRIX * vec4(wn, 0.0)).xyz);
 	}
+	float rough = roughness;
+	if (grime > 0.0 && !use_tex) {
+		vec3 gw = pow(abs(wnorm), vec3(4.0));
+		gw /= (gw.x + gw.y + gw.z);
+		vec3 gp = wpos / grime_tile;
+		vec3 ga = texture(grime_a, gp.zy).rgb * gw.x + texture(grime_a, gp.xz).rgb * gw.y + texture(grime_a, gp.xy).rgb * gw.z;
+		float gl = dot(ga, vec3(0.299, 0.587, 0.114));
+		col *= mix(1.0, gl * 2.0, grime * 0.55);
+		float gr = texture(grime_r, gp.zy).g * gw.x + texture(grime_r, gp.xz).g * gw.y + texture(grime_r, gp.xy).g * gw.z;
+		rough = clamp(roughness * mix(1.0, gr * 1.4, grime), 0.05, 1.0);
+		vec3 tx = unpack_n(texture(grime_n, gp.zy));
+		vec3 ty = unpack_n(texture(grime_n, gp.xz));
+		vec3 tz = unpack_n(texture(grime_n, gp.xy));
+		vec3 n0 = normalize(wnorm);
+		tx = vec3(tx.xy + n0.zy, abs(tx.z) * n0.x);
+		ty = vec3(ty.xy + n0.xz, abs(ty.z) * n0.y);
+		tz = vec3(tz.xy + n0.xy, abs(tz.z) * n0.z);
+		vec3 gn = normalize(tx.zyx * gw.x + ty.xzy * gw.y + tz.xyz * gw.z);
+		vec3 gv = normalize((VIEW_MATRIX * vec4(gn, 0.0)).xyz);
+		NORMAL = normalize(NORMAL + (gv - normalize((VIEW_MATRIX * vec4(n0, 0.0)).xyz)) * grime);
+	}
 	ALBEDO = col;
-	ROUGHNESS = roughness;
+	ROUGHNESS = rough;
 
 	float depth = max(0.0, -wpos.y);
 	float cs = caustic_strength * step(wpos.y, -0.3) * exp(-depth / 14.0) * pow(up, 1.5);
